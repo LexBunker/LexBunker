@@ -1,0 +1,205 @@
+/**
+ * The words pane: one page's words in a plain box, to correct what OCR
+ * misread. The explorer puts it where the list is, so the page stays beside
+ * it. Nothing is saved by hand: the words are kept when typing pauses, and
+ * at once when the reader leaves the box, turns the page or is done. Only
+ * a paper's scanned pages are shown (includes/words.php).
+ * "Saved" and a save that failed are said aloud too (speak.js).
+ */
+import { call } from './rest.js';
+import { el } from './dom.js';
+import { speak } from './speak.js';
+import { textControl } from './text-control.js';
+
+/** Milliseconds typing must pause before the words are saved. */
+const SAVE_PAUSE = 600;
+/** The source of a page a person has corrected. */
+const EDITED = 'edited';
+
+const heading = el( 'strong', { role: 'heading', ariaLevel: '2' } );
+const paperName = el( 'span', { className: 'lexbunker-words-paper' } );
+const previous = el( 'button', { className: 'lexbunker-step', type: 'button', textContent: '‹', ariaLabel: 'Previous page' } );
+const next = el( 'button', { className: 'lexbunker-step', type: 'button', textContent: '›', ariaLabel: 'Next page' } );
+const steps = el( 'span', { className: 'lexbunker-steps' }, [ previous, next ] );
+const box = el( 'textarea', { className: 'lexbunker-words-box', ariaLabel: 'The words on this page' } );
+// Always there, so "Saved" comes and goes without moving the buttons beside it.
+const saved = el( 'span', { className: 'lexbunker-saved' } );
+const putBack = el( 'button', { className: 'lexbunker-link', type: 'button', textContent: 'Put back what OCR read', hidden: true } );
+const done = el( 'button', { className: 'lexbunker-link', type: 'button', textContent: 'Done' } );
+
+/** The pane itself, for the explorer to place. */
+export const words = el( 'section', { className: 'lexbunker-words', ariaLabel: 'Words', hidden: true } );
+const reading = textControl( words );
+words.append(
+	el( 'div', { className: 'lexbunker-words-head' }, [ heading, paperName, reading.button, steps ] ),
+	reading.panel,
+	box,
+	el( 'div', { className: 'lexbunker-status' }, [ saved, el( 'span', { className: 'lexbunker-status-side' }, [ putBack, done ] ) ] )
+);
+
+/** The paper being corrected, its pages and which one is in the box; null while the pane is closed. */
+let open = null;
+let pause;
+/** Saves go one after another, so an older one never lands on a newer. */
+let line = Promise.resolve( true );
+
+/** Whether the words pane is open on a paper. */
+export const wordsOpen = () => open !== null;
+
+/** Writes the line under the box. */
+const note = ( text, failed = false ) => {
+	saved.textContent = text;
+	saved.classList.toggle( 'is-failed', failed );
+};
+
+/** Writes the line under the box and says it aloud, a failure at once. */
+const say = ( text, failed = false ) => {
+	note( text, failed );
+	speak( text, failed );
+};
+
+const shown = ( session, page ) => session === open && session.pages[ session.at ] === page;
+
+/** Puts the current page in the box and sends the reader's PDF to it. */
+const show = () => {
+	const { paper, pages, at } = open;
+	const page = pages[ at ];
+	heading.textContent = `Words on page ${ page.page } of ${ paper.pages }`;
+	paperName.textContent = paper.cite || paper.title;
+	steps.hidden = pages.length < 2;
+	previous.disabled = at === 0;
+	next.disabled = at === pages.length - 1;
+	box.value = page.body;
+	box.setSelectionRange( 0, 0 );
+	box.scrollTop = 0;
+	page.typed = page.body;
+	putBack.hidden = page.source !== EDITED;
+	note( '' );
+	open.onPage( page.page );
+};
+
+/**
+ * Keeps what is in the box, when it is not what was last kept.
+ *
+ * @return {Promise<boolean>} False when the site did not keep it.
+ */
+const save = () => {
+	clearTimeout( pause );
+	const session = open;
+	const page = session?.pages[ session.at ];
+	const typed = box.value;
+	if ( ! page || typed === page.typed ) {
+		return Promise.resolve( true );
+	}
+	// The same words are already on their way.
+	if ( typed === page.sending ) {
+		return line;
+	}
+	page.sending = typed;
+	note( 'Saving…' );
+	line = line.then( async () => {
+		try {
+			const answer = await call( `/papers/${ session.paper.id }/words/${ page.page }`, { method: 'POST', body: JSON.stringify( { words: typed } ) } );
+			Object.assign( page, answer.page, { typed } );
+			session.onChange( answer.paper );
+			if ( shown( session, page ) ) {
+				putBack.hidden = page.source !== EDITED;
+				if ( box.value === typed ) {
+					say( 'Saved' );
+				}
+			}
+			return true;
+		} catch ( error ) {
+			if ( shown( session, page ) ) {
+				say( 'Not saved. Your words are still here.', true );
+			}
+			return false;
+		} finally {
+			if ( page.sending === typed ) {
+				page.sending = null;
+			}
+		}
+	} );
+	return line;
+};
+
+/** Another of the paper's pages, once this one is kept. */
+const turn = async ( by ) => {
+	const session = open;
+	if ( ( await save() ) && session === open ) {
+		open.at += by;
+		show();
+		box.focus( { preventScroll: true } );
+	}
+};
+
+/**
+ * Opens the pane on a paper.
+ *
+ * @param {Object}   paper       The paper's row in the list: `id`, `cite`, `title`, `pages`.
+ * @param {Array}    pages       Its pages that can be corrected: `page`, `source`, `body`.
+ * @param {number}   startPage   The page to begin on, when it is one of them; the first otherwise.
+ * @param {Object}   on          What the explorer is told.
+ * @param {Function} on.onPage   The page number now in the box.
+ * @param {Function} on.onChange The paper's row as the record now has it, after a save or a put-back.
+ * @param {Function} on.onClose  The pane has closed; told whether the keyboard was in it, and so has nowhere to be now.
+ */
+export function openWords( paper, pages, startPage, on ) {
+	open = { paper, pages: pages.map( ( page ) => ( { ...page } ) ), at: Math.max( 0, pages.findIndex( ( page ) => page.page === startPage ) ), ...on };
+	words.hidden = false;
+	show();
+	box.focus( { preventScroll: true } );
+}
+
+/** Closes the pane now. What is in the box is sent to be kept on the way out. */
+export function closeWords() {
+	if ( ! open ) {
+		return;
+	}
+	save();
+	const { onClose } = open;
+	const within = words.contains( document.activeElement );
+	open = null;
+	words.hidden = true;
+	onClose( within );
+}
+
+/** Closes the pane as the reader asks to: once the words are kept. A save that failed leaves it open, saying so. */
+export async function finishWords() {
+	const session = open;
+	if ( session && ( await save() ) && session === open ) {
+		closeWords();
+	}
+}
+
+box.addEventListener( 'input', () => {
+	note( '' );
+	clearTimeout( pause );
+	pause = setTimeout( save, SAVE_PAUSE );
+} );
+box.addEventListener( 'blur', save );
+previous.addEventListener( 'click', () => turn( -1 ) );
+next.addEventListener( 'click', () => turn( 1 ) );
+done.addEventListener( 'click', finishWords );
+
+putBack.addEventListener( 'click', async () => {
+	const session = open;
+	const page = session.pages[ session.at ];
+	try {
+		// After any save still on its way, so the page ends as OCR read it.
+		await save();
+		const answer = await call( `/papers/${ session.paper.id }/words/${ page.page }/put-back`, { method: 'POST' } );
+		Object.assign( page, answer.page, { typed: answer.page.body } );
+		session.onChange( answer.paper );
+		if ( shown( session, page ) ) {
+			box.value = page.body;
+			putBack.hidden = true;
+			note( '' );
+			box.focus( { preventScroll: true } );
+		}
+	} catch ( error ) {
+		if ( shown( session, page ) ) {
+			say( 'Not put back. Nothing was changed.', true );
+		}
+	}
+} );

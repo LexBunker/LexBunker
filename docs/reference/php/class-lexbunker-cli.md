@@ -1,0 +1,304 @@
+_Generated from the code by `node bin/docs.mjs`. To change this page, change the comment in the code and run it again._
+
+# includes/class-lexbunker-cli.php
+
+The command line: `wp lexbunker`, a command for every question the tools
+answer and for the work a screen does by itself (reading a folder,
+reading scanned pages, choosing mail), plus removing a case and saying
+what this host can do.
+
+Each command is a thin wrapper. What it answers with comes from the same
+function the MCP tool or the REST route of that name calls, so the three
+never disagree. Loaded only when WP-CLI is running.
+
+## Functions
+
+### class Lexbunker_CLI
+
+```php
+class Lexbunker_CLI
+```
+
+Reads court papers into WordPress and answers questions about them.
+
+A case is a folder of PDFs downloaded from NYSCEF or PACER. `import` reads
+the folder; the other commands answer from what was read. Where a command
+takes a case, name it by its name, case number, slug or id; on a site
+that holds one case it can be left out.
+
+### Lexbunker_CLI::import()
+
+```php
+public function import( array $args ): void
+```
+
+Reads a folder of PDFs into its case.
+
+The folder is linked, not copied. The first time, the case is made and
+named from the files; after that only files that are new or changed
+are read, so it is safe to run after every download. A file that cannot
+be opened is named in a warning and tried again the next time.
+
+- `array $args`: The folder.
+
+### Lexbunker_CLI::cases()
+
+```php
+public function cases( array $args, array $assoc_args ): void
+```
+
+Lists every case on the site.
+
+- `array $args`: Unused.
+- `array $assoc_args`: The format.
+
+### Lexbunker_CLI::status()
+
+```php
+public function status( array $args, array $assoc_args ): void
+```
+
+Says where a case stands.
+
+How many papers are on file, the first and last filing, the last order,
+document numbers missing from the folder, and papers with pages nothing
+has read. It is the answer of the case-status tool. With no case named
+on a site that holds several, that answer is the cases themselves, and
+they are listed to choose from.
+
+- `array $args`: The case, when given.
+- `array $assoc_args`: The format.
+
+### Lexbunker_CLI::papers()
+
+```php
+public function papers( array $args, array $assoc_args ): void
+```
+
+Lists a case's papers in the court's order.
+
+Numbered papers by document number, then the folder's other files by
+name. `read` says how a paper's pages were read: `text` is the court's
+own text, `ocr` a scan read by OCR, `edited` a scan a person corrected,
+`none` a paper with a page nothing has read. A paper whose file has left
+the folder is not listed; `status` counts those as files not found.
+
+- `array $args`: The case, when given.
+- `array $assoc_args`: The format.
+
+### Lexbunker_CLI::search()
+
+```php
+public function search( array $args, array $assoc_args ): void
+```
+
+Searches a case: titles first, then every page that uses all the words.
+
+A row whose `page` is empty is a paper whose title uses the words. Every
+other row is a page, with the passage as written. It is the answer of
+the search tool.
+
+- `array $args`: The words.
+- `array $assoc_args`: The case and the format.
+
+### Lexbunker_CLI::document()
+
+```php
+public function document( array $args, array $assoc_args ): void
+```
+
+Prints one page of one paper, word for word.
+
+The first line says which page it is and whose words they are: `text`
+is the court's own, `ocr` is OCR's reading of a scan, `edited` is a
+person's correction of that reading, `none` means the page was not
+read. It is the answer of the document tool.
+
+- `array $args`: The document number, or the file's name.
+- `array $assoc_args`: The page, the case and the format.
+
+### Lexbunker_CLI::timeline()
+
+```php
+public function timeline( array $args, array $assoc_args ): void
+```
+
+Lists what was filed and what was heard between two days, oldest first.
+
+A `filing` is a numbered paper on the day it was filed; a `hearing` is
+a transcript on the day its cover says the hearing was held, so the
+transcript of a hearing is found by asking for its day. Leave both
+days out for the whole case. It is the answer of the timeline tool.
+
+- `array $args`: Unused.
+- `array $assoc_args`: The days, the case and the format.
+
+### Lexbunker_CLI::cite()
+
+```php
+public function cite( array $args, array $assoc_args ): void
+```
+
+Writes the citation for papers the way the court writes it.
+
+"NYSCEF Doc. No. 5" in a New York case, "ECF No. 5" in a federal one,
+with "at 2" for a page. It is the answer of the cite tool. A number the
+folder does not hold is named and the command fails.
+
+- `array $args`: The document numbers.
+- `array $assoc_args`: The page, the case and the format.
+
+### Lexbunker_CLI::ocr()
+
+```php
+public function ocr( array $args ): void
+```
+
+Reads, on this computer, the scanned pages nothing has read yet.
+
+Needs tesseract and poppler installed here. Without them the pages are
+read in the browser while the case is open. Only scanned pages are
+read, a scan the court stamped among them, whose only text is the
+stamp: a page with the court's own text, and a page a person
+corrected, are never touched.
+
+- `array $args`: The case, when given.
+
+### Lexbunker_CLI::mail()
+
+```php
+public function mail( array $args, array $assoc_args ): void
+```
+
+Finds mail in Apple Mail to or from an address, and adds the messages chosen to a case.
+
+Without `--add` or `--remove` it only looks: the messages on this Mac
+from, to or copied to the address are listed, the newest first, and
+nothing is kept. `--add` copies the messages named into the case: each
+as it was sent, its words as a page that search and the tools read, and
+every PDF attached to it as a paper of its own. Mail itself is never
+changed, and nothing is asked of the network.
+
+The address is matched whole. With none of `--from`, `--to` and `--cc`
+all three count; with any of them, only those. `on_disk` says whether
+Mail has the message on this Mac `whole`, without its attachments
+(`partial`) or not at all (`absent`); `in_case` is the message's file
+name in the case when it is already there.
+
+macOS lets a program read Mail's folder only with Full Disk Access
+(System Settings, Privacy & Security): give it to the terminal this
+runs in.
+
+- `array $args`: The case, when given.
+- `array $assoc_args`: The address, which of From, To and Cc count, the days, the exported mailbox and keyword, your own addresses, what to add or remove, the order and the format.
+
+### Lexbunker_CLI::forget()
+
+```php
+public function forget( array $args, array $assoc_args ): void
+```
+
+Removes a case from the record.
+
+Its papers, the words on their pages and the case itself leave
+WordPress. The PDFs and the folder are never touched, so `import` of
+the same folder brings the case back, without any corrections made to
+its scanned pages. Mail added to the case leaves with it, the site's
+copies too; Mail itself is never touched.
+
+- `array $args`: The case.
+- `array $assoc_args`: Whether to ask first.
+
+### Lexbunker_CLI::reads()
+
+```php
+public function reads( array $args, array $assoc_args ): void
+```
+
+Lists what an agent has read over MCP, newest first.
+
+Each line is one answer a tool gave: when, which case, and what was
+asked for. The answers themselves are not kept. Nothing asked on the
+screen or at this command line is listed.
+
+- `array $args`: The case, when one is named.
+- `array $assoc_args`: Whether to clear, and the format.
+
+### Lexbunker_CLI::doctor()
+
+```php
+public function doctor( array $args, array $assoc_args ): void
+```
+
+Says what this computer and this site can do, one line each.
+
+The PHP and WordPress versions; whether poppler (pdftotext, pdftoppm)
+and tesseract are installed; whether WordPress will make the
+application password an agent signs in with; the MCP endpoint's address;
+the pages table and its schema version; and how many cases, papers and
+unread pages the record holds.
+
+- `array $args`: Unused.
+- `array $assoc_args`: The format.
+
+### Lexbunker_CLI::attachments()
+
+```php
+public function attachments( array $args, array $assoc_args ): void
+```
+
+Writes every file attached to a case's mail into one folder, with a list of them.
+
+Only the messages added to the case are written out. Each file keeps the name its sender gave it, after when its message was sent and a mark that is the message's own, so no two share a name. Beside them `manifest.csv` and `manifest.json` list each file with its message, when it was sent, who sent it, its size and its SHA-256. Run twice, the folder is the same.
+
+- `array $args`: The case, when given.
+- `array $assoc_args`: The folder, the addresses, and whether pictures among the words are written.
+
+### Lexbunker_CLI::correspondence()
+
+```php
+public function correspondence( array $args, array $assoc_args ): void
+```
+
+Writes a case's mail out for an exhibit: each message as a PDF, the message itself, and what was attached.
+
+Only the messages added to the case are written, the oldest first. Each becomes a PDF that shows who it is from and to, when it was sent, its subject, what was attached and its words, with the message as it was sent beside it (`.eml`) and its attachments after it. `manifest.csv` and `manifest.json` list every file with its message, its size and its SHA-256. Run twice, the folder is the same.
+
+- `array $args`: The case, when given.
+- `array $assoc_args`: The addresses, the folder, and whether one PDF of everything and the pictures among the words are written.
+
+### Lexbunker_CLI::answer()
+
+```php
+private static function answer( $answer )
+```
+
+What a shared function answered, or the command's end: a failure stops
+the command with the function's own sentence and a non-zero exit.
+
+- `mixed $answer`: What the function returned.
+- Returns `mixed`: The answer, when it is not an error.
+
+### Lexbunker_CLI::cases_card()
+
+```php
+private static function cases_card( array $cases ): array
+```
+
+The case-status tool's answer when no case was named and the site does
+not hold exactly one: the cases to choose from, a line each.
+
+- `array $cases`: The `cases` lexbunker_tool_case_status() answered with.
+- Returns `list<string>`
+
+### Lexbunker_CLI::status_card()
+
+```php
+private static function status_card( array $status ): array
+```
+
+The case-status tool's answer as a few lines to read, numbers first.
+
+- `array $status`: What lexbunker_tool_case_status() answered.
+- Returns `list<string>`
+

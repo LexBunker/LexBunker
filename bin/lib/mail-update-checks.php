@@ -1,0 +1,207 @@
+<?php
+/**
+ * The scorecard's checks of "Update" in the Mail dialog
+ * (includes/mail-update.php), required by bin/scorecard.php after the mail
+ * tools' checks: `$check`, `$mail_ask` and the made-up Apple Mail store are
+ * that file's. The cases are their own, made here and forgotten after.
+ *
+ * @package LexBunker
+ */
+
+const MAIL_UPDATE_BATCHES = 20;
+/** Of the address's six messages, the five whose file is on disk: Update adds none that Mail has not downloaded. */
+const MAIL_UPDATE_ON_DISK = 5;
+
+$mail_update_term = wp_insert_term( 'Mail update case', LEXBUNKER_CASE );
+$mail_update_case = is_wp_error( $mail_update_term ) ? 0 : (int) $mail_update_term['term_id'];
+
+/**
+ * Presses Update for one address as the dialog does: a batch at a time until the route says there is no more.
+ *
+ * @param array $more What to add to the request: `mailbox` and `skip_automated`.
+ * @return array{status: int, added: int, held: int, left_out: int}
+ */
+$mail_update_press = static function ( int $case_id, string $address, array $more = array() ) use ( $mail_ask ): array {
+	$sum    = array(
+		'status'   => 200,
+		'added'    => 0,
+		'held'     => 0,
+		'left_out' => 0,
+		'failed'   => 0,
+	);
+	$offset = 0;
+	for ( $i = 0; $i < MAIL_UPDATE_BATCHES; $i++ ) {
+		$answer = $mail_ask( 'POST', '/mail/update', array( 'case' => $case_id, 'address' => $address, 'offset' => $offset ) + $more );
+		if ( 200 !== $answer->get_status() ) {
+			$sum['status'] = $answer->get_status();
+			return $sum;
+		}
+		$data              = $answer->get_data();
+		$sum['added']     += $data['added'];
+		$sum['held']      += $data['held'] + $data['kept'];
+		$sum['left_out']  += $data['left_out'];
+		$sum['failed']    += count( $data['failed'] );
+		$offset            = $data['next'];
+		if ( ! $data['more'] ) {
+			break;
+		}
+	}
+	return $sum;
+};
+
+$check(
+	'mail-update-saved-addresses',
+	'Mail',
+	'Update adds only the messages the case lacks, for an address the case was searched for: nothing for an address never searched, the same again adds nothing, and the address\'s record is written again',
+	static function () use ( $mail_update_case, $mail_update_press, $mail_ask ) {
+		$held = static fn (): int => count( lexbunker_mail_keys( $mail_update_case ) );
+		if ( 400 !== $mail_update_press( $mail_update_case, GENERATED_MAIL_COUNSEL )['status'] || 0 !== $held() ) {
+			return 'Update looked for an address the case was never searched for.';
+		}
+		$saved = $mail_ask( 'GET', '/mail/saved', array( 'case' => $mail_update_case ) )->get_data();
+		if ( array() !== $saved['addresses'] ) {
+			return 'Addresses were saved before any search: ' . wp_json_encode( $saved );
+		}
+		$mail_ask( 'GET', '/mail/find', array( 'case' => $mail_update_case, 'address' => GENERATED_MAIL_COUNSEL ) );
+		$first = $mail_update_press( $mail_update_case, GENERATED_MAIL_COUNSEL );
+		if ( 200 !== $first['status'] || $first['added'] < 1 || $first['added'] + $first['failed'] !== MAIL_UPDATE_ON_DISK || $held() !== $first['added'] ) {
+			return 'Update the first time: ' . wp_json_encode( $first ) . ', the case holds ' . $held() . '.';
+		}
+		$second = $mail_update_press( $mail_update_case, GENERATED_MAIL_COUNSEL );
+		if ( 0 !== $second['added'] || $second['held'] < $first['added'] || $held() !== $first['added'] ) {
+			return 'Update the second time: ' . wp_json_encode( $second ) . '.';
+		}
+		$other = $mail_update_press( $mail_update_case, GENERATED_MAIL_CLERK );
+		if ( 400 !== $other['status'] || $held() !== $first['added'] ) {
+			return 'Update for an address never searched: ' . wp_json_encode( $other ) . '.';
+		}
+		$record = lexbunker_mail_coverage_records( $mail_update_case )[ GENERATED_MAIL_COUNSEL ] ?? array();
+		return 6 === ( $record['matches'] ?? 0 ) && ! empty( $record['reviewed_at'] ) ? true : 'The record after Update: ' . wp_json_encode( $record ) . '.';
+	}
+);
+
+$check(
+	'mail-update-automated',
+	'Mail',
+	'Update with "Leave out automated notices" adds a message a person sent and leaves one a machine sent; without it both are added, and a mailbox given is the one searched',
+	static function () use ( $mail_update_press, $mail_ask ) {
+		$box = sys_get_temp_dir() . '/lbmail-update-' . wp_generate_password( 8, false );
+		mkdir( $box );
+		$write = static function ( string $id, string $extra ) use ( $box ): void {
+			$head = "From: jane@example.test\r\nTo: sam@lawfirm.example\r\nSubject: Note {$id}\r\nDate: Mon, 3 Mar 2031 10:00:00 -0500\r\nMessage-ID: <{$id}@example.test>\r\n{$extra}Content-Type: text/plain\r\n\r\nHello.\r\n";
+			file_put_contents( "{$box}/{$id}.eml", $head ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		};
+		$write( 'by-hand', '' );
+		$write( 'by-machine', "Auto-Submitted: auto-replied\r\n" );
+		$out = true;
+		foreach ( array( true => array( 1, 1 ), false => array( 2, 0 ) ) as $skip => $want ) {
+			$term = wp_insert_term( 'Mail update box ' . (int) $skip, LEXBUNKER_CASE );
+			$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
+			$mail_ask( 'GET', '/mail/find', array( 'case' => $id, 'address' => 'jane@example.test', 'mailbox' => $box ) );
+			$sum = $mail_update_press( $id, 'jane@example.test', array( 'mailbox' => $box, 'skip_automated' => (bool) $skip ) );
+			if ( array( $want[0], $want[1] ) !== array( $sum['added'], $sum['left_out'] ) ) {
+				$out = 'With automated notices ' . ( $skip ? 'left out' : 'kept' ) . ': ' . wp_json_encode( $sum ) . '.';
+			}
+			if ( $id ) {
+				lexbunker_forget_case( $id );
+			}
+		}
+		array_map( 'unlink', glob( "{$box}/*.eml" ) ?: array() );
+		rmdir( $box );
+		return $out;
+	}
+);
+
+$check(
+	'mail-keep-addresses',
+	'Mail',
+	'An address kept without being searched is listed with its roles, adds no message by itself, and Update then adds its mail; a domain is kept; two addresses at once are refused; removing one forgets it',
+	static function () use ( $mail_update_press, $mail_ask ) {
+		$term = wp_insert_term( 'Mail keep case', LEXBUNKER_CASE );
+		$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
+		$keep = static fn ( string $address, array $roles = array() ) => $mail_ask( 'POST', '/mail/keep', array( 'case' => $id, 'address' => $address, 'roles' => $roles ?: array( 'from', 'to', 'cc' ) ) );
+		$out  = true;
+		if ( 200 !== $keep( strtoupper( GENERATED_MAIL_COUNSEL ), array( 'from' ) )->get_status() || 200 !== $keep( '@court.example' )->get_status() ) {
+			$out = 'An address was not kept.';
+		} elseif ( 400 !== $keep( GENERATED_MAIL_COUNSEL . ',' . GENERATED_MAIL_CLERK )->get_status() ) {
+			$out = 'Two addresses were kept as one.';
+		} else {
+			$saved = $mail_ask( 'GET', '/mail/saved', array( 'case' => $id ) )->get_data();
+			if ( array( GENERATED_MAIL_COUNSEL, '@court.example' ) !== $saved['addresses'] || array( 'from' ) !== $saved['kept'][0]['roles'] || ! $saved['auto'] || 0 !== count( lexbunker_mail_keys( $id ) ) ) {
+				$out = 'The kept list: ' . wp_json_encode( $saved ) . '.';
+			} else {
+				$keep( GENERATED_MAIL_COUNSEL );
+				$sum = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+				if ( 200 !== $sum['status'] || $sum['added'] < 1 || count( lexbunker_mail_keys( $id ) ) !== $sum['added'] ) {
+					$out = 'Update after keeping: ' . wp_json_encode( $sum ) . '.';
+				}
+				$mail_ask( 'POST', '/mail/unkeep', array( 'case' => $id, 'address' => '@court.example' ) );
+				$after = $mail_ask( 'GET', '/mail/saved', array( 'case' => $id ) )->get_data();
+				if ( true === $out && array( GENERATED_MAIL_COUNSEL ) !== $after['addresses'] ) {
+					$out = 'After removing: ' . wp_json_encode( $after ) . '.';
+				}
+			}
+		}
+		if ( $id ) {
+			lexbunker_forget_case( $id );
+		}
+		return $out;
+	}
+);
+
+$check(
+	'mail-auto-update',
+	'Mail',
+	'The automatic update is due once an interval: it adds the kept addresses\' mail once, a second call inside the interval is not due, the switch off stops it, and an unreadable store is not due and raises no error',
+	static function () use ( $mail_update_press, $mail_ask ) {
+		$term = wp_insert_term( 'Mail auto case', LEXBUNKER_CASE );
+		$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
+		$turn = static function () use ( $id, $mail_update_press ): array {
+			$claim = lexbunker_mail_auto_claim( $id );
+			$added = 0;
+			foreach ( $claim['addresses'] as $address ) {
+				$added += $mail_update_press( $id, $address, array( 'skip_automated' => $claim['skip_automated'] ) )['added'];
+			}
+			return array( $claim['due'], $added );
+		};
+		$wait = static fn () => lexbunker_mail_keep_save( $id, array( 'auto_at' => time() - ( LEXBUNKER_MAIL_AUTO_MINUTES + 1 ) * MINUTE_IN_SECONDS ) );
+		$out  = true;
+		if ( array( false, 0 ) !== $turn() ) {
+			$out = 'An update was due with no address kept.';
+		}
+		lexbunker_mail_keep_address( $id, GENERATED_MAIL_COUNSEL, array() );
+		$first = $turn();
+		if ( true !== $first[0] || $first[1] < 1 || count( lexbunker_mail_keys( $id ) ) !== $first[1] ) {
+			$out = 'The first automatic update: ' . wp_json_encode( $first ) . '.';
+		} elseif ( array( false, 0 ) !== $turn() ) {
+			$out = 'A second update inside the interval was due.';
+		} else {
+			$wait();
+			if ( array( true, 0 ) !== $turn() ) {
+				$out = 'The update after the interval added again.';
+			}
+			$wait();
+			$mail_ask( 'POST', '/mail/settings', array( 'case' => $id, 'auto' => false ) );
+			if ( array( false, 0 ) !== $turn() ) {
+				$out = 'The update ran with the switch off.';
+			}
+			$mail_ask( 'POST', '/mail/settings', array( 'case' => $id, 'auto' => true ) );
+			$gone   = static fn () => '/no/such/mail/store';
+			$before = lexbunker_mail_keep_settings( $id )['auto_at'];
+			add_filter( 'lexbunker_mail_store', $gone );
+			$unreadable = lexbunker_mail_auto_claim( $id );
+			remove_filter( 'lexbunker_mail_store', $gone );
+			if ( $unreadable['due'] || lexbunker_mail_keep_settings( $id )['auto_at'] !== $before ) {
+				$out = 'An unreadable store was due.';
+			}
+		}
+		if ( $id ) {
+			lexbunker_forget_case( $id );
+		}
+		return $out;
+	}
+);
+
+if ( $mail_update_case ) {
+	lexbunker_forget_case( $mail_update_case );
+}

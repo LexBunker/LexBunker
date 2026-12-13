@@ -1,0 +1,100 @@
+=== LexBunker ===
+Contributors: josephfusco
+Tags: legal, court, pdf, search, mcp
+Requires at least: 7.2
+Tested up to: 7.2
+Requires PHP: 8.4
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+A court case's papers in one place: browse the files, search every page, and let an agent read them over MCP.
+
+== Description ==
+
+LexBunker reads the PDFs you downloaded from NYSCEF or PACER, in the folder they are already in, and keeps a record of them in WordPress. The files are never copied or sent anywhere. It can also add to a case the mail you choose, from Apple Mail on a Mac or from a mailbox exported from any mail program.
+
+It does two things with that record.
+
+* A file explorer. Each case's papers in the court's order, with the document number, the filed date from the stamp, and the PDF beside the list. One search box looks through every page, scanned pages included, and opens the paper at the page it found.
+* Eight MCP tools. An agent can ask where the case stands, search it, read any page word for word, list what was filed and what was heard between two days, get a citation written the way the court writes it, and read the case's mail: the messages, a whole thread, and how much of each address has been added. The tools only read.
+* What your agent has read. While an agent is reading the case, the mark at the top of the screen lights and a line beside it says what was read; press the line for the list. Only what was asked is kept, never the answer, and the list stays on your site.
+
+Mail. Choose Mail in the bar, give an email address (or several, or a whole domain as @example.com) and say which of From, To and Cc count; days and a word narrow it. LexBunker looks through Apple Mail on a Mac, or through a mailbox exported from any mail program (a .mbox file, a .eml file, or a folder of them) when you give its path, and lists what it finds; only the messages you tick are added to the case. Update adds the mail already available for the addresses you have searched in that case, and can leave out automated notices. A message added is copied into the site: its words, and each PDF sent with it as a paper of its own. It is then listed, searched and cited with the papers, as "Email from Jane Roe to John Public, March 10, 2031, re: Schedule".
+
+Mail written out for an exhibit. `wp lexbunker correspondence` writes the messages in a case, the oldest first: each as a PDF with the message itself beside it, every file that was attached, one PDF of them all when asked, and a list of every file with its SHA-256. They go to `Correspondence` in the case's folder, under the address asked for, which is the one place LexBunker writes in that folder; what it writes there is not read back as the court's papers.
+
+Nothing on screen is a guess. A document number comes from the name the court's system gave the file, from the stamp on the page, or from a name that is the number and nothing else (Doc 34.pdf), and a filed date comes from the stamp only. A file that carries none of these is still listed, by its name.
+
+The plugin never calls a model. Its only outside request is the check for a newer release, described under Privacy.
+
+== Installation ==
+
+1. Download lexbunker.zip from the latest release on the plugin's GitHub page, or install it from your site's Plugins screen with "Add New Plugin" and "Upload Plugin".
+2. Activate the plugin.
+3. Open your site's front page and sign in. LexBunker is the front page; nobody sees it without signing in.
+4. Choose "Choose a folder…" and open the folder that holds the case's PDFs. On your own computer that is the folder you downloaded them to.
+
+To read a folder from the command line: `wp lexbunker import /path/to/folder`.
+
+Installed from source rather than from a release, the plugin needs its OCR engine put in place once: `npm install && npm run vendor` in the plugin's folder. Without it everything else works and scanned pages are listed as not read.
+
+To connect an agent:
+
+1. In LexBunker, open the "⋯" menu, choose "Connect an agent…" and press "Make the settings for your agent". WordPress makes an application password for you and the settings appear, this once.
+2. Press "Copy" and paste them into your agent app's MCP settings file (the `mcpServers` section). If the file already has `mcpServers`, add the `lexbunker-…` entry to it.
+3. Restart the agent.
+
+The settings have the agent's app run `npx @automattic/mcp-wordpress-remote`, a small program that passes the agent's questions to your site, so the computer needs Node.js. WordPress makes application passwords only on a site that uses https or is marked as local: for a site of your own at an address like `http://localhost`, add `define( 'WP_ENVIRONMENT_TYPE', 'local' );` to wp-config.php. Making the settings again replaces the password. Any other MCP client can ask `/wp-json/lexbunker/mcp` on your site with an application password.
+
+== Frequently Asked Questions ==
+
+= Does it copy or upload my files? =
+
+No. The record keeps each file's path and the words on its pages. The PDFs stay in your folder. The one thing LexBunker copies is mail you add to a case: the message and the PDFs sent with it go into a folder of the site's own, under uploads, so they stay in the case if Mail later loses them.
+
+= How does it read my mail, and who else can? =
+
+It reads Apple Mail's own files on the Mac the site runs on. It does not sign in to your mail account, it asks nothing of the network, and it never changes anything in Mail. macOS allows this only when the program that runs WordPress has Full Disk Access (System Settings, Privacy & Security); LexBunker says so when it has not.
+
+Looking through the mailbox is for you alone, signed in to the site in your browser as an administrator. An agent cannot do it: the application password it signs in with is refused, and none of the tools reaches the mailbox. Nothing is kept of a message you did not tick.
+
+A message you add is part of the case. An agent you have connected can then read it like any paper, and what it reads leaves your computer under the terms of your own account with its provider. Add a message from your own lawyer only if you mean an agent to see it.
+
+A message whose attachments Mail has not downloaded is added without them and says how many it lacks. Open it in Mail, remove it from the case and add it again to have them. Only PDFs are kept; other attachments are listed by name.
+
+= What about scanned pages? =
+
+They are read with OCR, without your asking. When the server has `tesseract` and poppler installed, the import reads a page that has no text, and a scan the court stamped, whose only text is the stamp: the stamp is kept as the court set it and the page's words go under it. On any other server your browser reads it while the case is open: one quiet line says how far it has got, each page is kept as soon as it is read, and closing the tab only pauses it until your next visit. The OCR engine and its English language data are part of the plugin, so a page's picture never leaves your computer and nothing is downloaded from another site. English only.
+
+= What if OCR got a word wrong? =
+
+Open the paper and choose "Check the words" under the page. The page's words appear beside it in a plain box; fix them and they are saved as you type. Search and the MCP tools then use your words, and the tools say the page was corrected. "Put back what OCR read" undoes it. A page that came with the court's own text is not editable.
+
+= Is it accessible? =
+
+It is built to WCAG 2.2 level AAA, with high contrast as the default look; docs/accessibility.md lists each criterion and where it stands.
+
+= Does it check for updates? =
+
+Yes, when installed from a GitHub release: the Plugins screen asks GitHub once every twelve hours which release is newest and offers it like any update. See Privacy for exactly what is sent. To turn it off, add `define( 'LEXBUNKER_NO_UPDATE_CHECK', true );` to wp-config.php.
+
+== Privacy ==
+
+Your papers, their words, your mail and everything an agent reads stay on your computer and your site. LexBunker sends none of it anywhere, has no account, no analytics and no advertising.
+
+The one request the plugin makes is the update check. At most once every twelve hours the Plugins screen asks GitHub's public API (api.github.com) for the newest release of LexBunker. The request carries no site address, no user, no list of what is installed and no identifier; GitHub sees, as for any request, the server's IP address and the plugin's name as the user agent. If GitHub cannot be reached the plugin says nothing and tries again later.
+
+Connecting an agent is your choice and happens on your computer. The settings you copy from "Connect an agent" point the agent's own app at your site. What the agent reads of a case then travels under your own account with its provider, which LexBunker does not control. Nothing is connected until you do it, and Clear on "What your agent has read" removes the list.
+
+The OCR engine and its language data come inside the plugin; no page is sent for reading.
+
+== Upgrade Notice ==
+
+= 0.1.0 =
+First version.
+
+== Changelog ==
+
+= 0.1.0 =
+* First version: the file explorer, the import, mail chosen from Apple Mail, and eight MCP tools.

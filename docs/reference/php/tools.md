@@ -1,0 +1,375 @@
+_Generated from the code by `node bin/docs.mjs`. To change this page, change the comment in the code and run it again._
+
+# includes/tools.php
+
+The tools an agent reads a case with, as WordPress abilities, and
+the MCP server that offers them at /wp-json/lexbunker/mcp.
+
+Each tool answers one question whole and only reads. Every figure in an
+answer comes from the record; a passage comes back as it is on the page.
+The record is all a tool reaches: of a person's mail, only the messages
+that person added to a case (includes/mail.php), and never the mailbox.
+
+## Constants
+
+### LEXBUNKER_SEARCH_LIMIT
+
+```php
+const LEXBUNKER_SEARCH_LIMIT = 20;
+```
+
+Passages a search returns at most.
+
+### LEXBUNKER_PASSAGE_REACH
+
+```php
+const LEXBUNKER_PASSAGE_REACH = 160;
+```
+
+Characters of the page shown either side of a found word.
+
+### LEXBUNKER_TIMELINE_LIMIT
+
+```php
+const LEXBUNKER_TIMELINE_LIMIT = 200;
+```
+
+Rows a timeline returns at most.
+
+## Functions
+
+### lexbunker_load_mcp_adapter()
+
+```php
+function lexbunker_load_mcp_adapter(): void
+```
+
+Starts the MCP Adapter this plugin ships with. A site that also runs the
+adapter as its own plugin shares the one instance.
+
+### lexbunker_can_read()
+
+```php
+function lexbunker_can_read(): bool
+```
+
+Who may read a case: someone signed in who can edit posts, or the command line.
+
+### lexbunker_can_write()
+
+```php
+function lexbunker_can_write(): bool
+```
+
+Who may change the words the record keeps for a page, by keeping what OCR
+read in their browser, correcting it or putting it back: someone signed in
+who can edit what others wrote, since a paper belongs to the site and not
+to whoever is reading it. The command line does not come through here; it
+calls the functions the routes call.
+
+### lexbunker_tool_names()
+
+```php
+function lexbunker_tool_names(): array
+```
+
+The abilities the MCP server offers as tools, by the names WordPress knows
+them by. An MCP client sees each with its slash as a dash:
+`lexbunker-case-status`.
+
+- Returns `list<string>`
+
+### lexbunker_register_tool_category()
+
+```php
+function lexbunker_register_tool_category(): void
+```
+
+Registers the category the abilities are filed under.
+
+### lexbunker_tools()
+
+```php
+function lexbunker_tools(): array
+```
+
+The tools, by ability name: what each is called and is for, what it
+takes, and the function that answers it.
+
+- Returns `array<string, array{label: string, description: string, input_schema: array, execute_callback: string}>`
+
+### lexbunker_register_tools()
+
+```php
+function lexbunker_register_tools(): void
+```
+
+Registers the tools as WordPress abilities. All of them only read,
+and answer whoever lexbunker_can_read() lets in.
+
+### lexbunker_register_mcp_server()
+
+```php
+function lexbunker_register_mcp_server( $adapter ): void
+```
+
+Makes the MCP server that offers the tools, at the REST route
+`lexbunker/mcp`, over HTTP.
+
+- `object $adapter`: The MCP Adapter.
+
+### lexbunker_name_server_icon()
+
+```php
+function lexbunker_name_server_icon( $result, $server = null, $schema = null )
+```
+
+Gives the MCP server its picture: the plugin's own mark
+(assets/favicon.svg), written into the answer to `initialize` so a client
+that shows a server's icon has one to show and fetches nothing for it.
+
+MCP has let a server name its icons since 2025-11-25. A client that
+speaks an older revision is answered as before: its revision has no
+place for an icon, so the answer cannot be made with one and is left
+alone. Another plugin's server is never touched.
+
+- `mixed $result`: The answer to `initialize`, as the MCP Adapter made it.
+- `mixed $server`: The adapter's server.
+- `mixed $schema`: The revision of MCP the client speaks.
+- Returns `mixed`: The answer, with the icon where the revision allows one.
+
+### lexbunker_tool_case()
+
+```php
+function lexbunker_tool_case( $input )
+```
+
+The case a tool call is about, or an error that names the choices.
+
+- `mixed $input`: The tool's input.
+- Returns `array{id: int, slug: string, name: string, court: string, number: string, folder: string, papers: int, listed: bool}|WP_Error`
+
+### lexbunker_tool_case_status()
+
+```php
+function lexbunker_tool_case_status( $input )
+```
+
+Where a case stands, counted from the record.
+
+The answer holds `case` and `case_number`; `papers`, how many carry a
+document number, and `other_files`, how many do not, a PDF that came with
+a mail message among them; `messages`, how many mail messages a person
+has added to the case, which none of the other figures count; `pages` in all;
+`first_filed` and `last_filed`, as yyyy-mm-dd; `last_order`, the court's
+latest decision, order or judgment, as lexbunker_tool_row() gives a paper,
+or null; `missing_numbers`,
+the document numbers below the highest that the folder does not hold, an
+entry whose attachment alone is there among them;
+`unread`, the citation or file name of each paper with a page nothing has
+read or whose file could not be opened as it now is; and
+`files_not_found`, how many papers' PDFs are no longer where
+they were. A paper whose file has left the folder is counted there and
+nowhere else in the answer.
+
+With no case named on a site that does not hold exactly one, there is no
+case to report on and nothing wrong in the asking, so the answer holds
+only `cases`: every case on the site, each with its `name` and how many
+`papers` its folder holds, and none when nothing has been added yet.
+
+- `mixed $input`: The tool's input: `case`, when the site holds more than one.
+- Returns `array|WP_Error`
+
+### lexbunker_tool_search()
+
+```php
+function lexbunker_tool_search( $input )
+```
+
+The papers and pages of a case that use every word asked for, in any
+order, whatever their case.
+
+The answer holds `titles`, the papers whose title uses the words, each as
+lexbunker_tool_row() gives it; `passages`, the pages that use them, at
+most LEXBUNKER_SEARCH_LIMIT, each with its `cite` pinned to the page, the
+paper's `title`, `filed` and `motion`, the `page`, the `passage` as
+written around the first word, and `paper`, the paper's id; and `more`,
+true when more pages use the words than were returned. A passage on a
+page of a transcript that reads by line also has `transcript`
+(lexbunker_tool_lines()), citing the first line that uses the first word.
+A passage of a mail message is cited as the message is, with `file`, the
+name the document tool opens it by; one of a PDF that came with a message
+has `attached_to`, how that message is cited (lexbunker_tool_mail()).
+
+- `mixed $input`: The tool's input: `query`, and `case` when the site holds more than one.
+- Returns `array|WP_Error`
+
+### lexbunker_passage()
+
+```php
+function lexbunker_passage( string $body, string $word ): string
+```
+
+The words either side of the first place a page uses a word, as written,
+with the lines the court stamps on every page left out: they are the same
+on each page and say nothing about what was found.
+
+- `string $body`: The page's words.
+- `string $word`: The word to show the page around.
+
+### lexbunker_tool_document()
+
+```php
+function lexbunker_tool_document( $input )
+```
+
+One page of one paper, word for word.
+
+The answer holds `cite`, pinned to the page; the paper's `title` and `filed`
+date; `page`, the page read, and `pages`, how many the paper has;
+`read_by`, whose words they are (`text`, `ocr`, `edited` or `none`); and
+`text`, the page's words, empty for a page nothing has read. On a page of
+a transcript that reads by line, `transcript` is added
+(lexbunker_tool_lines()), citing the whole page by its own number. A mail
+message is one page: the headers a reader sees, then its words; `filed`
+is the day it was sent.
+
+- `mixed $input`: The tool's input: `number`, or `file` for a paper with none, `page` (the first when left out), and `case` when the site holds more than one.
+- Returns `array|WP_Error`
+
+### lexbunker_tool_lines()
+
+```php
+function lexbunker_tool_lines( array $paper, string $body, string $word = '', int $first = 0, int $last = 0 ): array
+```
+
+How a page of a transcript is cited by page and line, for a tool's
+answer: `transcript`, holding `page`, the number the reporter printed on
+the page; `lines`, how many numbered lines it has; and `cite`, "Tr.
+12:7-15". The lines cited are the ones asked for; or the first line that
+uses `$word`; or the whole page.
+
+Nothing is added, and the citation stays the one to the PDF's page, when
+the paper is not a transcript, when the page's words do not keep each
+line with its number or its own number cannot be told
+(lexbunker_transcript_page()), or when a line asked for is not on it. A
+line is never guessed.
+
+- `array $paper`: The paper, as lexbunker_paper_row() gives it.
+- `string $body`: The words on the page.
+- `string $word`: A word to cite the line of, or '' for none.
+- `int $first`: The first line to cite, or 0 for none.
+- `int $last`: The last line to cite; the first when 0.
+- Returns `array{transcript?: array{page: int, lines: int, cite: string}}`
+
+### lexbunker_tool_timeline()
+
+```php
+function lexbunker_tool_timeline( $input )
+```
+
+What happened in a case between two days, oldest first: its filings, each
+a numbered paper on the day it was filed; its hearings, each a
+transcript on the day its cover says it was held; and its mail, each
+message a person added on the day it was sent. A transcript that was
+filed is listed for both days. A day's hearing is one row however many
+papers hold a transcript of it (lexbunker_hearings()): the fullest, with
+the others it was also found in under `also`. Within a day the rows run by
+document number, an attachment after its entry, the papers the court gave
+none last, and a day's mail in the order it was sent.
+
+The answer holds `rows`, at most LEXBUNKER_TIMELINE_LIMIT, each a paper as
+lexbunker_tool_row() gives it with two things before: `date`, the day the
+row is listed on, and `event`, which is `filing`, `hearing` or `mail`; a hearing
+found in more than one paper has `also`, how each of the others is cited;
+and `more`, true when the span holds more than were returned.
+
+- `mixed $input`: The tool's input: `from` and `to`, each a day or left out, and `case` when the site holds more than one.
+- Returns `array|WP_Error`
+
+### lexbunker_hearings()
+
+```php
+function lexbunker_hearings( array $papers ): array
+```
+
+A case's hearings: for each day a transcript's cover gives, the papers
+that hold a transcript of that day, the fullest first.
+
+A folder often holds one hearing more than once: the reporter's copy and
+the one filed with the court, or a few pages of it put in as an exhibit.
+They are one hearing, so a day is listed once, by the paper with the most
+pages; between two as long, the one the court numbered, then the lower
+number, then the file's name.
+
+- `array[] $papers`: The case's papers, each as lexbunker_paper_row() gives it.
+- Returns `array<string, array[]>`: The papers of each hearing, by its day (yyyy-mm-dd), days oldest first.
+
+### lexbunker_tool_cite()
+
+```php
+function lexbunker_tool_cite( $input )
+```
+
+How the court cites each of the papers asked for.
+
+The answer holds `cites`, one for each number in the order asked and then
+one for the file named: its `cite`, pinned to the page when one was given,
+with the paper's `title` and `filed` date; or, for a paper the folder does
+not hold, an empty `cite` and an `error` that says so. A paper with no
+number is cited by its file's name, as search and the timeline cite it,
+and a mail message, named by its `file`, by who it is from and to, its
+day and its subject.
+On a page of a transcript that reads by line, `transcript` is added
+(lexbunker_tool_lines()), citing the lines asked for or the whole page.
+
+- `mixed $input`: The tool's input: `numbers` or `file`; `page` when the citation is to a page; `line` and `last_line` for a passage of a transcript; and `case` when the site holds more than one.
+- Returns `array|WP_Error`
+
+### lexbunker_tool_row()
+
+```php
+function lexbunker_tool_row( array $case, array $paper ): array
+```
+
+A paper as a tool answer lists it: its `cite` (the file's name for a paper
+with no number), `number`, `title`, `filed` date, the `motion` it is under
+or null, and how many `pages` it has. A mail message is cited by who it
+is from and to, titled by its subject and dated by the day it was sent,
+and has `file` besides; a PDF that came with one has `attached_to`
+(lexbunker_tool_mail()).
+
+- `array $case`: The case, as lexbunker_case_row() gives it.
+- `array $paper`: The paper, as lexbunker_paper_row() gives it.
+- Returns `array{cite: string, number: int|string|null, title: string, filed: string, motion: int|null, pages: int, file?: string, attached_to?: string}`
+
+### lexbunker_tool_cite_of()
+
+```php
+function lexbunker_tool_cite_of( array $case, array $paper, int $page = 0 ): string
+```
+
+How a tool cites a paper: by the number the court gave it; or, for a
+paper with none, by its file's name, with "at 2" for a page; or, for a
+mail message, by who it is from and to, its day and its subject
+(lexbunker_mail_cite() in includes/mail.php). A message is one page, so
+its citation names none.
+
+- `array $case`: The case, as lexbunker_case_row() gives it.
+- `array $paper`: The paper, as lexbunker_paper_row() gives it.
+- `int $page`: A page to pin the citation to; 0 for the paper as a whole.
+
+### lexbunker_tool_mail()
+
+```php
+function lexbunker_tool_mail( array $paper ): array
+```
+
+What a tool's answer adds about mail. On a message: `file`, the name the
+document and cite tools know it by, since its citation is a sentence and
+not a name, and `sent`, the moment it was sent, to the second. On a PDF that came attached to a message: `attached_to`, how
+that message is cited. On any other paper, nothing.
+
+- `array $paper`: The paper, as lexbunker_paper_row() gives it.
+- Returns `array{file?: string, sent?: string, attached_to?: string}`
+

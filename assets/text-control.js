@@ -1,0 +1,97 @@
+/**
+ * The words pane's reading control: how large the words are and how wide a
+ * line runs, for a reader who needs more than the browser's own settings give
+ * (WCAG 1.4.8). The choice is kept in the browser and applies to the pane
+ * only; the court's PDF is shown by the browser's own viewer.
+ */
+import { el } from './dom.js';
+import { speak } from './speak.js';
+
+/** The sizes of the words, as a multiple of the page's text. The first is the one a reader starts with. */
+const SIZES = [ 1, 1.25, 1.5, 2, 2.5 ];
+/** The widths of a line of the words, in characters, none past the 80 that WCAG 1.4.8 allows. The first is the one a reader starts with. */
+const WIDTHS = [ 72, 60, 48, 36 ];
+const SIZE_KEY = 'lexbunker-words-size';
+const WIDTH_KEY = 'lexbunker-words-width';
+const SCALE_VAR = '--lexbunker-words-scale';
+const MEASURE_VAR = '--lexbunker-words-measure';
+
+const recall = ( key, count ) => {
+	try {
+		const at = Number( localStorage.getItem( key ) );
+		return Number.isInteger( at ) && at >= 0 && at < count ? at : 0;
+	} catch ( e ) {
+		return 0;
+	}
+};
+const remember = ( key, at ) => {
+	try {
+		localStorage.setItem( key, String( at ) );
+	} catch ( e ) {}
+};
+
+/**
+ * Makes the control for a box of words.
+ *
+ * @param {HTMLElement} pane The pane the words are in; the choices are set on it.
+ * @return {{button: HTMLElement, panel: HTMLElement}} The button that opens the control, for the pane's head, and the control, for the pane.
+ */
+export function textControl( pane ) {
+	let size = recall( SIZE_KEY, SIZES.length );
+	let width = recall( WIDTH_KEY, WIDTHS.length );
+	const button = el( 'button', { className: 'lexbunker-link lexbunker-text-open', type: 'button', textContent: 'Text', ariaExpanded: 'false' } );
+	button.setAttribute( 'aria-controls', 'lexbunker-text-panel' );
+	const sizeName = el( 'span', { className: 'lexbunker-text-value' } );
+	const widthName = el( 'span', { className: 'lexbunker-text-value' } );
+	const step = ( label, text, onclick ) => el( 'button', { className: 'lexbunker-step', type: 'button', textContent: text, ariaLabel: label, onclick } );
+	const smaller = step( 'Smaller text', '−', () => change( 'size', -1 ) );
+	const larger = step( 'Larger text', '+', () => change( 'size', 1 ) );
+	const narrower = step( 'Shorter lines', '−', () => change( 'width', -1 ) );
+	const wider = step( 'Longer lines', '+', () => change( 'width', 1 ) );
+	const panel = el( 'div', { id: 'lexbunker-text-panel', className: 'lexbunker-text-panel', role: 'group', ariaLabel: 'How the words are shown', hidden: true }, [
+		el( 'div', { className: 'lexbunker-text-row' }, [ el( 'span', { textContent: 'Text size' } ), sizeName, smaller, larger ] ),
+		el( 'div', { className: 'lexbunker-text-row' }, [ el( 'span', { textContent: 'Line length' } ), widthName, narrower, wider ] ),
+	] );
+
+	/** Shows the choices, and sets them on the pane. */
+	const apply = () => {
+		pane.style.setProperty( SCALE_VAR, String( SIZES[ size ] ) );
+		pane.style.setProperty( MEASURE_VAR, `${ WIDTHS[ width ] }ch` );
+		sizeName.textContent = `${ Math.round( SIZES[ size ] * 100 ) }%`;
+		widthName.textContent = `${ WIDTHS[ width ] } characters`;
+		smaller.disabled = size === 0;
+		larger.disabled = size === SIZES.length - 1;
+		narrower.disabled = width === WIDTHS.length - 1;
+		wider.disabled = width === 0;
+	};
+	/** Moves a choice a step, up being larger text or longer lines. Sizes grow along their list and widths shrink along theirs. */
+	const change = ( which, by ) => {
+		if ( which === 'size' ) {
+			size = Math.min( SIZES.length - 1, Math.max( 0, size + by ) );
+			remember( SIZE_KEY, size );
+		} else {
+			width = Math.min( WIDTHS.length - 1, Math.max( 0, width - by ) );
+			remember( WIDTH_KEY, width );
+		}
+		apply();
+		speak( which === 'size' ? sizeName.textContent : widthName.textContent );
+	};
+	const close = () => {
+		panel.hidden = true;
+		button.ariaExpanded = 'false';
+	};
+	button.addEventListener( 'click', () => {
+		panel.hidden = ! panel.hidden;
+		button.ariaExpanded = String( ! panel.hidden );
+	} );
+	// Escape puts the control away first, and does not close the pane.
+	pane.addEventListener( 'keydown', ( event ) => {
+		if ( event.key === 'Escape' && ! panel.hidden ) {
+			event.stopPropagation();
+			close();
+			button.focus();
+		}
+	} );
+	apply();
+	return { button, panel };
+}

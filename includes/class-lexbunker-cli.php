@@ -1,0 +1,957 @@
+<?php
+/**
+ * The command line: `wp lexbunker`, a command for every question the tools
+ * answer and for the work a screen does by itself (reading a folder,
+ * reading scanned pages, choosing mail), plus removing a case and saying
+ * what this host can do.
+ *
+ * Each command is a thin wrapper. What it answers with comes from the same
+ * function the MCP tool or the REST route of that name calls, so the three
+ * never disagree. Loaded only when WP-CLI is running.
+ *
+ * @package LexBunker
+ */
+
+declare( strict_types = 1 );
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Reads court papers into WordPress and answers questions about them.
+ *
+ * A case is a folder of PDFs downloaded from NYSCEF or PACER. `import` reads
+ * the folder; the other commands answer from what was read. Where a command
+ * takes a case, name it by its name, case number, slug or id; on a site
+ * that holds one case it can be left out.
+ *
+ * ## EXAMPLES
+ *
+ *     # Read a folder, then see where the case stands.
+ *     $ wp lexbunker import ~/Cases/Roe
+ *     Success: Jane Q Roe v. John Q Public: 11 added, 0 changed, 0 kept, 1 page unread.
+ *     $ wp lexbunker status
+ *
+ *     # Find every page that uses two words.
+ *     $ wp lexbunker search temporary custody
+ */
+class Lexbunker_CLI {
+
+	/**
+	 * Reads a folder of PDFs into its case.
+	 *
+	 * The folder is linked, not copied. The first time, the case is made and
+	 * named from the files; after that only files that are new or changed
+	 * are read, so it is safe to run after every download. A file that cannot
+	 * be opened is named in a warning and tried again the next time.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <folder>
+	 * : The folder the case's PDFs are in.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker import ~/Cases/Roe
+	 *     Success: Jane Q Roe v. John Q Public: 11 added, 0 changed, 0 kept, 1 page unread.
+	 *
+	 * @param array $args The folder.
+	 */
+	public function import( array $args ): void {
+		$tally = self::answer( lexbunker_import_folder( $args[0] ) );
+		if ( $tally['failed'] ) {
+			$names = array_map( static fn ( int $id ): string => basename( (string) get_post_meta( $id, '_lexbunker_path', true ) ), $tally['failed'] );
+			WP_CLI::warning( sprintf( '%d %s could not be opened and will be tried again the next time the folder is read: %s', count( $names ), 1 === count( $names ) ? 'file' : 'files', implode( ', ', $names ) ) );
+		}
+		WP_CLI::success( sprintf( '%s: %d added, %d changed, %d kept, %d %s unread.', $tally['name'], $tally['added'], $tally['changed'], $tally['kept'], $tally['unread'], 1 === $tally['unread'] ? 'page' : 'pages' ) );
+	}
+
+	/**
+	 * Lists every case on the site.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--format=<format>]
+	 * : How to print the cases.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker cases
+	 *     +-----------------------------+--------+-------------+--------+---------------------+
+	 *     | name                        | court  | number      | papers | folder              |
+	 *     +-----------------------------+--------+-------------+--------+---------------------+
+	 *     | Jane Q Roe v. John Q Public | nyscef | I2099000123 | 11     | /Users/you/Cases/Roe |
+	 *     +-----------------------------+--------+-------------+--------+---------------------+
+	 *
+	 * @param array $args       Unused.
+	 * @param array $assoc_args The format.
+	 */
+	public function cases( array $args, array $assoc_args ): void {
+		WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', lexbunker_cases(), array( 'name', 'court', 'number', 'papers', 'folder' ) );
+	}
+
+	/**
+	 * Says where a case stands.
+	 *
+	 * How many papers are on file, the first and last filing, the last order,
+	 * document numbers missing from the folder, and papers with pages nothing
+	 * has read. It is the answer of the case-status tool. With no case named
+	 * on a site that holds several, that answer is the cases themselves, and
+	 * they are listed to choose from.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<case>]
+	 * : The case: its name, case number, slug or id. Not needed when the site holds one case; left out on a site that holds several, the cases are listed.
+	 *
+	 * [--format=<format>]
+	 * : A short card to read, or the whole answer as the tool gives it.
+	 * ---
+	 * default: card
+	 * options:
+	 *   - card
+	 *   - json
+	 *   - yaml
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker status I2099000123
+	 *     Jane Q Roe v. John Q Public (I2099000123)
+	 *     9 papers, 11 pages, 2 other files. Filed 2024-01-06 to 2024-07-01.
+	 *     Last order: NYSCEF Doc. No. 9, ORDER, 2024-07-01.
+	 *     Missing numbers: none. Not read: none. Files not found: 0.
+	 *
+	 *     # On a site that holds several cases, which they are.
+	 *     $ wp lexbunker status
+	 *     This site holds 2 cases. Say which:
+	 *       In re Jane Q. Roe, 8 papers.
+	 *       Jane Q Roe v. John Q Public, 11 papers.
+	 *
+	 * @param array $args       The case, when given.
+	 * @param array $assoc_args The format.
+	 */
+	public function status( array $args, array $assoc_args ): void {
+		$status = self::answer( lexbunker_tool_case_status( array( 'case' => $args[0] ?? '' ) ) );
+		$format = $assoc_args['format'] ?? 'card';
+		if ( 'card' !== $format ) {
+			WP_CLI::print_value( $status, array( 'format' => $format ) );
+			return;
+		}
+		foreach ( isset( $status['cases'] ) ? self::cases_card( $status['cases'] ) : self::status_card( $status ) as $line ) {
+			WP_CLI::line( $line );
+		}
+	}
+
+	/**
+	 * Lists a case's papers in the court's order.
+	 *
+	 * Numbered papers by document number, then the folder's other files by
+	 * name. `read` says how a paper's pages were read: `text` is the court's
+	 * own text, `ocr` a scan read by OCR, `edited` a scan a person corrected,
+	 * `none` a paper with a page nothing has read. A paper whose file has left
+	 * the folder is not listed; `status` counts those as files not found.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<case>]
+	 * : The case: its name, case number, slug or id. Not needed when the site holds one case.
+	 *
+	 * [--format=<format>]
+	 * : How to print the papers.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker papers "Jane Q Roe v. John Q Public"
+	 *     +--------+------------+------------------+-------+------+
+	 *     | number | filed      | title            | pages | read |
+	 *     +--------+------------+------------------+-------+------+
+	 *     | 1      | 2024-01-06 | SUMMONS          | 1     | text |
+	 *     | 2      | 2024-02-01 | NOTICE OF MOTION | 1     | text |
+	 *     +--------+------------+------------------+-------+------+
+	 *
+	 * @param array $args       The case, when given.
+	 * @param array $assoc_args The format.
+	 */
+	public function papers( array $args, array $assoc_args ): void {
+		$case = self::answer( lexbunker_tool_case( array( 'case' => $args[0] ?? '' ) ) );
+		$rows = array_map(
+			static fn ( array $paper ): array => $paper + array( 'read' => lexbunker_read_by( $paper ) ),
+			lexbunker_papers( $case['id'] )
+		);
+		WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array( 'number', 'filed', 'title', 'pages', 'read' ) );
+	}
+
+	/**
+	 * Searches a case: titles first, then every page that uses all the words.
+	 *
+	 * A row whose `page` is empty is a paper whose title uses the words. Every
+	 * other row is a page, with the passage as written. It is the answer of
+	 * the search tool.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <words>...
+	 * : Words to find. A page must contain all of them.
+	 *
+	 * [--case=<case>]
+	 * : The case: its name, case number, slug or id. Not needed when the site holds one case.
+	 *
+	 * [--format=<format>]
+	 * : How to print what was found.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker search temporary custody --format=csv
+	 *     cite,page,filed,title,passage
+	 *     "NYSCEF Doc. No. 5 at 1",1,2024-05-20,"DECISION + ORDER ON MOTION","ORDERED that the motion for temporary custody is granted to the extent set forth herein."
+	 *
+	 * @param array $args       The words.
+	 * @param array $assoc_args The case and the format.
+	 */
+	public function search( array $args, array $assoc_args ): void {
+		$found = self::answer(
+			lexbunker_tool_search(
+				array(
+					'query' => implode( ' ', $args ),
+					'case'  => $assoc_args['case'] ?? '',
+				)
+			)
+		);
+		$rows  = array();
+		foreach ( $found['titles'] as $paper ) {
+			$rows[] = $paper + array(
+				'page'    => '',
+				'passage' => '',
+			);
+		}
+		WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', array_merge( $rows, $found['passages'] ), array( 'cite', 'page', 'filed', 'title', 'passage' ) );
+		if ( ! empty( $found['more'] ) ) {
+			WP_CLI::warning( sprintf( 'More pages use these words than the %d shown. Add a word to narrow it.', LEXBUNKER_SEARCH_LIMIT ) );
+		}
+	}
+
+	/**
+	 * Prints one page of one paper, word for word.
+	 *
+	 * The first line says which page it is and whose words they are: `text`
+	 * is the court's own, `ocr` is OCR's reading of a scan, `edited` is a
+	 * person's correction of that reading, `none` means the page was not
+	 * read. It is the answer of the document tool.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <paper>
+	 * : The document number the court gave the paper (5, or 5-1 for an attachment to a federal docket entry), or the file's name for a paper that has none.
+	 *
+	 * [--page=<n>]
+	 * : The page to read.
+	 * ---
+	 * default: 1
+	 * ---
+	 *
+	 * [--case=<case>]
+	 * : The case: its name, case number, slug or id. Not needed when the site holds one case.
+	 *
+	 * [--format=<format>]
+	 * : The page to read, or the whole answer as the tool gives it.
+	 * ---
+	 * default: text
+	 * options:
+	 *   - text
+	 *   - json
+	 *   - yaml
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker document 5 --page=1
+	 *     NYSCEF Doc. No. 5 at 1. DECISION + ORDER ON MOTION, filed 2024-05-20. Page 1 of 1, read by text.
+	 *
+	 *     FILED: EXAMPLE COUNTY CLERK 05/20/2024 10:00 AM
+	 *     INDEX NO. I2099000123
+	 *     NYSCEF DOC. NO. 5
+	 *     RECEIVED NYSCEF: 05/20/2024
+	 *     ORDERED that the motion for temporary custody is granted to the extent set forth herein.
+	 *
+	 *     $ wp lexbunker document "Hearing 2031-03-10.pdf" --page=4
+	 *
+	 * @param array $args       The document number, or the file's name.
+	 * @param array $assoc_args The page, the case and the format.
+	 */
+	public function document( array $args, array $assoc_args ): void {
+		$page   = self::answer(
+			lexbunker_tool_document(
+				array(
+					( null === lexbunker_number_from( $args[0] ) ? 'file' : 'number' ) => $args[0],
+					'page' => (int) ( $assoc_args['page'] ?? 1 ),
+					'case' => $assoc_args['case'] ?? '',
+				)
+			)
+		);
+		$format = $assoc_args['format'] ?? 'text';
+		if ( 'text' !== $format ) {
+			WP_CLI::print_value( $page, array( 'format' => $format ) );
+			return;
+		}
+		// A mail message is cited by who it is from and to, its day and its subject, which is all there is to say of it.
+		WP_CLI::line( isset( $page['file'] ) ? $page['cite'] . '.' : sprintf( '%s. %s, filed %s. Page %d of %d, read by %s.', $page['cite'], $page['title'], '' === $page['filed'] ? 'on no stamped day' : $page['filed'], $page['page'], $page['pages'], $page['read_by'] ) );
+		WP_CLI::line( '' );
+		WP_CLI::line( $page['text'] );
+	}
+
+	/**
+	 * Lists what was filed and what was heard between two days, oldest first.
+	 *
+	 * A `filing` is a numbered paper on the day it was filed; a `hearing` is
+	 * a transcript on the day its cover says the hearing was held, so the
+	 * transcript of a hearing is found by asking for its day. Leave both
+	 * days out for the whole case. It is the answer of the timeline tool.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--from=<day>]
+	 * : The first day, as yyyy-mm-dd.
+	 *
+	 * [--to=<day>]
+	 * : The last day, as yyyy-mm-dd.
+	 *
+	 * [--case=<case>]
+	 * : The case: its name, case number, slug or id. Not needed when the site holds one case.
+	 *
+	 * [--format=<format>]
+	 * : How to print the rows.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker timeline --from=2024-06-01 --to=2024-06-30
+	 *     +------------+--------+-------------------+----------------------+--------+-------+
+	 *     | date       | event  | cite              | title                | motion | pages |
+	 *     +------------+--------+-------------------+----------------------+--------+-------+
+	 *     | 2024-06-03 | filing | NYSCEF Doc. No. 6 | NOTICE OF MOTION     | 2      | 1     |
+	 *     | 2024-06-03 | filing | NYSCEF Doc. No. 7 | AFFIDAVIT IN SUPPORT | 2      | 1     |
+	 *     | 2024-06-03 | filing | NYSCEF Doc. No. 8 | EXHIBIT              | 2      | 1     |
+	 *     +------------+--------+-------------------+----------------------+--------+-------+
+	 *
+	 *     # The transcript of a hearing, by the day it was held, and then its first page.
+	 *     $ wp lexbunker timeline --from=2031-03-10 --to=2031-03-10
+	 *     +------------+---------+------------------------+--------------------+--------+-------+
+	 *     | date       | event   | cite                   | title              | motion | pages |
+	 *     +------------+---------+------------------------+--------------------+--------+-------+
+	 *     | 2031-03-10 | hearing | Hearing 2031-03-10.pdf | Hearing 2031-03-10 |        | 42    |
+	 *     +------------+---------+------------------------+--------------------+--------+-------+
+	 *     $ wp lexbunker document "Hearing 2031-03-10.pdf"
+	 *
+	 * @param array $args       Unused.
+	 * @param array $assoc_args The days, the case and the format.
+	 */
+	public function timeline( array $args, array $assoc_args ): void {
+		$found = self::answer(
+			lexbunker_tool_timeline(
+				array(
+					'from' => $assoc_args['from'] ?? '',
+					'to'   => $assoc_args['to'] ?? '',
+					'case' => $assoc_args['case'] ?? '',
+				)
+			)
+		);
+		WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $found['rows'], array( 'date', 'event', 'cite', 'title', 'motion', 'pages' ) );
+		if ( $found['more'] ) {
+			WP_CLI::warning( sprintf( 'More happened in that span than the %d rows shown. Ask for fewer days.', LEXBUNKER_TIMELINE_LIMIT ) );
+		}
+	}
+
+	/**
+	 * Writes the citation for papers the way the court writes it.
+	 *
+	 * "NYSCEF Doc. No. 5" in a New York case, "ECF No. 5" in a federal one,
+	 * with "at 2" for a page. It is the answer of the cite tool. A number the
+	 * folder does not hold is named and the command fails.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <number>...
+	 * : Document numbers to cite: 5, or 5-1 for an attachment to a federal docket entry.
+	 *
+	 * [--page=<n>]
+	 * : A page to pin the citation to.
+	 *
+	 * [--case=<case>]
+	 * : The case: its name, case number, slug or id. Not needed when the site holds one case.
+	 *
+	 * [--format=<format>]
+	 * : How to print the citations.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker cite 5 --page=2
+	 *     +------------------------+----------------------------+------------+
+	 *     | cite                   | title                      | filed      |
+	 *     +------------------------+----------------------------+------------+
+	 *     | NYSCEF Doc. No. 5 at 2 | DECISION + ORDER ON MOTION | 2024-05-20 |
+	 *     +------------------------+----------------------------+------------+
+	 *
+	 * @param array $args       The document numbers.
+	 * @param array $assoc_args The page, the case and the format.
+	 */
+	public function cite( array $args, array $assoc_args ): void {
+		$found = self::answer(
+			lexbunker_tool_cite(
+				array(
+					'numbers' => $args,
+					'page'    => (int) ( $assoc_args['page'] ?? 0 ),
+					'case'    => $assoc_args['case'] ?? '',
+				)
+			)
+		);
+		$cited = array_values( array_filter( $found['cites'], static fn ( array $cite ): bool => ! isset( $cite['error'] ) ) );
+		if ( $cited ) {
+			WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $cited, array( 'cite', 'title', 'filed' ) );
+		}
+		$errors = array_column( $found['cites'], 'error' );
+		if ( $errors ) {
+			WP_CLI::error( implode( ' ', array_unique( $errors ) ) );
+		}
+	}
+
+	/**
+	 * Reads, on this computer, the scanned pages nothing has read yet.
+	 *
+	 * Needs tesseract and poppler installed here. Without them the pages are
+	 * read in the browser while the case is open. Only scanned pages are
+	 * read, a scan the court stamped among them, whose only text is the
+	 * stamp: a page with the court's own text, and a page a person
+	 * corrected, are never touched.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<case>]
+	 * : The case: its name, case number, slug or id. Not needed when the site holds one case.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker ocr
+	 *     Reading scanned pages  100% [==========================] 0:02 / 0:02
+	 *     Success: Jane Q Roe v. John Q Public: 1 of 1 scanned pages read.
+	 *
+	 * @param array $args The case, when given.
+	 */
+	public function ocr( array $args ): void {
+		$case = self::answer( lexbunker_tool_case( array( 'case' => $args[0] ?? '' ) ) );
+		$bar  = null;
+		$read = self::answer(
+			lexbunker_ocr_case(
+				$case['id'],
+				static function ( int $pages ) use ( &$bar ): void {
+					$bar ??= WP_CLI\Utils\make_progress_bar( 'Reading scanned pages', $pages );
+					$bar->tick();
+				}
+			)
+		);
+		if ( $bar ) {
+			$bar->finish();
+		}
+		if ( 0 === $read['pages'] ) {
+			WP_CLI::success( sprintf( '%s: no page is waiting to be read.', $case['name'] ) );
+			return;
+		}
+		WP_CLI::success( sprintf( '%s: %d of %d scanned pages read.', $case['name'], $read['read'], $read['pages'] ) );
+	}
+
+	/**
+	 * Finds mail in Apple Mail to or from an address, and adds the messages chosen to a case.
+	 *
+	 * Without `--add` or `--remove` it only looks: the messages on this Mac
+	 * from, to or copied to the address are listed, the newest first, and
+	 * nothing is kept. `--add` copies the messages named into the case: each
+	 * as it was sent, its words as a page that search and the tools read, and
+	 * every PDF attached to it as a paper of its own. Mail itself is never
+	 * changed, and nothing is asked of the network.
+	 *
+	 * The address is matched whole. With none of `--from`, `--to` and `--cc`
+	 * all three count; with any of them, only those. `on_disk` says whether
+	 * Mail has the message on this Mac `whole`, without its attachments
+	 * (`partial`) or not at all (`absent`); `in_case` is the message's file
+	 * name in the case when it is already there.
+	 *
+	 * macOS lets a program read Mail's folder only with Full Disk Access
+	 * (System Settings, Privacy & Security): give it to the terminal this
+	 * runs in.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<case>]
+	 * : The case: its name, case number, slug or id. Not needed when the site holds one case.
+	 *
+	 * [--address=<address>]
+	 * : The addresses to look for, with commas between them; a whole domain as `@example.com`. Needed to look and to add; not to remove.
+	 *
+	 * [--from]
+	 * : Count the messages from the address.
+	 *
+	 * [--to]
+	 * : Count the messages to the address.
+	 *
+	 * [--cc]
+	 * : Count the messages copied to the address.
+	 *
+	 * [--since=<day>]
+	 * : The first day to look in, yyyy-mm-dd.
+	 *
+	 * [--until=<day>]
+	 * : The last day to look in, yyyy-mm-dd.
+	 *
+	 * [--mailbox=<path>]
+	 * : Look in a mailbox exported from any mail program instead of in Apple Mail: a `.mbox` file, a `.eml` file, or a folder of them.
+	 *
+	 * [--keyword=<words>]
+	 * : Only the messages whose subject or own words hold these words, in any case of letter.
+	 *
+	 * [--mine=<addresses>]
+	 * : Your own addresses in this case, with commas between them. They are kept for the case, and with them a list from --mailbox says of each message of yours whether it was answered.
+	 *
+	 * [--unanswered]
+	 * : With --mailbox: only your own messages that no later message in the same conversation, from an address asked for, answers.
+	 *
+	 * [--oldest-first]
+	 * : List the oldest message first, as an exhibit runs, and not the newest.
+	 *
+	 * [--add=<ids>]
+	 * : Add these messages to the case: the ids the list gives, with commas between them.
+	 *
+	 * [--remove=<file>]
+	 * : Take a message out of the case, by the file name `papers` and the list give it. Mail is not touched.
+	 *
+	 * [--format=<format>]
+	 * : How to print the messages found.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     # What is in Mail from one address, this year.
+	 *     $ wp lexbunker mail I2099000123 --address=counsel@example.com --from --since=2031-01-01 --format=csv
+	 *     id,sent,from,to,subject,attachments,on_disk,in_case
+	 *     4127,"2031-03-10 14:32",counsel@example.com,jane@example.com,"Hearing on the motion",1,whole,
+	 *
+	 *     # Add two of them.
+	 *     $ wp lexbunker mail I2099000123 --address=counsel@example.com --add=4127,4093
+	 *     Success: Jane Q Roe v. John Q Public: 2 messages added, 0 already in the case.
+	 *
+	 *     # Everything in an exported mailbox to or from one firm that speaks of the hearing.
+	 *     $ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=@example-firm.com --keyword=hearing
+	 *
+	 *     # What you wrote to one address that was never answered.
+	 *     $ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=counsel@example.com --mine=jane@example.com --unanswered
+	 *
+	 * @param array $args       The case, when given.
+	 * @param array $assoc_args The address, which of From, To and Cc count, the days, the exported mailbox and keyword, your own addresses, what to add or remove, the order and the format.
+	 */
+	public function mail( array $args, array $assoc_args ): void {
+		$case = self::answer( lexbunker_tool_case( array( 'case' => $args[0] ?? '' ) ) );
+		if ( isset( $assoc_args['remove'] ) ) {
+			$named = array_values( array_filter( lexbunker_papers_by_file( $case['id'], (string) $assoc_args['remove'] ), static fn ( array $paper ): bool => (bool) $paper['mail'] ) );
+			if ( 1 !== count( $named ) ) {
+				WP_CLI::error( sprintf( 'No message in this case goes by the file name "%s".', $assoc_args['remove'] ) );
+			}
+			$gone = self::answer( lexbunker_remove_mail( $named[0]['id'] ) );
+			WP_CLI::success( sprintf( '%s: the message and %d of its attachments removed from the case. Mail is untouched.', $case['name'], count( $gone['removed'] ) - 1 ) );
+			return;
+		}
+		$mailbox = (string) ( $assoc_args['mailbox'] ?? '' );
+		if ( isset( $assoc_args['mine'] ) ) {
+			$mine = self::answer( lexbunker_set_mail_mine( $case['id'], (string) $assoc_args['mine'] ) );
+			if ( ! isset( $assoc_args['address'] ) ) {
+				WP_CLI::success( sprintf( '%s: your addresses are %s.', $case['name'], implode( ', ', $mine ) ) );
+				return;
+			}
+		}
+		if ( isset( $assoc_args['add'] ) ) {
+			$ids   = array_filter( array_map( 'trim', explode( ',', (string) $assoc_args['add'] ) ) );
+			$tally = self::answer( '' !== $mailbox ? lexbunker_add_mailbox( $case['id'], $mailbox, $ids ) : lexbunker_add_mail( $case['id'], array_filter( array_map( 'intval', $ids ) ) ) );
+			foreach ( $tally['failed'] as $failed ) {
+				WP_CLI::warning( sprintf( 'Message %s was not added: %s', $failed['id'], $failed['why'] ) );
+			}
+			foreach ( $tally['added'] as $paper_id ) {
+				$absent = lexbunker_mail_envelope( $paper_id )['absent'];
+				if ( $absent ) {
+					WP_CLI::warning( sprintf( '"%s" came without %d of its attachments, which Mail has not downloaded. Open it in Mail, remove it from the case and add it again to have them.', get_post( $paper_id )->post_title, $absent ) );
+				}
+			}
+			WP_CLI::success( sprintf( '%s: %d %s added, %d already in the case.', $case['name'], count( $tally['added'] ), 1 === count( $tally['added'] ) ? 'message' : 'messages', $tally['kept'] ) );
+			return;
+		}
+		$roles = array_keys( array_filter( array_intersect_key( $assoc_args, array_flip( array( 'from', 'to', 'cc' ) ) ) ) );
+		$roles = $roles ? $roles : array( 'from', 'to', 'cc' );
+		$since = (string) ( $assoc_args['since'] ?? '' );
+		$until = (string) ( $assoc_args['until'] ?? '' );
+		$found = '' !== $mailbox
+			? self::answer( lexbunker_mailbox_find( $mailbox, self::answer( lexbunker_mail_who( (string) ( $assoc_args['address'] ?? '' ) ) ), $roles, $since, $until, (string) ( $assoc_args['keyword'] ?? '' ), lexbunker_mail_mine( $case['id'] ) ) )
+			: self::answer( lexbunker_mail_find( (string) ( $assoc_args['address'] ?? '' ), $roles, $since, $until, (string) ( $assoc_args['keyword'] ?? '' ) ) );
+		$held  = lexbunker_mail_keys( $case['id'] );
+		if ( ! empty( $assoc_args['unanswered'] ) ) {
+			if ( '' === $mailbox || ! lexbunker_mail_mine( $case['id'] ) ) {
+				WP_CLI::error( 'To list what was never answered, name an exported mailbox with --mailbox and your own addresses with --mine.' );
+			}
+			$found['messages'] = array_values( array_filter( $found['messages'], static fn ( array $message ): bool => false === $message['answered'] ) );
+		}
+		if ( ! empty( $assoc_args['oldest-first'] ) ) {
+			$found['messages'] = array_reverse( $found['messages'] );
+		}
+		$more = '' !== $mailbox ? array( 'thread', 'answered' ) : array();
+		$rows = array_map(
+			static fn ( array $message ): array => array(
+				'id'          => $message['id'],
+				'sent'        => $message['sent'],
+				'from'        => $message['from']['address'],
+				'to'          => ( $message['to']['address'] ?? '' ) . ( $message['others'] ? " +{$message['others']}" : '' ),
+				'subject'     => $message['subject'],
+				'attachments' => $message['attachments'],
+				'on_disk'     => $message['on_disk'],
+				'in_case'     => isset( $held[ $message['key'] ] ) ? basename( (string) get_post_meta( $held[ $message['key'] ], '_lexbunker_path', true ) ) : '',
+				'thread'      => $message['thread'],
+				'answered'    => array_key_exists( 'answered', $message ) && null !== $message['answered'] ? ( $message['answered'] ? 'yes' : 'no' ) : '',
+			),
+			$found['messages']
+		);
+		WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array_merge( array( 'id', 'sent', 'from', 'to', 'subject', 'attachments', 'on_disk', 'in_case' ), $more ) );
+		if ( $found['more'] ) {
+			WP_CLI::warning( sprintf( 'Mail holds more than the %d newest shown. Narrow the days with --since and --until to see the rest.', LEXBUNKER_MAIL_LIMIT ) );
+		}
+		foreach ( $found['unread'] ?? array() as $where ) {
+			WP_CLI::warning( sprintf( 'Something in the mailbox is not a message and was passed over: %s.', $where ) );
+		}
+	}
+
+	/**
+	 * Removes a case from the record.
+	 *
+	 * Its papers, the words on their pages and the case itself leave
+	 * WordPress. The PDFs and the folder are never touched, so `import` of
+	 * the same folder brings the case back, without any corrections made to
+	 * its scanned pages. Mail added to the case leaves with it, the site's
+	 * copies too; Mail itself is never touched.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <case>
+	 * : The case: its name, case number, slug or id.
+	 *
+	 * [--yes]
+	 * : Remove it without asking first.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker forget I2099000123
+	 *     Remove "Jane Q Roe v. John Q Public" and its 11 papers from the record? The PDFs and the folder /Users/you/Cases/Roe are not touched. [y/n] y
+	 *     Success: Jane Q Roe v. John Q Public: 11 papers and 11 pages removed from the record. The PDFs and the folder are untouched.
+	 *
+	 * @param array $args       The case.
+	 * @param array $assoc_args Whether to ask first.
+	 */
+	public function forget( array $args, array $assoc_args ): void {
+		$case = self::answer( lexbunker_tool_case( array( 'case' => $args[0] ) ) );
+		WP_CLI::confirm( sprintf( 'Remove "%s" and its %d papers from the record? The PDFs and the folder %s are not touched.', $case['name'], $case['papers'], $case['folder'] ), $assoc_args );
+		$gone = self::answer( lexbunker_forget_case( $case['id'] ) );
+		WP_CLI::success( sprintf( '%s: %d papers and %d pages removed from the record. The PDFs and the folder are untouched.', $gone['name'], $gone['papers'], $gone['pages'] ) );
+	}
+
+	/**
+	 * Lists what an agent has read over MCP, newest first.
+	 *
+	 * Each line is one answer a tool gave: when, which case, and what was
+	 * asked for. The answers themselves are not kept. Nothing asked on the
+	 * screen or at this command line is listed.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<case>]
+	 * : Only the lines about this case: its name, case number or slug.
+	 *
+	 * [--clear]
+	 * : Remove the lines, all of them or the case's, and list nothing.
+	 *
+	 * [--format=<format>]
+	 * : How to print the lines.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker reads
+	 *     +---------------------+-----------------------------+------------------------------+
+	 *     | when                | case                        | agent                    |
+	 *     +---------------------+-----------------------------+------------------------------+
+	 *     | 2031-03-10 14:02:11 | Jane Q Roe v. John Q Public | read NYSCEF Doc. No. 5 at 1  |
+	 *     | 2031-03-10 14:02:07 | Jane Q Roe v. John Q Public | searched “temporary custody” |
+	 *     +---------------------+-----------------------------+------------------------------+
+	 *
+	 *     $ wp lexbunker reads --clear
+	 *     Success: 2 lines removed.
+	 *
+	 * @param array $args       The case, when one is named.
+	 * @param array $assoc_args Whether to clear, and the format.
+	 */
+	public function reads( array $args, array $assoc_args ): void {
+		$case = isset( $args[0] ) ? self::answer( lexbunker_tool_case( array( 'case' => $args[0] ) ) ) : null;
+		if ( ! empty( $assoc_args['clear'] ) ) {
+			$gone = lexbunker_clear_reads( $case ? $case['id'] : 0 );
+			WP_CLI::success( sprintf( 1 === $gone ? '%d line removed.' : '%d lines removed.', $gone ) );
+			return;
+		}
+		$rows = array_map(
+			static fn ( array $read ): array => array(
+				'when'  => wp_date( 'Y-m-d H:i:s', $read['at'] ),
+				'case'  => $read['case'],
+				'agent' => $read['said'],
+			),
+			lexbunker_reads( LEXBUNKER_READS_KEPT, $case ? $case['id'] : 0 )
+		);
+		WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array( 'when', 'case', 'agent' ) );
+	}
+
+	/**
+	 * Says what this computer and this site can do, one line each.
+	 *
+	 * The PHP and WordPress versions; whether poppler (pdftotext, pdftoppm)
+	 * and tesseract are installed; whether WordPress will make the
+	 * application password an agent signs in with; the MCP endpoint's address;
+	 * the pages table and its schema version; and how many cases, papers and
+	 * unread pages the record holds.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--format=<format>]
+	 * : How to print the answers.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker doctor --format=csv
+	 *     check,answer
+	 *     PHP,8.4.0
+	 *     WordPress,7.2
+	 *
+	 * @param array $args       Unused.
+	 * @param array $assoc_args The format.
+	 */
+	public function doctor( array $args, array $assoc_args ): void {
+		$format = $assoc_args['format'] ?? 'table';
+		WP_CLI\Utils\format_items( $format, lexbunker_doctor(), 'table' === $format || 'csv' === $format ? array( 'check', 'answer' ) : array( 'key', 'check', 'answer' ) );
+	}
+
+	/**
+	 * Writes every file attached to a case's mail into one folder, with a list of them.
+	 *
+	 * Only the messages added to the case are written out. Each file keeps the name its sender gave it, after when its message was sent and a mark that is the message's own, so no two share a name. Beside them `manifest.csv` and `manifest.json` list each file with its message, when it was sent, who sent it, its size and its SHA-256. Run twice, the folder is the same.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<case>]
+	 * : The case, by its number, a few words of its name, or its id. Left out, the one case the site holds.
+	 *
+	 * [--to=<folder>]
+	 * : The folder to write into; made when it is not there. Left out, `Correspondence` in the case's own folder, under the address asked for. What is written there is not read back as the court's papers.
+	 *
+	 * [--address=<addresses>]
+	 * : Only the messages from, to or copied to these addresses, with commas between them; a whole domain as `@example.com`. Left out, every message in the case.
+	 *
+	 * [--with-pictures]
+	 * : Also write the pictures set among a message's words, such as the one in a signature.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     # Everything one firm sent or was sent, for an exhibit.
+	 *     $ wp lexbunker attachments I2099000123 --to=/Users/you/Desktop/Exhibit --address=@example-firm.com
+	 *     Success: Jane Q Roe v. John Q Public: 14 files from 9 messages written to /Users/you/Desktop/Exhibit, with manifest.csv and manifest.json.
+	 *
+	 * @param array $args       The case, when given.
+	 * @param array $assoc_args The folder, the addresses, and whether pictures among the words are written.
+	 */
+	public function attachments( array $args, array $assoc_args ): void {
+		$case = self::answer( lexbunker_tool_case( array( 'case' => $args[0] ?? '' ) ) );
+		$who  = isset( $assoc_args['address'] ) ? self::answer( lexbunker_mail_who( (string) $assoc_args['address'] ) ) : array();
+		$to   = isset( $assoc_args['to'] ) ? (string) $assoc_args['to'] : self::answer( lexbunker_export_folder( $case['id'], $who ) );
+		$done = self::answer( lexbunker_mail_extract( $case['id'], $to, $who, ! empty( $assoc_args['with-pictures'] ) ) );
+		foreach ( $done['rows'] as $row ) {
+			if ( '' !== $row['error'] ) {
+				WP_CLI::warning( sprintf( '"%s" of "%s" was not written: %s', $row['name'], $row['subject'], $row['error'] ) );
+			}
+		}
+		WP_CLI::success( sprintf( '%s: %d %s from %d %s written to %s, with %s and %s.', $case['name'], $done['written'], 1 === $done['written'] ? 'file' : 'files', $done['messages'], 1 === $done['messages'] ? 'message' : 'messages', $done['folder'], LEXBUNKER_MANIFEST_CSV, LEXBUNKER_MANIFEST_JSON ) );
+	}
+
+	/**
+	 * Writes a case's mail out for an exhibit: each message as a PDF, the message itself, and what was attached.
+	 *
+	 * Only the messages added to the case are written, the oldest first. Each becomes a PDF that shows who it is from and to, when it was sent, its subject, what was attached and its words, with the message as it was sent beside it (`.eml`) and its attachments after it. `manifest.csv` and `manifest.json` list every file with its message, its size and its SHA-256. Run twice, the folder is the same.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<case>]
+	 * : The case, by its number, a few words of its name, or its id. Left out, the one case the site holds.
+	 *
+	 * [--address=<addresses>]
+	 * : Only the messages from, to or copied to these addresses, with commas between them; a whole domain as `@example.com`. Left out, every message in the case.
+	 *
+	 * [--combined]
+	 * : Also write `All messages.pdf`: every message in one PDF, in the order they were sent, with a bookmark for each.
+	 *
+	 * [--with-pictures]
+	 * : Also write the pictures set among a message's words, such as the one in a signature.
+	 *
+	 * [--to=<folder>]
+	 * : The folder to write into; made when it is not there. Left out, `Correspondence` in the case's own folder, under the address asked for. What is written there is not read back as the court's papers.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     # Everything to, from or copied to one lawyer, as one PDF and apart.
+	 *     $ wp lexbunker correspondence I2099000123 --address=counsel@example.com --combined
+	 *     Success: Jane Q Roe v. John Q Public: 9 messages written as 33 files to /Users/you/Cases/Roe/Correspondence/counsel@example.com, with manifest.csv and manifest.json.
+	 *
+	 * @param array $args       The case, when given.
+	 * @param array $assoc_args The addresses, the folder, and whether one PDF of everything and the pictures among the words are written.
+	 */
+	public function correspondence( array $args, array $assoc_args ): void {
+		$case = self::answer( lexbunker_tool_case( array( 'case' => $args[0] ?? '' ) ) );
+		$who  = isset( $assoc_args['address'] ) ? self::answer( lexbunker_mail_who( (string) $assoc_args['address'] ) ) : array();
+		$done = self::answer( lexbunker_mail_export( $case['id'], (string) ( $assoc_args['to'] ?? '' ), $who, ! empty( $assoc_args['combined'] ), ! empty( $assoc_args['with-pictures'] ) ) );
+		foreach ( $done['rows'] as $row ) {
+			if ( '' !== $row['error'] ) {
+				WP_CLI::warning( sprintf( '"%s" of "%s" was not written: %s', $row['name'], $row['subject'], $row['error'] ) );
+			} elseif ( '' !== $row['note'] ) {
+				WP_CLI::warning( sprintf( '%s: %s', $row['file'], $row['note'] ) );
+			}
+		}
+		WP_CLI::success( sprintf( '%s: %d %s written as %d files to %s, with %s and %s.', $case['name'], $done['messages'], 1 === $done['messages'] ? 'message' : 'messages', $done['written'], $done['folder'], LEXBUNKER_MANIFEST_CSV, LEXBUNKER_MANIFEST_JSON ) );
+	}
+
+	/**
+	 * What a shared function answered, or the command's end: a failure stops
+	 * the command with the function's own sentence and a non-zero exit.
+	 *
+	 * @param mixed $answer What the function returned.
+	 * @return mixed The answer, when it is not an error.
+	 */
+	private static function answer( $answer ) {
+		if ( is_wp_error( $answer ) ) {
+			WP_CLI::error( $answer->get_error_message() );
+		}
+		return $answer;
+	}
+
+	/**
+	 * The case-status tool's answer when no case was named and the site does
+	 * not hold exactly one: the cases to choose from, a line each.
+	 *
+	 * @param array $cases The `cases` lexbunker_tool_case_status() answered with.
+	 * @return list<string>
+	 */
+	private static function cases_card( array $cases ): array {
+		if ( ! $cases ) {
+			return array( 'No case has been added to this site yet.' );
+		}
+		$lines = array( sprintf( 'This site holds %s cases. Say which:', number_format_i18n( count( $cases ) ) ) );
+		foreach ( $cases as $case ) {
+			$lines[] = sprintf( '  %s, %s %s.', $case['name'], number_format_i18n( $case['papers'] ), 1 === $case['papers'] ? 'paper' : 'papers' );
+		}
+		return $lines;
+	}
+
+	/**
+	 * The case-status tool's answer as a few lines to read, numbers first.
+	 *
+	 * @param array $status What lexbunker_tool_case_status() answered.
+	 * @return list<string>
+	 */
+	private static function status_card( array $status ): array {
+		$count   = static fn ( int $n, string $one, string $many ): string => number_format_i18n( $n ) . ' ' . ( 1 === $n ? $one : $many );
+		$lines   = array(
+			$status['case'] . ( '' === $status['case_number'] ? '' : " ({$status['case_number']})" ),
+			sprintf(
+				'%s, %s, %s%s.%s',
+				$count( $status['papers'], 'paper', 'papers' ),
+				$count( $status['pages'], 'page', 'pages' ),
+				$count( $status['other_files'], 'other file', 'other files' ),
+				// Mail is said only where there is some: most cases hold none.
+				$status['messages'] ? ', ' . $count( $status['messages'], 'mail message', 'mail messages' ) : '',
+				'' === $status['first_filed'] ? '' : " Filed {$status['first_filed']} to {$status['last_filed']}."
+			),
+		);
+		$order   = $status['last_order'];
+		$lines[] = $order ? "Last order: {$order['cite']}, {$order['title']}, {$order['filed']}." : 'Last order: none.';
+		$lines[] = sprintf(
+			'Missing numbers: %s. Not read: %s. Files not found: %d.',
+			$status['missing_numbers'] ? implode( ', ', $status['missing_numbers'] ) : 'none',
+			$status['unread'] ? implode( ', ', $status['unread'] ) : 'none',
+			$status['files_not_found']
+		);
+		return $lines;
+	}
+}
+
+WP_CLI::add_command( 'lexbunker', 'Lexbunker_CLI' );

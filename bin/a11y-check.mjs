@@ -1,0 +1,360 @@
+#!/usr/bin/env node
+/**
+ * Accessibility check of the explorer, against a site from `node bin/try.mjs`:
+ *
+ *   node bin/a11y-check.mjs http://127.0.0.1:9472/
+ *
+ * Two parts. axe-core (WCAG 2.0 to 2.2, A to AAA, and its best practices)
+ * is run on the screen in each state a reader can reach: the list, a paper
+ * open, the words pane with its text control, the More menu, and each dialog.
+ * Then a walk by keyboard: Tab reaches every control and comes back round
+ * with focus showing at each stop, each dialog opens from the keyboard,
+ * keeps focus inside, and closes with Escape with focus back where it was.
+ * Prints PASS or FAIL for each; exits 1 if any failed.
+ *
+ * CHROME names the browser; the macOS Chrome is the default.
+ */
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname( fileURLToPath( import.meta.url ) );
+const require = createRequire( resolve( here, '../package.json' ) );
+const puppeteer = require( 'puppeteer-core' );
+const axeSource = readFileSync( require.resolve( 'axe-core/axe.min.js' ), 'utf8' );
+const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const [ url ] = process.argv.slice( 2 );
+if ( ! url ) {
+	console.error( 'Usage: node bin/a11y-check.mjs <url>' );
+	process.exit( 2 );
+}
+
+const VIEWPORT = { width: 1000, height: 560 };
+const BOOT_MS = 120000;
+const SETTLE_MS = 400;
+/** Longer than the pause before a tip shows. */
+const TIP_WAIT = 700;
+const NARROW = { width: 320, height: 568 };
+/** The most Tab presses a walk may take before the screen is called a trap: far more than the screen has controls. */
+const MAX_TABS = 80;
+/** Presses of Tab inside an open dialog to prove focus stays in it. */
+const DIALOG_TABS = 30;
+/** What axe is asked to check: every level of WCAG 2.x it has rules for, and its own best practices. */
+const AXE_TAGS = [ 'wcag2a', 'wcag2aa', 'wcag2aaa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice' ];
+/** Rules left out, each for a reason. The PDF frame is the browser's, and the court's pages are not ours. */
+const AXE_OFF = {};
+
+const wait = ( ms ) => new Promise( ( done ) => setTimeout( done, ms ) );
+const results = [];
+const report = ( name, problem ) => {
+	results.push( ! problem );
+	console.log( `${ problem ? 'FAIL' : 'PASS' } ${ name }${ problem ? ` -- ${ problem }` : '' }` );
+};
+
+/** Runs axe on the page as it is, and says what it found in one line, or nothing. */
+const axeFinds = async ( page ) => {
+	await page.evaluate( axeSource );
+	const found = await page.evaluate(
+		async ( tags, off ) => {
+			const rules = Object.fromEntries( Object.keys( off ).map( ( id ) => [ id, { enabled: false } ] ) );
+			const { violations } = await window.axe.run( document, { runOnly: { type: 'tag', values: tags }, rules, iframes: false } );
+			return violations.map( ( v ) => `${ v.id } (${ v.impact }) on ${ v.nodes.length }: ${ v.nodes[ 0 ].target.join( ' ' ).slice( 0, 70 ) }` );
+		},
+		AXE_TAGS,
+		AXE_OFF
+	);
+	return found.join( '; ' );
+};
+
+/** What the keyboard is on, and whether it shows: a ring, or the caret of a text box. The PDF's frame is the browser's own viewer, which shows focus itself. */
+const focusNow = () => {
+	const node = document.activeElement;
+	if ( ! node || node === document.body ) {
+		return { name: '', ring: true, body: true };
+	}
+	const style = getComputedStyle( node );
+	const ring = node.tagName === 'IFRAME' || ( style.outlineStyle !== 'none' && parseFloat( style.outlineWidth ) > 0 ) || /^(INPUT|TEXTAREA)$/.test( node.tagName ) || style.boxShadow !== 'none';
+	return { name: `${ node.tagName.toLowerCase() }${ node.className ? `.${ String( node.className ).split( ' ' )[ 0 ] }` : '' }${ node.id }`, ring };
+};
+
+const browser = await puppeteer.launch( { executablePath: chrome, headless: true } );
+try {
+	const page = await browser.newPage();
+	await page.setViewport( VIEWPORT );
+	await page.goto( url, { waitUntil: 'networkidle2', timeout: BOOT_MS } );
+	await page.waitForSelector( '.lexbunker-row', { timeout: BOOT_MS } );
+	await wait( SETTLE_MS );
+
+	/** Presses a key and lets the screen answer. */
+	const press = async ( key ) => {
+		await page.keyboard.press( key );
+		await wait( SETTLE_MS / 4 );
+	};
+	/** Puts the keyboard on a thing by a selector, and presses Enter there. */
+	const activate = async ( selector ) => {
+		await page.$eval( selector, ( node ) => node.focus() );
+		await press( 'Enter' );
+		await wait( SETTLE_MS );
+	};
+	const dialogOpen = () => page.evaluate( () => [ ...document.querySelectorAll( 'dialog' ) ].some( ( d ) => d.open ) );
+	const openItem = async ( words ) => {
+		await activate( '.lexbunker-more-wrap > button' );
+		await page.evaluate( ( w ) => [ ...document.querySelectorAll( '.lexbunker-menu [role="menuitem"]' ) ].find( ( i ) => i.textContent.includes( w ) )?.focus(), words );
+		await press( 'Enter' );
+		await wait( SETTLE_MS );
+	};
+
+	// --- axe, state by state ---
+	report( 'axe: the list', await axeFinds( page ) );
+
+	await page.evaluate( () => document.querySelector( '.lexbunker-row' ).click() );
+	await wait( SETTLE_MS * 2 );
+	report( 'axe: a paper open', await axeFinds( page ) );
+
+	await activate( '.lexbunker-more-wrap > button' );
+	report( 'axe: the More menu open', await axeFinds( page ) );
+	await press( 'Escape' );
+
+	for ( const [ label, words, close ] of [
+		[ 'the folder chooser', 'Add a case', true ],
+		[ 'the Connect dialog', 'Connect an agent', true ],
+	] ) {
+		await openItem( words );
+		const open = await dialogOpen();
+		report( `axe: ${ label }`, open ? await axeFinds( page ) : 'the dialog did not open' );
+		if ( open && close ) {
+			await press( 'Escape' );
+		}
+	}
+	await activate( '.lexbunker-mail-open' );
+	report( 'axe: the Mail dialog', ( await dialogOpen() ) ? await axeFinds( page ) : 'the dialog did not open' );
+	await press( 'Escape' );
+
+	/** Opens the words pane on a paper that offers it, in whichever case has one; false when none does. */
+	const openWords = async () => {
+		const cases = await page.$$eval( 'select.lexbunker-case option', ( options ) => options.map( ( option ) => option.value ) );
+		for ( const value of cases ) {
+			await page.select( 'select.lexbunker-case', value );
+			await wait( SETTLE_MS * 4 );
+			const rowCount = await page.$$eval( '.lexbunker-row', ( rows ) => rows.length );
+			for ( let at = 0; at < rowCount; at++ ) {
+				await page.evaluate( ( i ) => document.querySelectorAll( '.lexbunker-row' )[ i ].click(), at );
+				await wait( SETTLE_MS * 2 );
+				const check = await page.evaluate( () => !! [ ...document.querySelectorAll( 'button' ) ].find( ( b ) => /check the words/i.test( b.textContent ) && ! b.hidden && b.offsetParent ) );
+				if ( check ) {
+					// A real pointer on the button, then the keyboard has the pane.
+					const at = await page.evaluate( () => {
+						const box = [ ...document.querySelectorAll( 'button' ) ].find( ( b ) => /check the words/i.test( b.textContent ) ).getBoundingClientRect();
+						return [ box.x + box.width / 2, box.y + box.height / 2 ];
+					} );
+					await page.mouse.click( ...at );
+					await wait( SETTLE_MS * 2 );
+					return true;
+				}
+			}
+		}
+		return false;
+	};
+	const wordsFound = await openWords();
+	if ( wordsFound ) {
+		await activate( '.lexbunker-text-open' );
+		report( 'axe: the words pane with its Text control open', await axeFinds( page ) );
+		// Escape puts away the control first, then the pane.
+		await press( 'Escape' );
+		const stillPane = await page.$eval( '.lexbunker-words', ( pane ) => ! pane.hidden );
+		report( 'keys: Escape puts away the Text control and leaves the words pane', stillPane ? '' : 'the pane closed with the control' );
+		await press( 'Escape' );
+		report( 'keys: a second Escape closes the words pane', ( await page.$eval( '.lexbunker-words', ( pane ) => pane.hidden ) ) ? '' : 'the pane is still open' );
+	} else {
+		report( 'axe: the words pane', 'no paper of the made-up cases offers the words to check' );
+	}
+
+	// --- the keyboard walk: the list alone, with a paper open, and with the words pane open ---
+	/** Tab from the top of the page round to where it began, with focus showing at each stop and every control reached. */
+	const walk = async ( label ) => {
+		const reached = new Set();
+		const unringed = [];
+		let cycle = false;
+		await page.evaluate( () => document.activeElement?.blur() );
+		for ( let tabs = 0; tabs < MAX_TABS; tabs++ ) {
+			await press( 'Tab' );
+			const now = await page.evaluate( focusNow );
+			if ( now.body || ( tabs > 0 && reached.has( now.name ) && now.name.startsWith( 'a.lexbunker-skip' ) ) ) {
+				cycle = true;
+				break;
+			}
+			reached.add( now.name );
+			if ( ! now.ring ) {
+				unringed.push( now.name );
+			}
+		}
+		report( `keys: ${ label }: Tab comes round to the start without a trap`, cycle ? '' : `still going after ${ MAX_TABS } presses` );
+		report( `keys: ${ label }: focus shows at every stop`, unringed.length ? `no ring on ${ unringed.join( ', ' ) }` : '' );
+		const everyone = await page.evaluate( () => {
+			const TAB = 'a[href], button, input, select, textarea, iframe, [tabindex]:not([tabindex="-1"])';
+			return [ ...document.querySelectorAll( TAB ) ]
+				.filter( ( node ) => ! node.disabled && node.tabIndex >= 0 && node.getBoundingClientRect().width > 0 && ! node.closest( '[hidden], [inert], .lexbunker-hidden, dialog:not([open])' ) && getComputedStyle( node ).visibility !== 'hidden' )
+				.map( ( node ) => `${ node.tagName.toLowerCase() }${ node.className ? `.${ String( node.className ).split( ' ' )[ 0 ] }` : '' }${ node.id }` );
+		} );
+		const missed = everyone.filter( ( name ) => ! reached.has( name ) );
+		report( `keys: ${ label }: Tab reaches every control on screen`, missed.length ? `not reached: ${ missed.slice( 0, 5 ).join( ', ' ) }` : '' );
+	};
+	const fresh = async () => {
+		await page.reload( { waitUntil: 'networkidle2', timeout: BOOT_MS } );
+		await page.waitForSelector( '.lexbunker-row', { timeout: BOOT_MS } );
+		await wait( SETTLE_MS );
+	};
+	await fresh();
+	await walk( 'the list' );
+	await fresh();
+	// A real key, as the reader's: the arrow opens the first paper.
+	await page.$eval( '.lexbunker-list', ( list ) => list.focus() );
+	await press( 'ArrowDown' );
+	await wait( SETTLE_MS * 3 );
+	await walk( 'a paper open' );
+	await fresh();
+	if ( await openWords() ) {
+		await walk( 'the words pane' );
+	} else {
+		report( 'keys: the words pane: Tab walk', 'no paper offers the words to check' );
+	}
+	await fresh();
+
+	// --- each dialog by keyboard: opens with focus inside, keeps it there, closes with Escape and gives focus back ---
+	for ( const [ label, words ] of [
+		[ 'the folder chooser', 'Add a case' ],
+		[ 'the Connect dialog', 'Connect an agent' ],
+	] ) {
+		await openItem( words );
+		const opened = await dialogOpen();
+		let inside = opened;
+		for ( let tabs = 0; tabs < DIALOG_TABS && inside; tabs++ ) {
+			await press( 'Tab' );
+			// A modal dialog's last Tab goes out to the browser's own bar, which leaves nothing on the page in focus; the page behind is out of reach.
+			inside = await page.evaluate( () => document.activeElement === document.body || !! document.activeElement.closest( 'dialog[open]' ) );
+		}
+		await press( 'Escape' );
+		const closed = ! ( await dialogOpen() );
+		const back = await page.evaluate( () => document.activeElement && document.activeElement !== document.body );
+		report( `keys: ${ label } opens, keeps focus, closes with Escape`, ! opened ? 'did not open' : ! inside ? 'focus left the dialog' : ! closed ? 'Escape did not close it' : ! back ? 'focus was lost on closing' : '' );
+	}
+	await activate( '.lexbunker-mail-open' );
+	{
+		const opened = await dialogOpen();
+		await press( 'Escape' );
+		report( 'keys: the Mail dialog opens and closes with Escape', opened && ! ( await dialogOpen() ) ? '' : 'it did not open or did not close' );
+	}
+
+	// --- tips: put away with Escape, moved onto, and out of the way of a click ---
+	const popupOpen = () => page.$eval( '.lexbunker-tip-popup', ( popup ) => popup.matches( ':popover-open' ) );
+	const centreOf = ( selector ) => page.$eval( selector, ( node ) => {
+		const box = node.getBoundingClientRect();
+		return [ box.x + box.width / 2, box.y + box.height / 2 ];
+	} );
+	await activate( '.lexbunker-mail-open' );
+	{
+		const update = '.lexbunker-mail-update button';
+		await page.$eval( update, ( node ) => node.scrollIntoView() );
+		const visible = await page.$( update ).then( ( node ) => node?.boundingBox() );
+		if ( visible ) {
+			await page.mouse.move( 0, 0 );
+			await page.mouse.move( ...( await centreOf( update ) ) );
+			await wait( TIP_WAIT );
+			const shown = await popupOpen();
+			await page.mouse.move( ...( await centreOf( '.lexbunker-tip-popup' ) ), { steps: 6 } );
+			await wait( TIP_WAIT );
+			const stays = await popupOpen();
+			await press( 'Escape' );
+			const hidden = ! ( await popupOpen() );
+			const dialogStays = await dialogOpen();
+			await press( 'Escape' );
+			report( 'tips: in a dialog a tip shows, stays under the pointer, and Escape puts it away before the dialog', ! shown ? 'not shown' : ! stays ? 'went when the pointer moved onto it' : ! hidden ? 'Escape did not put it away' : ! dialogStays ? 'Escape closed the dialog too' : ( await dialogOpen() ) ? 'a second Escape did not close the dialog' : '' );
+		} else {
+			report( 'tips: in a dialog', 'the Mail dialog has no tipped button on screen' );
+			await press( 'Escape' );
+		}
+	}
+	await page.mouse.move( 0, 0 );
+	{
+		// Rest on a cut-short title, then press the row below: the tip lies over it and must let the press through.
+		const cut = await page.evaluate( () => {
+			const titles = [ ...document.querySelectorAll( '.lexbunker-title-text[data-tip]' ) ];
+			const at = titles.findIndex( ( node ) => node.scrollWidth > node.clientWidth );
+			return at;
+		} );
+		if ( cut < 0 ) {
+			report( 'tips: a click goes through a tip to the row under it', 'no title is cut short here' );
+		} else {
+			await page.mouse.move( ...( await centreOf( `.lexbunker-row:nth-child(${ cut + 1 }) .lexbunker-title-text` ) ) );
+			await wait( TIP_WAIT );
+			const [ x, y ] = await page.$eval( '.lexbunker-tip-popup', ( popup ) => {
+				const box = popup.getBoundingClientRect();
+				return [ box.x + box.width / 2, box.y + box.height / 2 ];
+			} );
+			const under = await page.evaluate( ( px, py ) => {
+				const popup = document.querySelector( '.lexbunker-tip-popup' );
+				popup.hidden = true;
+				const row = document.elementsFromPoint( px, py ).find( ( node ) => node.matches?.( '.lexbunker-row' ) );
+				popup.hidden = false;
+				return row ? row.id : '';
+			}, x, y );
+			await page.mouse.click( x, y );
+			await wait( SETTLE_MS * 2 );
+			const chosen = await page.$eval( '.lexbunker-list', ( list ) => list.getAttribute( 'aria-activedescendant' ) );
+			report( 'tips: a click goes through a tip to the row under it', ! under ? 'no row under the tip to try' : chosen === under ? '' : `the row under the tip is ${ under }; the list chose ${ chosen }` );
+		}
+	}
+
+	// --- the Text control: kept across a reload, and inside the window when narrow ---
+	if ( await openWords() ) {
+		await activate( '.lexbunker-text-open' );
+		await page.click( '.lexbunker-text-panel button[aria-label="Larger text"]' );
+		await page.click( '.lexbunker-text-panel button[aria-label="Shorter lines"]' );
+		const size = () => page.$eval( '.lexbunker-words', ( pane ) => `${ pane.style.getPropertyValue( '--lexbunker-words-scale' ) } ${ pane.style.getPropertyValue( '--lexbunker-words-measure' ) }` );
+		const chosen = await size();
+		await page.setViewport( NARROW );
+		await wait( SETTLE_MS );
+		const edge = await page.$eval( '.lexbunker-text-panel', ( panel ) => {
+			const box = panel.getBoundingClientRect();
+			return box.left >= 0 && box.right <= document.documentElement.clientWidth;
+		} );
+		report( 'text: the Text control stays inside the window at 320px', edge ? '' : 'it runs past the window' );
+		await page.setViewport( VIEWPORT );
+		await fresh();
+		await openWords();
+		report( 'text: the size and line length chosen are kept across a reload', ( await size() ) === chosen && chosen !== '1 72ch' ? '' : `chose "${ chosen }", then had "${ await size() }"` );
+		await page.evaluate( () => localStorage.clear() );
+	} else {
+		report( 'text: the Text control', 'no paper offers the words to check' );
+	}
+
+	// --- the folder chooser's folders fill the list ---
+	await fresh();
+	await openItem( 'Add a case' );
+	{
+		await page.waitForSelector( '.lexbunker-crumbs button' );
+		await page.$eval( '.lexbunker-crumbs button', ( node ) => node.click() );
+		await wait( SETTLE_MS * 4 );
+		const fill = await page.evaluate( () => {
+			const list = document.querySelector( '.lexbunker-folders' );
+			const buttons = [ ...list.querySelectorAll( '.lexbunker-folder' ) ];
+			return buttons.length ? buttons.every( ( b ) => Math.abs( b.getBoundingClientRect().width - ( list.clientWidth ) ) <= 1 ) : null;
+		} );
+		report( 'lists: the folders fill the width of their list', fill === null ? 'the chooser shows no folder' : fill ? '' : 'a folder button is narrower than its list' );
+		await press( 'Escape' );
+	}
+
+	// --- the arrows walk the list, and Escape puts a tip away ---
+	await page.$eval( '.lexbunker-list', ( list ) => list.focus() );
+	await press( 'ArrowDown' );
+	await press( 'ArrowDown' );
+	const chosen = await page.$eval( '.lexbunker-list', ( list ) => list.getAttribute( 'aria-activedescendant' ) );
+	report( 'keys: the arrow keys walk the papers', chosen === 'lexbunker-row-1' ? '' : `the active row is ${ chosen }` );
+} finally {
+	await browser.close();
+}
+
+const failed = results.filter( ( ok ) => ! ok ).length;
+console.log( `\n${ results.length - failed } of ${ results.length } passed` );
+process.exit( failed ? 1 : 0 );

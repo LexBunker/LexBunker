@@ -1,0 +1,388 @@
+_Generated from the code by `node bin/docs.mjs`. To change this page, change the comment in the code and run it again._
+
+# includes/record.php
+
+The record: what WordPress keeps about a case.
+
+A case is a term (lexbunker_case) that remembers its folder. A paper is a
+post (lexbunker_paper) that remembers the PDF it stands for; the PDF stays
+where it is and is never copied. A mail message a person added to the
+case is a paper too, and the one thing that is copied: the message, and
+the PDFs sent with it, into a folder of the site's own (includes/mail.php). The words on each page live in one table,
+a row per page, so a search answers with the page and a list never loads
+text.
+
+## Constants
+
+### LEXBUNKER_PAPER
+
+```php
+const LEXBUNKER_PAPER = 'lexbunker_paper';
+```
+
+The post type of a paper: one PDF in a case's folder.
+
+### LEXBUNKER_CASE
+
+```php
+const LEXBUNKER_CASE = 'lexbunker_case';
+```
+
+The taxonomy whose terms are the cases; a paper is in the case whose folder holds its PDF.
+
+### LEXBUNKER_SCHEMA
+
+```php
+const LEXBUNKER_SCHEMA = '3';
+```
+
+The version of what the record keeps, held in the option `lexbunker_schema`.
+Bumped when the pages table changes shape or a paper keeps something new
+about its pages; lexbunker_install() runs again on the next load.
+
+### LEXBUNKER_READ_TEXT
+
+```php
+const LEXBUNKER_READ_TEXT = 'text';
+```
+
+A page's source when its words are the PDF's own text layer: the court's text, never changed.
+
+### LEXBUNKER_READ_OCR
+
+```php
+const LEXBUNKER_READ_OCR = 'ocr';
+```
+
+A page's source when it is a scan, with no text layer or with the court's stamp for one, and OCR read its words.
+
+### LEXBUNKER_READ_NONE
+
+```php
+const LEXBUNKER_READ_NONE = 'none';
+```
+
+A page's source when it is a scan and nothing has read it yet: its words are none, or the court's stamp alone.
+
+### LEXBUNKER_READ_EDITED
+
+```php
+const LEXBUNKER_READ_EDITED = 'edited';
+```
+
+A page's source when OCR read it and a person then corrected the words (includes/words.php).
+
+### LEXBUNKER_KIND_TRANSCRIPT
+
+```php
+const LEXBUNKER_KIND_TRANSCRIPT = 'transcript';
+```
+
+A paper's kind when its pages are a court reporter's transcript (includes/transcript.php).
+
+### LEXBUNKER_KIND_MAIL
+
+```php
+const LEXBUNKER_KIND_MAIL = 'mail';
+```
+
+A paper's kind when it is a mail message a person added to the case (includes/mail.php).
+
+## Functions
+
+### lexbunker_pages_table()
+
+```php
+function lexbunker_pages_table(): string
+```
+
+The name of the table that holds the words on each page, with this site's prefix.
+
+### lexbunker_pages_columns()
+
+```php
+function lexbunker_pages_columns(): array
+```
+
+The columns of the pages table, in order: how each is declared and what it
+holds. A row is one page of one paper, and the two columns that name it,
+`paper_id` and `page`, are the table's key.
+
+- Returns `array<string, array{sql: string, description: string}>`
+
+### lexbunker_install()
+
+```php
+function lexbunker_install(): void
+```
+
+Makes the pages table, or brings it to its present shape, and records the
+schema version. Runs when the plugin is activated and whenever
+LEXBUNKER_SCHEMA is newer than the version the site recorded.
+
+### lexbunker_maybe_install()
+
+```php
+function lexbunker_maybe_install(): void
+```
+
+Runs lexbunker_install() when the record's shape is newer than the one this site recorded.
+
+### lexbunker_case_meta()
+
+```php
+function lexbunker_case_meta(): array
+```
+
+What a case keeps beside its name, by term meta key: the key's type and
+what it holds. Every one is set when the case is made from its folder
+(lexbunker_case_for_folder() in includes/import.php); `defendant` is read
+again each time the folder is (lexbunker_case_defendant()), and `court`
+and `number`, where the files' names gave neither, are told by the header
+on a paper when it is read (lexbunker_case_from_stamp()).
+
+- Returns `array<string, array{type: string, description: string}>`
+
+### lexbunker_paper_meta()
+
+```php
+function lexbunker_paper_meta(): array
+```
+
+What a paper keeps beside its title, by post meta key: the key's type and
+what it holds. Nothing here is a guess: each value comes from the file,
+its name, the stamp on its first page, or the court's own list.
+
+- Returns `array<string, array{type: string, description: string}>`
+
+### lexbunker_register_record()
+
+```php
+function lexbunker_register_record(): void
+```
+
+Tells WordPress what the record is made of: the paper post type, the case
+taxonomy, and the meta keys of each with what they hold. Neither is public
+or in WordPress's own REST routes; the plugin's routes and tools are the
+only way in.
+
+### lexbunker_forget_pages()
+
+```php
+function lexbunker_forget_pages( int $post_id ): void
+```
+
+A deleted paper takes its pages with it: their rows leave the pages table. The PDF is not touched.
+
+- `int $post_id`: The post being deleted.
+
+### lexbunker_cases()
+
+```php
+function lexbunker_cases(): array
+```
+
+Every case, by name.
+
+- Returns `list<array{id: int, slug: string, name: string, court: string, number: string, folder: string, papers: int, listed: bool}>`
+
+### lexbunker_case_row()
+
+```php
+function lexbunker_case_row( WP_Term $term ): array
+```
+
+A case as the record keeps it: its name, its court, its case number, its
+folder, how many papers it has, and whether its folder holds the court's
+own list (`listed`).
+
+- `WP_Term $term`: The case's term.
+- Returns `array{id: int, slug: string, name: string, court: string, number: string, folder: string, papers: int, listed: bool}`
+
+### lexbunker_find_case()
+
+```php
+function lexbunker_find_case( string $said = '' ): ?array
+```
+
+The case a caller means: by id, slug, name or case number. With nothing
+said and one case on the site, that case.
+
+- `string $said`: What the caller called the case: its id, slug, name or case number.
+- Returns `array{id: int, slug: string, name: string, court: string, number: string, folder: string, papers: int, listed: bool}|null`
+
+### lexbunker_paper_ids()
+
+```php
+function lexbunker_paper_ids( int $case_id, string $meta_key = '' ): array
+```
+
+The ids of a case's papers, oldest in the record first, which is the
+order their files have in the folder.
+
+- `int $case_id`: The case.
+- `string $meta_key`: Only the papers that keep something under this key, when given.
+- Returns `list<int>`
+
+### lexbunker_papers()
+
+```php
+function lexbunker_papers( int $case_id, bool $gone = false ): array
+```
+
+A case's papers in the court's order: numbered papers by number, an
+attachment after the entry it is attached to, then the folder's other
+files by name, then the mail added to the case, oldest first. The papers are those the folder holds: one whose file had
+left it when the folder was last read (`gone`) is kept in the record and
+left out here, so the tools, search and the command line answer from the
+folder as it is. The file explorer's list asks for them too, and shows
+each as a file not found.
+
+- `int $case_id`: The case.
+- `bool $gone`: Whether to list the papers whose files have left the folder as well.
+- Returns `list<array>`: Each as lexbunker_paper_row() gives it.
+
+### lexbunker_paper_row()
+
+```php
+function lexbunker_paper_row( int $id, ?string $court = null ): array
+```
+
+A paper as the record keeps it. Its filed date is the stamp's; a paper
+with no stamp (a scan) takes the day the court's list says it was received.
+`unread`, `ocr` and `edited` count its pages by how they were read
+(lexbunker_tally_paper()); a page counted in none of them has the court's
+own text. `waiting` is a paper listed from its file's name whose file has
+not been read as it now is (includes/import.php). `gone` is a paper whose
+file had left the folder when the folder was last read
+(lexbunker_mark_gone()); `missing` is that, or a file that cannot be read
+at this moment. `failed` is a paper whose file could not be opened the
+last time it was tried (lexbunker_unopened_paper()). `not_pdf` is a file
+named as a PDF that holds something else, which no reader can open. `kind`
+is `transcript` for a court reporter's transcript and empty for any other
+paper, and `hearing` the day a transcript's cover says it was held.
+
+A mail message (`kind` is `mail`) has no document number and is dated by
+the day it was sent; `mail` is what it says of itself
+(lexbunker_mail_envelope() in includes/mail.php) and null on any other
+paper. A PDF that came attached to one has no number either, whatever a
+stamp on it says, since it is not the court's copy; `mail_of` is the
+message's paper, and 0 on any other paper.
+
+- `int $id`: The paper.
+- `string|null $court`: The court of its case, when the caller knows it; looked up otherwise.
+- Returns `array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, hearing: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}`
+
+### lexbunker_paper_court()
+
+```php
+function lexbunker_paper_court( int $paper_id ): string
+```
+
+The court of the case a paper is in: 'nyscef', 'pacer', or '' when neither its folder's names nor a header on its papers said.
+
+- `int $paper_id`: The paper.
+
+### lexbunker_tally_paper()
+
+```php
+function lexbunker_tally_paper( int $paper_id ): int
+```
+
+Counts a paper's pages by how they were read and keeps the counts on the
+paper, so a list says how a paper was read without opening its pages.
+Called wherever a paper's pages change: the import, OCR's words, a
+correction and its putting back.
+
+- `int $paper_id`: The paper.
+- Returns `int`: Pages no reader got words from.
+
+### lexbunker_read_by()
+
+```php
+function lexbunker_read_by( array $paper ): string
+```
+
+How a paper's pages were read, in one word, the least read first: `none`
+when any page is unread, else `edited` when a person corrected one, else
+`ocr` when OCR read one, else `text`, the court's own text throughout.
+
+- `array $paper`: The paper, as lexbunker_paper_row() gives it.
+
+### lexbunker_paper_by_number()
+
+```php
+function lexbunker_paper_by_number( int $case_id, int|string $number ): ?array
+```
+
+The paper in a case that carries a document number, or null.
+
+- `int $case_id`: The case.
+- `int|string $number`: The document number, as lexbunker_number() gives it.
+- Returns `array|null`: The paper, as lexbunker_paper_row() gives it.
+
+### lexbunker_papers_by_file()
+
+```php
+function lexbunker_papers_by_file( int $case_id, string $file ): array
+```
+
+The papers of a case whose file goes by a name, with or without its
+".pdf" (or, for a mail message, its ".eml") and in any case of letter. A folder may hold the same name in two
+of its folders, so there can be more than one.
+
+- `int $case_id`: The case.
+- `string $file`: The file's name, as a search or the list of papers gives it.
+- Returns `list<array>`: Rows as lexbunker_paper_row() makes them.
+
+### lexbunker_page()
+
+```php
+function lexbunker_page( int $paper_id, int $page ): ?array
+```
+
+One page of one paper.
+
+- `int $paper_id`: The paper.
+- `int $page`: The page's number within the paper, the first being 1.
+- Returns `array{body: string, source: string}|null`
+
+### lexbunker_page_bodies()
+
+```php
+function lexbunker_page_bodies( int $paper_id ): array
+```
+
+The words on every page of a paper, first page first; '' for a page nothing has read.
+
+- `int $paper_id`: The paper.
+- Returns `list<string>`
+
+### lexbunker_cite()
+
+```php
+function lexbunker_cite( string $court, int|string $number, int $page = 0 ): string
+```
+
+How the court cites a paper: "NYSCEF Doc. No. 5" in New York, "ECF No. 5" in federal court and "ECF No. 5-1" for an attachment there, with "at 2" for a page.
+
+- `string $court`: The court of the paper's case: 'pacer' for a federal one, anything else for New York.
+- `int|string $number`: The paper's document number, as lexbunker_number() gives it.
+- `int $page`: A page to pin the citation to; 0 for the paper as a whole.
+
+### lexbunker_forget_case()
+
+```php
+function lexbunker_forget_case( int $case_id )
+```
+
+Removes a case from the record: its papers, the words on their pages, and
+the case itself. Only the record goes. The PDFs and their folder are not
+touched, so reading the folder again brings the case back, without any
+corrections made to its scanned pages. Mail added to the case goes with
+it, the site's copies too (lexbunker_forget_mail_files()); Mail itself is
+not touched, so the messages can be found and added again.
+
+- `int $case_id`: The case.
+- Returns `array{name: string, folder: string, papers: int, pages: int}|WP_Error`: What was removed.
+

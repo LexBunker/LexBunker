@@ -1,0 +1,252 @@
+<?php
+/**
+ * The addresses a case's mail is kept up to date for, and the two choices
+ * that go with them. An address is kept by being written into the case's
+ * `mail_coverage` record (mail-coverage.php), the list Update reads; it need
+ * not have been searched, and keeping it adds no message by itself. The
+ * choices (`mail_keep` term meta) are whether the explorer runs Update on
+ * its own when it opens the case, and whether Update leaves out automated
+ * notices.
+ *
+ * @package LexBunker
+ */
+
+declare( strict_types = 1 );
+
+defined( 'ABSPATH' ) || exit;
+
+add_action( 'rest_api_init', 'lexbunker_register_mail_keep_routes' );
+
+/** Minutes between one automatic update of a case and the next. */
+const LEXBUNKER_MAIL_AUTO_MINUTES = 10;
+
+/** Registers the routes behind the dialog's list of kept addresses. */
+function lexbunker_register_mail_keep_routes(): void {
+	$case    = array(
+		'type'        => 'integer',
+		'required'    => true,
+		'description' => 'The case, by id.',
+	);
+	$address = array(
+		'type'        => 'string',
+		'required'    => true,
+		'description' => 'One address, or @example.test for everyone at a domain.',
+	);
+	$routes  = array(
+		'/mail/keep'     => array(
+			'lexbunker_route_mail_keep',
+			array(
+				'case'    => $case,
+				'address' => $address,
+				'roles'   => array(
+					'type'        => 'array',
+					'default'     => LEXBUNKER_MAIL_ROLES,
+					'items'       => array( 'type' => 'string' ),
+					'description' => 'Which of from, to and cc the address counts in.',
+				),
+			),
+		),
+		'/mail/unkeep'   => array(
+			'lexbunker_route_mail_unkeep',
+			array(
+				'case'    => $case,
+				'address' => $address,
+			),
+		),
+		'/mail/settings' => array(
+			'lexbunker_route_mail_settings',
+			array(
+				'case'           => $case,
+				'auto'           => array(
+					'type'        => 'boolean',
+					'description' => 'Whether the explorer updates the kept addresses by itself.',
+				),
+				'skip_automated' => array(
+					'type'        => 'boolean',
+					'description' => 'Whether Update leaves out messages a machine sent.',
+				),
+			),
+		),
+		'/mail/auto'     => array( 'lexbunker_route_mail_auto', array( 'case' => $case ) ),
+	);
+	foreach ( $routes as $path => list( $callback, $args ) ) {
+		register_rest_route(
+			LEXBUNKER_REST,
+			$path,
+			array(
+				'methods'             => 'POST',
+				'permission_callback' => 'lexbunker_can_mail',
+				'callback'            => $callback,
+				'args'                => $args,
+			)
+		);
+	}
+}
+
+/**
+ * The case's two choices. Automatic updating is on unless it was turned off.
+ *
+ * @param int $case_id The case.
+ * @return array{auto: bool, skip_automated: bool, auto_at: int} `auto_at` is when the last automatic update began, as a Unix time; 0 for none.
+ */
+function lexbunker_mail_keep_settings( int $case_id ): array {
+	$kept = (array) get_term_meta( $case_id, 'mail_keep', true );
+	return array(
+		'auto'           => (bool) ( $kept['auto'] ?? true ),
+		'skip_automated' => (bool) ( $kept['skip_automated'] ?? false ),
+		'auto_at'        => max( 0, (int) ( $kept['auto_at'] ?? 0 ) ),
+	);
+}
+
+/**
+ * Writes the case's choices; those not given stay as they were.
+ *
+ * @param int                  $case_id The case.
+ * @param array<string, mixed> $change  Any of `auto`, `skip_automated` and `auto_at`.
+ */
+function lexbunker_mail_keep_save( int $case_id, array $change ): void {
+	update_term_meta( $case_id, 'mail_keep', array_merge( lexbunker_mail_keep_settings( $case_id ), $change ) );
+}
+
+/**
+ * The addresses kept for a case, with the roles each counts in.
+ *
+ * @param int $case_id The case.
+ * @return list<array{address: string, roles: list<string>}>
+ */
+function lexbunker_mail_kept_addresses( int $case_id ): array {
+	$out = array();
+	foreach ( lexbunker_mail_coverage_records( $case_id ) as $address => $record ) {
+		$out[] = array(
+			'address' => $address,
+			'roles'   => $record['roles'] ? $record['roles'] : LEXBUNKER_MAIL_ROLES,
+		);
+	}
+	return $out;
+}
+
+/**
+ * Keeps one address, or changes the roles of one already kept. What was
+ * counted for it is left alone.
+ *
+ * @param int    $case_id The case.
+ * @param string $typed   What was typed: one address, or `@example.test`.
+ * @param array  $roles   Which of from, to and cc it counts in; all three when none.
+ * @return string|WP_Error The address as kept, in small letters; or why it is not one address.
+ */
+function lexbunker_mail_keep_address( int $case_id, string $typed, array $roles ) {
+	$address = lexbunker_mail_single_address( $typed );
+	if ( '' === $address ) {
+		return new WP_Error( 'lexbunker_mail_keep_one', __( 'Give one address, or @ and a domain for everyone there.', 'lexbunker' ), array( 'status' => 400 ) );
+	}
+	$roles               = array_values( array_intersect( LEXBUNKER_MAIL_ROLES, $roles ) );
+	$records             = (array) get_term_meta( $case_id, 'mail_coverage', true );
+	$records[ $address ] = array_merge(
+		(array) ( $records[ $address ] ?? array() ),
+		array( 'roles' => $roles ? $roles : LEXBUNKER_MAIL_ROLES )
+	);
+	update_term_meta( $case_id, 'mail_coverage', wp_slash( $records ) );
+	return $address;
+}
+
+/**
+ * Stops keeping one address. Its record goes, so what was counted for it is
+ * forgotten too, and the messages already added stay in the case.
+ *
+ * @param int    $case_id The case.
+ * @param string $typed   The address.
+ */
+function lexbunker_mail_unkeep_address( int $case_id, string $typed ): void {
+	$address = strtolower( trim( $typed ) );
+	$records = (array) get_term_meta( $case_id, 'mail_coverage', true );
+	unset( $records[ $address ] );
+	update_term_meta( $case_id, 'mail_coverage', wp_slash( $records ) );
+}
+
+/**
+ * Whether the explorer should update a case now, and if so, takes the turn:
+ * the time is written before the answer, so a second call inside the
+ * interval, from another tab or a reload, is told not yet. Nothing is due
+ * when the switch is off, no address is kept, or Apple Mail cannot be read
+ * (which is not worth saying, so nothing is written either).
+ *
+ * @param int $case_id The case.
+ * @return array{due: bool, addresses: list<string>, skip_automated: bool}
+ */
+function lexbunker_mail_auto_claim( int $case_id ): array {
+	$settings  = lexbunker_mail_keep_settings( $case_id );
+	$addresses = array_column( lexbunker_mail_kept_addresses( $case_id ), 'address' );
+	$none      = array(
+		'due'            => false,
+		'addresses'      => array(),
+		'skip_automated' => $settings['skip_automated'],
+	);
+	$now       = time();
+	if ( ! $settings['auto'] || ! $addresses || $now - $settings['auto_at'] < LEXBUNKER_MAIL_AUTO_MINUTES * MINUTE_IN_SECONDS || is_wp_error( lexbunker_mail_store() ) ) {
+		return $none;
+	}
+	lexbunker_mail_keep_save( $case_id, array( 'auto_at' => $now ) );
+	return array(
+		'due'            => true,
+		'addresses'      => $addresses,
+		'skip_automated' => $settings['skip_automated'],
+	);
+}
+
+/**
+ * Keeps an address for a case.
+ *
+ * @param WP_REST_Request $request The request, with the `case`, `address` and `roles`.
+ * @return array{address: string}|WP_Error
+ */
+function lexbunker_route_mail_keep( WP_REST_Request $request ) {
+	$case_id = (int) $request['case'];
+	if ( ! get_term( $case_id, LEXBUNKER_CASE ) instanceof WP_Term ) {
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
+	}
+	$address = lexbunker_mail_keep_address( $case_id, (string) $request['address'], array_map( 'strval', (array) $request['roles'] ) );
+	return is_wp_error( $address ) ? $address : array( 'address' => $address );
+}
+
+/**
+ * Stops keeping an address for a case.
+ *
+ * @param WP_REST_Request $request The request, with the `case` and `address`.
+ * @return array{address: string}
+ */
+function lexbunker_route_mail_unkeep( WP_REST_Request $request ): array {
+	lexbunker_mail_unkeep_address( (int) $request['case'], (string) $request['address'] );
+	return array( 'address' => strtolower( trim( (string) $request['address'] ) ) );
+}
+
+/**
+ * Sets the case's choices.
+ *
+ * @param WP_REST_Request $request The request, with the `case` and either choice.
+ * @return array{auto: bool, skip_automated: bool}
+ */
+function lexbunker_route_mail_settings( WP_REST_Request $request ): array {
+	$case_id = (int) $request['case'];
+	$change  = array();
+	foreach ( array( 'auto', 'skip_automated' ) as $name ) {
+		if ( null !== $request[ $name ] ) {
+			$change[ $name ] = (bool) $request[ $name ];
+		}
+	}
+	lexbunker_mail_keep_save( $case_id, $change );
+	$now = lexbunker_mail_keep_settings( $case_id );
+	return array(
+		'auto'           => $now['auto'],
+		'skip_automated' => $now['skip_automated'],
+	);
+}
+
+/**
+ * Whether to update the case now, as lexbunker_mail_auto_claim() says.
+ *
+ * @param WP_REST_Request $request The request, with the `case`.
+ * @return array{due: bool, addresses: list<string>, skip_automated: bool}
+ */
+function lexbunker_route_mail_auto( WP_REST_Request $request ): array {
+	return lexbunker_mail_auto_claim( (int) $request['case'] );
+}

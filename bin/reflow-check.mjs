@@ -1,0 +1,178 @@
+#!/usr/bin/env node
+/**
+ * Checks WCAG 1.4.4 Resize Text, 1.4.10 Reflow and 1.4.12 Text Spacing on a
+ * running explorer, and prints one line per check, PASS or FAIL.
+ *
+ *   node bin/reflow-check.mjs http://127.0.0.1:9492/ [shot-folder]
+ *
+ * The page is the explorer as `node bin/try.mjs` opens it. For each viewport
+ * (the laptop, the desktop, and the 320px width that is 1280px at 400% zoom)
+ * and for each condition (as it is; with the text-spacing overrides of
+ * 1.4.12; with the text at 200%) it asserts that the page does not scroll
+ * sideways and that no text is cut off, in the list, with the Mail dialog
+ * open, and with a paper open. A pane that scrolls inside itself is allowed;
+ * text that an ellipsis shortens is not, unless it is said whole in the
+ * element's tip (its data-tip). The document viewer is the court's PDF and is not measured.
+ *
+ * With a folder it also saves two screenshots: the list at 320px wide and
+ * the explorer at 1000x560. The exit code is 1 if any check fails.
+ *
+ * CHROME names the browser; the macOS Chrome is the default.
+ */
+import { createRequire } from 'node:module';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname( fileURLToPath( import.meta.url ) );
+const puppeteer = createRequire( resolve( here, '../package.json' ) )( 'puppeteer-core' );
+const chrome = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const [ url, shots ] = process.argv.slice( 2 );
+if ( ! url ) {
+	console.error( 'Usage: node bin/reflow-check.mjs <url> [shot-folder]' );
+	process.exit( 2 );
+}
+
+const VIEWPORTS = [
+	[ 1000, 560 ],
+	[ 1280, 720 ],
+	[ 320, 256 ],
+	[ 320, 568 ],
+];
+const NARROW = 320;
+const SETTLE_MS = 400;
+const BOOT_MS = 120000;
+const SLACK = 1; // Sub-pixel rounding.
+
+// WCAG 1.4.12's user overrides, as the criterion states them.
+const SPACING = `.lexbunker, .lexbunker * {
+	line-height: 1.5 !important;
+	letter-spacing: 0.12em !important;
+	word-spacing: 0.16em !important;
+}
+.lexbunker p { margin-block-end: 2em !important; }`;
+const ZOOM = 'html { font-size: 200% !important; }';
+const CONDITIONS = [
+	[ 'as it is', '' ],
+	[ 'text spacing', SPACING ],
+	[ 'text at 200%', ZOOM ],
+];
+
+const wait = ( ms ) => new Promise( ( done ) => setTimeout( done, ms ) );
+
+/** Runs in the page: what sideways scroll and what cut-off text there is inside `.lexbunker`. */
+const measure = () => {
+	const root = document.querySelector( '.lexbunker' );
+	const cut = [];
+	for ( const node of root.querySelectorAll( '*' ) ) {
+		const box = node.getBoundingClientRect();
+		const style = getComputedStyle( node );
+		const own = [ ...node.childNodes ].some( ( child ) => child.nodeType === 3 && child.textContent.trim() );
+		const shown = box.width && box.height && style.visibility !== 'hidden' && ! node.closest( '[hidden], .lexbunker-hidden, .lexbunker-sr-only, dialog:not([open])' ) && ! node.closest( '.lexbunker-viewer' );
+		if ( ! own || ! shown ) {
+			continue;
+		}
+		const scrolls = ( axis ) => /auto|scroll/.test( axis );
+		const wide = node.scrollWidth > node.clientWidth + 1;
+		const tall = node.scrollHeight > node.clientHeight + 1;
+		// An ellipsis says what it hides in its tip; a pane that scrolls hides nothing.
+		const said = style.textOverflow === 'ellipsis' && node.dataset.tip && node.dataset.tip.length >= node.textContent.trim().length;
+		const lines = node.getClientRects().length;
+		const clamped = style.webkitLineClamp !== 'none' && tall;
+		// Text that spills out of a box that does not clip it is cut off only where an ancestor clips it, and spoils only what it runs into.
+		const spills = wide && style.overflowX === 'visible';
+		let ran = false;
+		if ( spills ) {
+			const range = document.createRange();
+			range.selectNodeContents( node );
+			const right = range.getBoundingClientRect().right;
+			const clip = [ ...( function* () { for ( let up = node.parentElement; up; up = up.parentElement ) { yield up; } }() ) ].find( ( up ) => getComputedStyle( up ).overflowX !== 'visible' );
+			const next = node.nextElementSibling;
+			ran = ( clip && right > clip.getBoundingClientRect().right + 1 ) || ( next && next.getBoundingClientRect().width && right > next.getBoundingClientRect().left + 1 );
+		}
+		const hiddenWide = wide && ! scrolls( style.overflowX ) && ! said && ( ! spills || ran );
+		const hiddenTall = tall && ! scrolls( style.overflowY ) && style.overflowY !== 'visible' && ! said && ! clamped;
+		if ( hiddenWide || hiddenTall || ( clamped && ! said && ! node.dataset.tip ) ) {
+			cut.push( `${ node.className || node.tagName }:"${ node.textContent.trim().slice( 0, 24 ) }" ${ node.scrollWidth }x${ node.scrollHeight}>${ node.clientWidth }x${ node.clientHeight }${ lines > 1 ? ' wrapped' : '' }` );
+		}
+	}
+	const edge = Math.max( document.documentElement.scrollWidth, root.scrollWidth );
+	const pageWidth = document.documentElement.clientWidth;
+	const spill = [ ...root.querySelectorAll( '*' ) ].filter( ( node ) => ! node.closest( '[hidden], .lexbunker-hidden, .lexbunker-viewer, .lexbunker-list, .lexbunker-folders, .lexbunker-crumbs' ) && node.getBoundingClientRect().width && node.getBoundingClientRect().right > pageWidth + 1 && getComputedStyle( node ).position !== 'absolute' ).map( ( node ) => `${ node.className || node.tagName }:"${ node.textContent.trim().slice( 0, 20 ) }" to ${ Math.round( node.getBoundingClientRect().right ) } in ${ node.parentElement.className }` );
+	return { sideways: edge > pageWidth + 1 ? `${ edge }>${ pageWidth }` : '', cut, spill: spill.slice( 0, 4 ) };
+};
+
+let failed = 0;
+const report = ( name, result ) => {
+	const ok = ! result.sideways && ! result.cut.length && ! result.spill.length;
+	failed += ok ? 0 : 1;
+	const why = [ result.sideways && `sideways ${ result.sideways }`, ...result.cut.slice( 0, 3 ), ...result.spill.map( ( s ) => `past edge: ${ s }` ) ].filter( Boolean ).join( '; ' );
+	console.log( `${ ok ? 'PASS' : 'FAIL' } ${ name }${ why ? ` -- ${ why }` : '' }` );
+};
+
+const browser = await puppeteer.launch( { executablePath: chrome, headless: true } );
+try {
+	for ( const [ width, height ] of VIEWPORTS ) {
+		const page = await browser.newPage();
+		await page.setViewport( { width, height } );
+		await page.goto( url, { waitUntil: 'networkidle2', timeout: BOOT_MS } );
+		await page.waitForSelector( '.lexbunker-row', { timeout: BOOT_MS } );
+		await wait( SETTLE_MS );
+		if ( shots && width === NARROW && height === 568 ) {
+			await page.screenshot( { path: resolve( shots, 'reflow-320.png' ) } );
+		}
+		if ( shots && width === 1000 ) {
+			await page.screenshot( { path: resolve( shots, 'reflow-1000x560.png' ) } );
+		}
+		for ( const [ label, css ] of CONDITIONS ) {
+			const style = await page.addStyleTag( { content: css || '/* as it is */' } );
+			await wait( SETTLE_MS );
+			const at = `${ width }x${ height } ${ label }`;
+			report( `${ at }, list`, await page.evaluate( measure ) );
+
+			const reachable = await page.evaluate( () => {
+				const inside = ( selector ) => {
+					const node = document.querySelector( selector );
+					if ( ! node ) {
+						return false;
+					}
+					const box = node.getBoundingClientRect();
+					return box.width > 0 && box.height > 0 && box.left >= 0 && box.right <= document.documentElement.clientWidth + 1;
+				};
+				return [ '.lexbunker-picker, .lexbunker-case', '.lexbunker-search', '.lexbunker-mail-open', '.lexbunker-more', '.lexbunker-browse', '.lexbunker-read' ].filter( ( selector ) => ! inside( selector ) );
+			} );
+			report( `${ at }, bar and panes reachable`, { sideways: '', cut: reachable.map( ( s ) => `not in view: ${ s }` ), spill: [] } );
+
+			const mail = await page.$( '.lexbunker-mail-open' );
+			if ( mail ) {
+				await mail.evaluate( ( node ) => node.scrollIntoView() );
+				await mail.click();
+				await wait( SETTLE_MS );
+				const dialog = await page.evaluate( () => {
+					const open = document.querySelector( 'dialog[open]' );
+					const box = open && open.getBoundingClientRect();
+					return { fits: Boolean( box && box.left >= 0 && box.right <= document.documentElement.clientWidth + 1 ) };
+				} );
+				const result = await page.evaluate( measure );
+				result.cut.push( ...( dialog.fits ? [] : [ 'dialog not within the width' ] ) );
+				report( `${ at }, Mail dialog`, result );
+				await page.keyboard.press( 'Escape' );
+				await wait( SETTLE_MS );
+			}
+
+			const row = await page.$( '.lexbunker-row' );
+			if ( row ) {
+				await row.evaluate( ( node ) => node.scrollIntoView() );
+				await row.click();
+				await wait( SETTLE_MS );
+				await page.$eval( '.lexbunker-read', ( node ) => node.scrollIntoView() );
+				report( `${ at }, paper open`, await page.evaluate( measure ) );
+			}
+			await style.evaluate( ( node ) => node.remove() );
+		}
+		await page.close();
+	}
+} finally {
+	await browser.close();
+}
+console.log( failed ? `${ failed } check(s) failed` : 'all checks passed' );
+process.exit( failed ? 1 : 0 );

@@ -1,0 +1,6 @@
+vendor/
+node_modules/
+assets/vendor/
+build/
+.scorecard/
+.DS_Store

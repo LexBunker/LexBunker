@@ -1,0 +1,62 @@
+[
+	{
+		"id": "feel-search-first",
+		"name": "Search is the widest, first thing in the bar",
+		"status": "pass",
+		"detail": ""
+	},
+	{
+		"id": "feel-passage",
+		"name": "A found passage shows the words, marked, without the court's stamp lines",
+		"status": "pass",
+		"detail": ""
+	},
+	{
+		"id": "feel-rare-controls",
+		"name": "Rare controls are summoned, not resident",
+		"status": "pass",
+		"detail": ""
+	},
+	{
+		"id": "feel-add-folder",
+		"name": "Adding a case needs no typed path",
+		"status": "pass",
+		"detail": ""
+	},
+	{
+		"id": "feel-room",
+		"name": "The papers and the PDF get the whole window; nothing of WordPress is on screen",
+		"status": "pass",
+		"detail": ""
+	},
+	{
+		"id": "feel-first-run",
+		"name": "A first visit with no case says what to do in one line and one button",
+		"status": "pass",
+		"detail": ""
+	},
+	{
+		"id": "feel-viewer",
+		"name": "A paper opens as its page alone, without the browser's thumbnail strip",
+		"status": "pass",
+		"detail": ""
+	},
+	{
+		"id": "feel-case-name",
+		"name": "The case's name is readable in full where it is chosen",
+		"status": "pass",
+		"detail": ""
+	},
+	{
+		"id": "feel-words",
+		"name": "A page's words are corrected beside the page, in the list's place, with no save button",
+		"status": "pass",
+		"detail": ""
+	},
+	{
+		"id": "feel-rows",
+		"name": "Every paper is one line and every found passage three, aligned in columns, so the list is calm and nothing in it moves as it fills in",
+		"status": "pass",
+		"detail": ""
+	}
+]

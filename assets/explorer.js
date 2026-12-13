@@ -1,0 +1,1045 @@
+/**
+ * The file explorer screen. One case at a time: its papers in the court's
+ * order on the left, the chosen PDF on the right, one search box over every
+ * page. Mail a person added to the case (mail.js) is listed after the
+ * papers and read as words in the PDF's place. No framework and no build step: this is an ES module the page loads
+ * as it is, and each module beside it has one job.
+ *
+ * For a screen reader the page is a main landmark headed by the open case's
+ * name, with the search box, the papers and the document as named parts of
+ * it. Every row says what each of its parts is, the frame is titled with
+ * the paper in it, and what the status lines show is also said aloud
+ * (speak.js). The keyboard is never left on nothing: whatever closes puts
+ * it back on what opened it.
+ */
+import { api, call, paperUrl } from './rest.js';
+import { el } from './dom.js';
+import { windowed } from './window.js';
+import { readScans } from './ocr.js';
+import { readAgain } from './read-again.js';
+import { readFolder } from './folder.js';
+import { words, openWords, closeWords, finishWords, wordsOpen } from './words.js';
+import { connect, showConnect } from './connect.js';
+import { mail, showMail, updateKept, message, showMessage, hideMessage } from './mail.js';
+import { menuButton } from './menu.js';
+import { moved } from './rove.js';
+import { tipText, watchTips } from './tip.js';
+import { voice, speak, speakProgress } from './speak.js';
+import { agentMark, reads, watchReads } from './reads.js';
+
+const root = document.getElementById( 'lexbunker' );
+
+/** Milliseconds typing must pause before a search runs. */
+const SEARCH_PAUSE = 250;
+/** Milliseconds the status bar says how much mail an automatic update added. */
+const MAILED_SHOWN = 5000;
+/** The tokens in explorer.css that say how tall a paper's row and a found passage's row are. */
+const ROW_HEIGHT = '--lexbunker-row-height';
+const HIT_HEIGHT = '--lexbunker-hit-height';
+/** The token that says how wide the column of document numbers is, in characters. */
+const NO_WIDTH = '--lexbunker-no-width';
+/** Characters of a passage kept before the first word found, so the word shows in the two lines its row has. */
+const PASSAGE_LEAD = 40;
+const LAST_CASE_KEY = 'lexbunker-case';
+const LAST_FOLDER_KEY = 'lexbunker-folder';
+/** Kept as `off` when the reader has turned the "/" key for search off (WCAG 2.1.4). */
+const SLASH_KEY = 'lexbunker-slash';
+/** How a date is said aloud: "May 20, 2024". */
+const SPOKEN_DATE = { year: 'numeric', month: 'long', day: 'numeric' };
+/** The frame's title while no paper is in it. */
+const NO_PAPER = 'No paper is open';
+/** What is said when a reading that was counted aloud has finished. */
+const FOLDER_READ = 'The folder has been read.';
+const SCANS_READ = 'The scanned pages have been read.';
+
+/** `papers` is the open case's papers, held for as long as the case is open; `rows` is what the list shows, those papers or a search's passages; `open` is the paper in the reader, by id, and the page it was opened at. */
+const state = { cases: [], caseId: 0, papers: [], papersOf: 0, rows: [], chosen: -1, query: '', folder: null, reading: 0, open: null };
+
+// One address per file, whatever the page, so the browser keeps the file and a second opening costs nothing.
+const fileUrl = ( id, page ) => `${ paperUrl( id ) }#page=${ page }&navpanes=0`;
+
+const keep = ( key, value ) => {
+	try {
+		localStorage.setItem( key, String( value ) );
+	} catch ( e ) {}
+};
+const kept = ( key ) => {
+	try {
+		return localStorage.getItem( key ) || '';
+	} catch ( e ) {
+		return '';
+	}
+};
+
+const plural = ( n, one, many ) => `${ n.toLocaleString() } ${ n === 1 ? one : many }`;
+
+/** A date of the record, "2024-05-20", as it is said aloud; anything else as it is. */
+const spokenDate = ( filed ) => {
+	const [ , year, month, day ] = /^(\d{4})-(\d{2})-(\d{2})$/.exec( filed ) || [];
+	return year ? new Date( year, month - 1, day ).toLocaleDateString( document.documentElement.lang || undefined, SPOKEN_DATE ) : filed;
+};
+
+/** Writes a failure where it is shown and says it aloud at once. */
+const fail = ( node, message ) => {
+	node.textContent = message;
+	speak( message, true );
+};
+
+/* ---- The screen's fixed parts ---- */
+
+const search = el( 'input', {
+	className: 'lexbunker-search',
+	type: 'search',
+	placeholder: 'Search every page of this case',
+	ariaLabel: 'Search every page of this case',
+} );
+// The key that jumps to search, shown at the field's end until the field is in use.
+const slashHint = el( 'kbd', { className: 'lexbunker-key', textContent: '/', ariaHidden: 'true' } );
+const searchWrap = el( 'div', { className: 'lexbunker-search-wrap', role: 'search' }, [ search, slashHint ] );
+/** The logo mark. Its drawing is assets/logo.svg, laid on by the stylesheet. */
+const logoMark = ( large = false ) => el( 'span', { className: large ? 'lexbunker-mark is-large' : 'lexbunker-mark', role: 'img', ariaLabel: 'LexBunker' } );
+// The line under the list, as a file browser has: how much is listed, and what is being read in the background, the folder's papers or their scanned pages. It is always there, so its words come and go without moving anything.
+const count = el( 'span', { className: 'lexbunker-count' } );
+const reading = el( 'span', { className: 'lexbunker-reading' } );
+// What the folder lacks that would say more of its papers. It shows only while nothing is being read.
+const tip = el( 'span', { className: 'lexbunker-tip' } );
+// What the mail added by itself came to. It lies over the bar's right end for a few seconds, so nothing beside it moves.
+const mailed = el( 'span', { className: 'lexbunker-mailed' } );
+const status = el( 'div', { className: 'lexbunker-status' }, [ count, reading, tip, mailed ] );
+/** What the court's own list would add to a case that has none, by court: the line, and the whole of it for the pointer. */
+const TIPS = {
+	pacer: [ 'Add the docket sheet (PDF) to this folder for titles', 'Titles and missing dates come from the court’s docket sheet. Save it from PACER as a PDF into this case’s folder, then choose “Read this folder again”.' ],
+	nyscef: [ 'Add the Document List (PDF) to this folder for motions', 'Each paper’s motion and filer come from NYSCEF’s Document List. Save it as a PDF into this case’s folder, then choose “Read this folder again”.' ],
+};
+/** The case and tip last said aloud, so a tip is said once for a case and not each time the list is drawn. */
+let tipSaid = '';
+const showTip = () => {
+	const current = state.cases.find( ( c ) => c.id === state.caseId );
+	const [ short, long ] = ( current && ! current.listed && TIPS[ current.court ] ) || [ '', '' ];
+	tip.textContent = short;
+	tipText( tip, long );
+	// Said, in full, only once it shows: while the folder is still to be read, the court's list may be in it.
+	const shows = short && ! reading.textContent && ! ( api.canImport && state.papers.some( ( paper ) => paper.waiting ) );
+	if ( shows && tipSaid !== `${ state.caseId } ${ short }` ) {
+		tipSaid = `${ state.caseId } ${ short }`;
+		speak( long );
+	}
+};
+/** Writes the line that says what is being read, says it aloud every so often, and lets the tip back when it empties. */
+const showProgress = ( text ) => {
+	reading.textContent = text;
+	speakProgress( text );
+	showTip();
+};
+/** A case as the picker and the page's heading name it: its name, with its number when it has one. */
+const caseLabel = ( c ) => ( c.number ? `${ c.name } (${ c.number })` : c.name );
+// The open case's name, as the page's heading for a screen reader.
+const caseName = el( 'h1', { className: 'lexbunker-hidden' } );
+const showCase = () => {
+	const current = state.cases.find( ( c ) => c.id === state.caseId );
+	caseName.textContent = current ? caseLabel( current ) : '';
+	caseName.hidden = ! current;
+};
+const picker = el( 'select', { className: 'lexbunker-case', ariaLabel: 'Case' } );
+const list = el( 'div', { id: 'lexbunker-papers', className: 'lexbunker-list', tabIndex: 0, role: 'grid', ariaLabel: 'Papers' } );
+// Only the rows near what is in view are in the page, however long the case.
+const rows = windowed( list );
+const viewer = el( 'iframe', { className: 'lexbunker-viewer', title: NO_PAPER } );
+/** What the reader says while it holds no paper, and of a file it cannot show. */
+const CHOOSE_A_PAPER = 'Choose a paper to read it here.';
+const NOT_A_PDF = 'This file is not a PDF, though it is named as one. Download it again, then read this folder again.';
+const hint = el( 'p', { className: 'lexbunker-hint', textContent: CHOOSE_A_PAPER } );
+// The line under the reader, the twin of the list's: what is open, and, only for a paper OCR read, the way to its words.
+const opened = el( 'span', { className: 'lexbunker-opened' } );
+// Checking the words is correcting them, which the site lets only some accounts do (lexbunker_can_write() in includes/tools.php); the others still see how the page was read.
+const check = el( 'button', { className: 'lexbunker-link lexbunker-segment', type: 'button', textContent: 'Check the words', hidden: ! api.canWrite } );
+const again = readAgain( ( paper ) => showPaper( paper ) );
+const correct = el( 'span', { className: 'lexbunker-status-side', hidden: true }, [ again.node, check ] );
+const readStatus = el( 'div', { className: 'lexbunker-status' }, [ opened, correct ] );
+
+// The controls used once a week live in a menu, not in the bar.
+const moreButton = el( 'button', {
+	className: 'lexbunker-button lexbunker-more',
+	type: 'button',
+	textContent: '⋯',
+	ariaLabel: 'More',
+} );
+const rereadItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Read this folder again' } );
+const addItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Add a case…' } );
+const menu = el( 'div', { className: 'lexbunker-menu', role: 'menu', hidden: true }, [ rereadItem, addItem ] );
+if ( ! api.canImport ) {
+	menu.replaceChildren();
+}
+const rule = () => el( 'hr', { className: 'lexbunker-menu-rule' } );
+const connectItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Connect an agent…' } );
+// Three groups, ruled apart: this case, the agent, the site.
+if ( menu.children.length ) {
+	menu.append( rule() );
+}
+// A key that is one character is a shortcut a reader of speech or one with a tremor can hit by mistake, so it can be turned off.
+const slashItem = el( 'button', { type: 'button', role: 'menuitem' } );
+const slashOn = () => kept( SLASH_KEY ) !== 'off';
+const showSlash = () => {
+	slashItem.textContent = slashOn() ? 'Turn off the / key for search' : 'Turn on the / key for search';
+	slashHint.hidden = ! slashOn();
+};
+showSlash();
+slashItem.addEventListener( 'click', () => {
+	keep( SLASH_KEY, slashOn() ? 'off' : 'on' );
+	showSlash();
+	speak( slashOn() ? 'The / key now goes to search.' : 'The / key no longer goes to search.' );
+} );
+menu.append( connectItem, rule(), slashItem );
+if ( api.admin ) {
+	menu.append( el( 'a', { role: 'menuitem', href: api.admin, textContent: 'WordPress admin' } ) );
+}
+menu.append( el( 'a', { role: 'menuitem', href: api.signOut, textContent: 'Sign out' } ) );
+// Mail is a place of its own, beside search and the menu, for whoever may add mail.
+const mailButton = el( 'button', { className: 'lexbunker-button lexbunker-mail-open', type: 'button', textContent: 'Mail', hidden: ! api.canMail } );
+const more = el( 'div', { className: 'lexbunker-more-wrap' }, [ moreButton, menu ] );
+// The button says whether its menu is open, and stays pressed while it is.
+const moreMenu = menuButton( moreButton, menu );
+
+// A first visit: one line and one button where the list will be.
+const firstButton = el( 'button', { className: 'lexbunker-button is-primary is-large', type: 'button', textContent: 'Choose a folder…' } );
+const first = el( 'div', { className: 'lexbunker-first', hidden: true }, [
+	logoMark( true ),
+	el( 'h1', { textContent: 'Start with the folder your case’s PDFs are in' } ),
+	el( 'p', { textContent: 'The papers you downloaded from NYSCEF or PACER. They are read where they are and never copied.' } ),
+	api.canImport ? firstButton : el( 'p', { textContent: 'Ask an administrator of this site to add a case.' } ),
+] );
+
+/* ---- The folder chooser ---- */
+
+// The path is a group named with where the reader is; the folders are a list walked with the arrow keys, one stop for Tab.
+const crumbs = el( 'nav', { className: 'lexbunker-crumbs' } );
+const folders = el( 'div', { className: 'lexbunker-folders', role: 'list', tabIndex: 0, ariaLabel: 'Folders' } );
+const chooserTitle = el( 'h2', { id: 'lexbunker-chooser-title', textContent: 'Add a case' } );
+const chooserAbout = el( 'p', { id: 'lexbunker-chooser-about', textContent: 'Open the folder that holds the case’s PDFs. The files stay where they are.' } );
+const chooserNote = el( 'p', { className: 'lexbunker-note' } );
+const chooserGo = el( 'button', { className: 'lexbunker-button is-primary', type: 'submit', textContent: 'Add this folder', disabled: true } );
+const chooser = el( 'dialog', { className: 'lexbunker-dialog' }, [
+	el( 'form', { method: 'dialog' }, [
+		chooserTitle,
+		chooserAbout,
+		crumbs,
+		folders,
+		chooserNote,
+		el( 'div', { className: 'lexbunker-dialog-row' }, [
+			el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Cancel', onclick: () => chooser.close() } ),
+			chooserGo,
+		] ),
+		voice(),
+	] ),
+] );
+chooser.setAttribute( 'aria-labelledby', chooserTitle.id );
+chooser.setAttribute( 'aria-describedby', chooserAbout.id );
+
+/** The folders listed, each an option of the list. */
+const folderOptions = () => [ ...folders.querySelectorAll( '.lexbunker-folder' ) ];
+/** Puts the keyboard on a folder, which becomes the one Tab comes back to; or on the list itself when it holds none. */
+const focusFolder = ( option ) => {
+	folderOptions().forEach( ( other ) => ( other.tabIndex = other === option ? 0 : -1 ) );
+	folders.tabIndex = option ? -1 : 0;
+	( option || folders ).focus( { preventScroll: ! option } );
+};
+
+const openFolder = async ( path ) => {
+	chooserNote.textContent = '';
+	try {
+		state.folder = await call( '/folders', {}, `in=${ encodeURIComponent( path ) }` );
+	} catch ( error ) {
+		// The folder remembered from last time may be gone; home is always there.
+		if ( path && ! state.folder ) {
+			return openFolder( '' );
+		}
+		fail( chooserNote, error.message );
+		return;
+	}
+	const here = state.folder;
+	keep( LAST_FOLDER_KEY, here.path );
+
+	// Each part of the path is a way back up.
+	const parts = here.path.split( '/' ).filter( Boolean );
+	const name = parts[ parts.length - 1 ] || 'Computer';
+	crumbs.ariaLabel = `You are in: ${ [ 'Computer', ...parts ].join( ', ' ) }`;
+	crumbs.replaceChildren(
+		el( 'button', { type: 'button', textContent: 'Computer', onclick: () => openFolder( '/' ) } ),
+		...parts.map( ( part, i ) =>
+			el( 'button', { type: 'button', textContent: part, onclick: () => openFolder( '/' + parts.slice( 0, i + 1 ).join( '/' ) ) } )
+		)
+	);
+	crumbs.lastChild.disabled = true;
+	crumbs.scrollLeft = crumbs.scrollWidth;
+
+	folders.replaceChildren(
+		...here.folders.map( ( folder ) =>
+			el( 'div', { role: 'listitem' }, [ el( 'button', {
+				type: 'button',
+				className: 'lexbunker-folder',
+				ariaLabel: [ folder.name, folder.pdfs ? plural( folder.pdfs, 'PDF', 'PDFs' ) : '', 'folder' ].filter( Boolean ).join( ', ' ),
+				onclick: () => openFolder( folder.path ),
+			}, [
+				el( 'span', { textContent: folder.name } ),
+				el( 'small', { textContent: folder.pdfs ? plural( folder.pdfs, 'PDF', 'PDFs' ) : '' } ),
+			] ) ] )
+		)
+	);
+	folders.ariaLabel = `Folders in ${ name }`;
+	// A list holds only items: with none, the line saying so stands in a plain group.
+	folders.role = here.folders.length ? 'list' : 'group';
+	if ( ! here.folders.length ) {
+		folders.append( el( 'p', { className: 'lexbunker-empty', textContent: 'No folders inside this one.' } ) );
+	}
+	folders.scrollTop = 0;
+	chooserGo.textContent = here.pdfs ? `Add this folder · ${ plural( here.pdfs, 'PDF', 'PDFs' ) }` : 'Add this folder';
+	chooserGo.disabled = ! here.pdfs;
+	// The folder that was pressed is gone from the page, so the keyboard goes to the first of the ones now listed, and what was opened is said.
+	focusFolder( folderOptions()[ 0 ] );
+	speak( `${ name }: ${ plural( here.folders.length, 'folder', 'folders' ) }, ${ plural( here.pdfs, 'PDF', 'PDFs' ) } here` );
+};
+
+/** Opens the chooser with the keyboard on the folder list. When it closes the browser puts the keyboard back where it was. */
+const showChooser = () => {
+	chooser.showModal();
+	focusFolder( folderOptions()[ 0 ] );
+	openFolder( kept( LAST_FOLDER_KEY ) );
+};
+
+// The mark is also where an agent's reading shows (assets/reads.js).
+const bar = el( 'header', { className: 'lexbunker-bar' }, [ caseName, agentMark( logoMark() ), picker, searchWrap, mailButton, more ] );
+const browse = el( 'section', { className: 'lexbunker-browse', ariaLabel: 'Papers' }, [ list, status ] );
+const panes = el( 'main', { className: 'lexbunker-panes' }, [
+	browse,
+	words,
+	el( 'section', { className: 'lexbunker-read', ariaLabel: 'Document' }, [ hint, viewer, message, readStatus ] ),
+] );
+// First to take the keyboard: it moves it past the bar to the papers.
+const skip = el( 'a', { className: 'lexbunker-skip', href: '#lexbunker-papers', textContent: 'Skip to the papers' } );
+skip.addEventListener( 'click', ( event ) => {
+	event.preventDefault();
+	list.focus();
+} );
+root.append(
+	skip,
+	voice(),
+	bar,
+	panes,
+	first,
+	chooser,
+	connect,
+	mail,
+	reads
+);
+
+watchTips( root );
+
+/** A dialog is open: the keys are its own, not the list's. */
+const dialogOpen = () => chooser.open || connect.open || mail.open || reads.open;
+
+/* ---- Drawing ---- */
+
+const cell = ( className, text ) => el( 'span', { className, textContent: text } );
+/** A node with a tip: what it holds is cut short where there is no room, and its tip says it whole. */
+const tipped = ( node, text ) => {
+	tipText( node, text, true );
+	return node;
+};
+/** A row's own columns are its cells for a screen reader; the tags and flags inside a column are part of that cell. */
+const gridcell = ( node ) => {
+	node.role = 'gridcell';
+	return node;
+};
+
+/** Whether a paper's row says its file could not be opened: no reader got a page from it the last time it was tried, and it is not in line to be tried again. A file that is gone, or is not a PDF at all, says that instead. */
+const unopened = ( paper ) => paper.failed && ! paper.waiting && ! paper.missing && ! paper.not_pdf;
+
+/** How a paper's pages were read, where that needs saying of its row. */
+const readingOf = ( paper ) => {
+	if ( paper.missing ) {
+		return 'file not found';
+	}
+	if ( paper.not_pdf ) {
+		return 'not a PDF';
+	}
+	if ( unopened( paper ) ) {
+		return 'could not be opened';
+	}
+	if ( paper.unread || paper.waiting ) {
+		return paper.id === state.reading ? 'being read now' : 'not read yet';
+	}
+	return paper.edited ? 'corrected' : paper.ocr ? 'read by OCR' : '';
+};
+
+/** Who a mail message is from, as a row names them: by name, or by address when the message gives none. */
+const sender = ( paper ) => paper.mail.from.name || paper.mail.from.address;
+
+/** A paper's row as it is said aloud, each part named, in the order a listener wants them: "Document 5, Decision + Order on Motion, filed May 20, 2024, 1 page". A mail message says who it is from and when it was sent. */
+const paperName = ( paper ) =>
+	paper.mail
+		? [
+			`Email from ${ sender( paper ) }`,
+			paper.title,
+			paper.filed ? `sent ${ spokenDate( paper.filed ) }` : '',
+			paper.mail.absent ? `${ plural( paper.mail.absent, 'attachment', 'attachments' ) } not downloaded in Mail` : '',
+		].filter( Boolean ).join( ', ' )
+		: [
+			paper.number === null ? '' : `Document ${ paper.number }`,
+			paper.title,
+			paper.mail_of ? 'attached to an email' : '',
+			paper.filed ? `filed ${ spokenDate( paper.filed ) }` : '',
+			paper.pages ? plural( paper.pages, 'page', 'pages' ) : '',
+			readingOf( paper ),
+		].filter( Boolean ).join( ', ' );
+
+/** A paper and a page of it, as the court cites them, said aloud: "NYSCEF Doc. No. 5, page 2". A paper with no number goes by its title. */
+const pageName = ( id, page ) => {
+	const paper = state.papers.find( ( held ) => held.id === id );
+	return paper?.mail ? `Email from ${ paper.mail.from.name || paper.mail.from.address }` : `${ paper?.cite || paper?.title || 'Paper' }, page ${ page }`;
+};
+
+/** A mail message on one line, in a paper's columns: no number, the day it was sent, who it is from before its subject, and what Mail had not downloaded of it. */
+const mailRow = ( paper ) =>
+	el( 'div', { className: 'lexbunker-row is-mail', ariaLabel: paperName( paper ) }, [
+		gridcell( cell( 'lexbunker-no', '' ) ),
+		gridcell( cell( 'lexbunker-filed', paper.filed ) ),
+		gridcell( el( 'span', { className: 'lexbunker-title' }, [
+			cell( 'lexbunker-tag', 'Email' ),
+			tipped( el( 'span', { className: 'lexbunker-title-text' }, [ el( 'b', { textContent: sender( paper ) } ), ` ${ paper.title }` ] ), `${ sender( paper ) }: ${ paper.title }` ),
+			paper.mail.absent ? cell( 'lexbunker-flag', `${ plural( paper.mail.absent, 'attachment', 'attachments' ) } not downloaded` ) : '',
+		] ) ),
+		gridcell( cell( 'lexbunker-pages', '' ) ),
+	] );
+
+/** A paper on one line. A title too long for its room is cut short there, and is whole in the tip the pointer brings up and, once the paper is open, under the reader. */
+const paperRow = ( paper ) =>
+	paper.mail ? mailRow( paper ) : el( 'div', { className: 'lexbunker-row', ariaLabel: paperName( paper ) }, [
+		gridcell( cell( 'lexbunker-no', paper.number === null ? '' : String( paper.number ) ) ),
+		gridcell( cell( 'lexbunker-filed', paper.filed ) ),
+		gridcell( el( 'span', { className: 'lexbunker-title' }, [
+			paper.mail_of ? cell( 'lexbunker-tag', 'From email' ) : '',
+			tipped( el( 'span', { className: 'lexbunker-title-text', textContent: paper.title } ), paper.title ),
+			paper.missing ? cell( 'lexbunker-flag', 'file not found' ) : '',
+			! paper.missing && paper.not_pdf ? cell( 'lexbunker-flag', 'not a PDF' ) : '',
+			unopened( paper ) ? cell( 'lexbunker-flag', 'could not be opened' ) : '',
+			! paper.missing && ! paper.not_pdf && ! unopened( paper ) && ( paper.unread || paper.waiting ) ? cell( 'lexbunker-flag is-unread', paper.id === state.reading ? 'reading' : 'not read' ) : '',
+		] ) ),
+		gridcell( cell( 'lexbunker-pages', paper.pages ? `${ paper.pages } p.` : '' ) ),
+	] );
+
+/** A pattern that finds any of the words searched for, or null when there are none. */
+const wordsPattern = ( words ) => {
+	const pattern = words.filter( Boolean ).map( ( word ) => word.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' ) ).join( '|' );
+	return pattern ? new RegExp( `(${ pattern })`, 'gi' ) : null;
+};
+
+/** A passage with the words that were searched for marked, begun a few words before the first of them. */
+const marked = ( passage, words ) => {
+	const pattern = wordsPattern( words );
+	if ( ! pattern ) {
+		return [ passage ];
+	}
+	const at = passage.search( pattern );
+	if ( at > PASSAGE_LEAD ) {
+		// Begin on a whole word.
+		const space = passage.indexOf( ' ', at - PASSAGE_LEAD );
+		passage = '… ' + passage.slice( space >= 0 && space < at ? space + 1 : at - PASSAGE_LEAD );
+	}
+	return passage.split( pattern ).map( ( piece, i ) => ( i % 2 ? el( 'mark', { textContent: piece } ) : piece ) );
+};
+
+/** A found passage: what it is from on one line, and two lines of it under that. */
+const passageRow = ( hit ) => {
+	const passage = el( 'span', { className: 'lexbunker-passage' }, marked( hit.passage, state.query.split( /\s+/ ) ) );
+	const from = pageName( hit.paper, hit.page );
+	// Said aloud: where it is from, then the passage as the row shows it.
+	const name = `${ from.startsWith( hit.title ) ? from : `${ from }, ${ hit.title }` }: ${ passage.textContent }`;
+	return el( 'div', { className: 'lexbunker-row lexbunker-hit', ariaLabel: name }, [
+		gridcell( el( 'span', { className: 'lexbunker-hit-head' }, [
+			cell( 'lexbunker-cite', hit.cite ),
+			tipped( el( 'span', { className: 'lexbunker-hit-title', textContent: hit.title } ), hit.title ),
+			cell( 'lexbunker-filed', hit.filed ),
+		] ) ),
+		gridcell( passage ),
+	] );
+};
+
+/** A row's id says its place in the list, which is how a click on it is told. */
+const ROW_ID = 'lexbunker-row-';
+const rowId = ( index ) => ROW_ID + index;
+
+/** The row at a place in the list, as the list's window asks for it: it knows its place among all the rows, and whether it is the chosen one. */
+const rowAt = ( index ) => {
+	const node = state.query ? passageRow( state.rows[ index ] ) : paperRow( state.rows[ index ] );
+	node.id = rowId( index );
+	node.role = 'row';
+	node.ariaRowIndex = index + 1;
+	node.ariaSelected = index === state.chosen;
+	node.classList.toggle( 'is-chosen', index === state.chosen );
+	return node;
+};
+
+/** Gives the column of document numbers the room the open case's longest number needs, when that is more than the stylesheet gives every case: an attachment's number, "105-12", is longer than any entry's. */
+const fitNumbers = () => {
+	const longest = state.papers.reduce( ( most, paper ) => Math.max( most, String( paper.number ?? '' ).length ), 0 );
+	list.style.setProperty( NO_WIDTH, longest > parseFloat( getComputedStyle( root ).getPropertyValue( NO_WIDTH ) ) ? `${ longest }ch` : '' );
+};
+
+/** A length token in pixels as the rows will have it: it may follow the reader's text size, so it is measured on a box in the list and not read from the stylesheet as text. */
+const tokenPx = ( name ) => {
+	const probe = el( 'div', { className: 'lexbunker-hidden' } );
+	probe.style.height = `var(${ name })`;
+	list.append( probe );
+	const height = probe.getBoundingClientRect().height;
+	probe.remove();
+	return height;
+};
+
+/** Puts the rows in the list, where it is scrolled to, and says how many there are. */
+const drawRows = () => {
+	const searching = state.query !== '';
+	fitNumbers();
+	if ( state.rows.length ) {
+		rows.show( state.rows.length, tokenPx( searching ? HIT_HEIGHT : ROW_HEIGHT ), rowAt );
+	} else {
+		list.replaceChildren( el( 'p', { className: 'lexbunker-empty', textContent: searching ? 'No page uses those words.' : 'This folder holds no PDFs.' } ) );
+	}
+	// A grid holds rows: with none, the line saying so stands in a plain group.
+	list.role = state.rows.length ? 'grid' : 'group';
+	list.ariaRowCount = state.rows.length;
+	list.ariaLabel = searching ? 'Pages found' : 'Papers';
+	// Mail is counted by itself: a message is not a file of the folder.
+	const messages = searching ? 0 : state.rows.filter( ( paper ) => paper.mail ).length;
+	count.textContent = searching
+		? plural( state.rows.length, 'page', 'pages' )
+		: plural( state.rows.length - messages, 'file', 'files' ) + ( messages ? `, ${ plural( messages, 'message', 'messages' ) }` : '' );
+	showTip();
+};
+
+/** Makes a row the chosen one, or none of them, without moving the list or the reader. */
+const mark = ( index ) => {
+	state.chosen = state.rows[ index ] ? index : -1;
+	if ( state.chosen < 0 ) {
+		list.removeAttribute( 'aria-activedescendant' );
+	} else {
+		list.setAttribute( 'aria-activedescendant', rowId( index ) );
+	}
+	// The row the list names stays in the page however far the list is scrolled from it.
+	rows.keep( state.chosen );
+	rows.redraw();
+};
+
+/** Draws what the list now holds, a case's papers or a search's passages, from its top and with nothing chosen. */
+const draw = () => {
+	const none = ! state.cases.length;
+	first.hidden = ! none;
+	bar.hidden = none;
+	panes.hidden = none;
+	state.chosen = -1;
+	list.removeAttribute( 'aria-activedescendant' );
+	rows.keep( -1 );
+	list.scrollTop = 0;
+	drawRows();
+	// The settled answer is said once: how many, or that there are none.
+	if ( ! none ) {
+		speak( state.rows.length ? count.textContent : list.textContent );
+	}
+};
+
+/** Draws the case's papers again around the reader, after rows have changed or moved: the chosen paper stays chosen and the list stays where it was scrolled to. */
+const redraw = () => {
+	if ( state.query ) {
+		return;
+	}
+	const chosen = state.rows[ state.chosen ];
+	state.rows = state.papers;
+	state.chosen = chosen ? state.papers.findIndex( ( paper ) => paper.id === chosen.id ) : -1;
+	drawRows();
+	mark( state.chosen );
+};
+
+const choose = ( index, at = 1 ) => {
+	const row = state.rows[ index ];
+	if ( ! row ) {
+		return mark( -1 );
+	}
+	rows.reveal( index );
+	mark( index );
+	if ( row.missing ) {
+		return;
+	}
+	if ( row.not_pdf ) {
+		// The browser's viewer would only say it failed; the reader says why, in the paper's place.
+		closePaper();
+		hint.textContent = NOT_A_PDF;
+		state.open = { id: row.id, page: 1 };
+		return showOpen();
+	}
+	hint.textContent = CHOOSE_A_PAPER;
+	hint.hidden = true;
+	const [ id, page ] = state.query ? [ row.paper, row.page ] : [ row.id, at ];
+	if ( paperOf( id )?.mail ) {
+		// A message is words, not a PDF: it is read in the frame's place.
+		closeWords();
+		viewer.removeAttribute( 'src' );
+		viewer.title = NO_PAPER;
+		viewer.hidden = true;
+		showMessage( id, api.canMail, openPaper, removedMail );
+	} else {
+		hideMessage();
+		viewer.hidden = false;
+		showPage( id, page );
+	}
+	state.open = { id, page };
+	showOpen();
+};
+
+/** Opens a paper of the open case by its id, wherever it is in the list, at a page: a PDF that came with a message, pressed in the message, or a page an agent read, pressed in the list of them. A search is put away first, since the paper may not be among what it found. */
+const openPaper = ( id, page = 1 ) => {
+	if ( state.query ) {
+		search.value = '';
+		state.query = '';
+		state.rows = state.papers;
+		draw();
+	}
+	const index = state.rows.findIndex( ( paper ) => paper.id === id );
+	if ( index >= 0 ) {
+		choose( index, page );
+		list.focus( { preventScroll: true } );
+	}
+};
+
+/** A message was taken out of the case: its row and those of its PDFs leave the list, and the reader empties. */
+const removedMail = ( ids ) => {
+	state.papers = state.papers.filter( ( paper ) => ! ids.includes( paper.id ) );
+	closePaper();
+	if ( state.query ) {
+		loadPapers();
+	} else {
+		state.rows = state.papers;
+		drawRows();
+		mark( -1 );
+	}
+	list.focus( { preventScroll: true } );
+	speak( 'The message was removed from this case.' );
+};
+
+/* ---- The paper in the reader ---- */
+
+/** The open case's paper with an id, as the list was given it. */
+const paperOf = ( id ) => state.papers.find( ( paper ) => paper.id === id );
+
+/** Words for how a paper's pages were read, by the reading that most needs a look. */
+const readByWords = ( paper ) => ( paper.not_pdf ? 'Not a PDF' : paper.unread ? 'Not read' : paper.edited ? 'Corrected' : 'Read by OCR' );
+
+/** Fills the line under the reader from the paper's row in the list, so opening a paper asks the site for nothing but its PDF. A paper whose every page has the court's own text offers nothing: it is not a reading to correct. */
+const showOpen = () => {
+	const paper = state.open && paperOf( state.open.id );
+	opened.textContent = ! paper
+		? ''
+		: paper.mail
+			? [ `Email from ${ sender( paper ) }`, paper.filed, paper.title ].filter( Boolean ).join( ' · ' )
+			: [ paper.unread + paper.ocr + paper.edited ? readByWords( paper ) : '', paper.cite, paper.title, paper.pages ? plural( paper.pages, 'page', 'pages' ) : '' ].filter( Boolean ).join( ' · ' );
+	const wordsRead = paper && paper.unread + paper.ocr + paper.edited;
+	// A paper of the court's own text still offers reading again when an account may read it: a header over a scan is text too.
+	correct.hidden = ! ( paper && ! paper.mail && paper.pages && ( wordsRead || ( api.canWrite && api.ocr ) ) );
+	check.hidden = ! ( wordsRead && api.canWrite );
+	again.show( paper && ! paper.mail ? paper.id : 0, paper ? Number( paper.unread ) || 0 : 0 );
+	// While the words are open their own pane says all of this, so this side waits out of sight, in its place.
+	correct.classList.toggle( 'is-away', wordsOpen() );
+};
+
+/** Sends the reader's PDF to a page, unless it is there, and titles the frame with what is in it. */
+const showPage = ( id, page ) => {
+	viewer.title = pageName( id, page );
+	const url = fileUrl( id, page );
+	const was = viewer.getAttribute( 'src' ) || '';
+	if ( was === url ) {
+		return;
+	}
+	viewer.src = url;
+	// Another page of the file already showing is only a new fragment, which a PDF viewer does not follow by itself; loading it again, from the browser's own copy, opens it at the page.
+	if ( was.split( '#' )[ 0 ] === url.split( '#' )[ 0 ] ) {
+		viewer.contentWindow.location.reload();
+	}
+};
+
+/** Fetches the open paper's words, the one time they are wanted, and swaps the list for them, in the list's place and at its size. The list is hidden, not removed, so it comes back as it was. */
+const checkWords = async () => {
+	const { id, page } = state.open;
+	let found;
+	try {
+		found = await call( `/papers/${ id }/words` );
+	} catch ( error ) {
+		fail( readBy, error.message );
+		return;
+	}
+	// The answer is for the paper that was open when it was asked for.
+	if ( state.open?.id !== id || wordsOpen() || ! found.words.length ) {
+		return;
+	}
+	browse.classList.add( 'is-away' );
+	openWords( paperOf( id ), found.words, page, {
+		onPage: ( at ) => showPage( id, at ),
+		onChange: showPaper,
+		// The keyboard goes back to what opened the pane, when it was in the pane: a search or another case closes the pane with the keyboard elsewhere, and it stays there.
+		onClose: ( hadKeyboard ) => {
+			browse.classList.remove( 'is-away' );
+			showOpen();
+			if ( hadKeyboard ) {
+				( correct.hidden ? list : check ).focus( { preventScroll: true } );
+			}
+		},
+	} );
+	showOpen();
+};
+
+/** Draws a paper's row again where it is, when what the record says of it has changed. No row moves: each keeps its place and its height. */
+const redrawPaper = () => {
+	if ( ! state.query ) {
+		rows.redraw();
+	}
+};
+
+/* ---- Reading scanned pages ---- */
+
+/** True while a reading of scanned pages is being asked for: its first word then is that nothing is being read yet, which is not the end of a reading. */
+let asking = false;
+
+/** Says which page is being read, and marks its paper in the list. */
+const showReading = ( progress ) => {
+	const was = state.reading;
+	state.reading = progress ? progress.paper : 0;
+	showProgress( progress ? `Reading scanned pages, ${ progress.at.toLocaleString() } of ${ progress.of.toLocaleString() }` : '' );
+	if ( was && ! progress && ! asking ) {
+		speak( SCANS_READ );
+	}
+	if ( was !== state.reading ) {
+		redrawPaper();
+	}
+};
+
+/** A paper whose pages have changed, by OCR or by a correction: its row, and the reader's line when it is the open paper, say what the record now does. */
+const showPaper = ( paper ) => {
+	const index = state.papers.findIndex( ( held ) => held.id === paper.id );
+	if ( index < 0 ) {
+		return;
+	}
+	state.papers[ index ] = paper;
+	redrawPaper();
+	if ( state.open?.id === paper.id ) {
+		showOpen();
+	}
+};
+
+/** Starts the reading of a case's scanned pages, or with no case stops the one under way. */
+const startScans = ( caseId ) => {
+	// An account that may not change the record has nowhere to send the words it would read.
+	if ( ! api.canWrite ) {
+		return;
+	}
+	asking = true;
+	readScans( caseId, showReading, showPaper );
+	asking = false;
+};
+const readCaseScans = () => startScans( state.caseId );
+
+/* ---- Reading the folder ---- */
+
+/** What one answer of the folder's reading brought: the line under the list says how far it has got, and the papers just read take their rows where they are. */
+const showBatch = async ( batch ) => {
+	const read = state.cases.find( ( c ) => c.id === batch.case );
+	// The header on a paper can tell a case its court and its number, where its files' names said neither: the case is then named with its number, whichever case is open.
+	const learned = !! read && ( read.court !== batch.court || read.number !== batch.number );
+	if ( learned ) {
+		Object.assign( read, { court: batch.court, number: batch.number } );
+		const option = [ ...picker.options ].find( ( one ) => Number( one.value ) === read.id );
+		if ( option ) {
+			option.textContent = caseLabel( read );
+		}
+		showCase();
+	}
+	if ( batch.case !== state.caseId ) {
+		return;
+	}
+	showProgress( batch.left ? `Reading the folder, ${ ( batch.total - batch.left ).toLocaleString() } of ${ batch.total.toLocaleString() }` : '' );
+	if ( ! batch.left ) {
+		speak( FOLDER_READ );
+	}
+	if ( batch.listed && read ) {
+		read.listed = true;
+	}
+	// The court's list titles and dates every paper, a case that has learned its court has every paper cited as that court's, and a paper that has learned its number takes another place: in each case the papers are asked for whole.
+	if ( batch.listed || learned || batch.papers.some( ( paper ) => paperOf( paper.id )?.number !== paper.number ) ) {
+		const { papers } = await call( '/papers', {}, `case=${ batch.case }` );
+		if ( batch.case === state.caseId ) {
+			state.papers = papers;
+			redraw();
+			showOpen();
+		}
+		return;
+	}
+	batch.papers.forEach( showPaper );
+};
+
+/** Reads what is left of a case's folder, then its scanned pages. A reading that fails says why where its progress was. */
+const readCaseFolder = async ( caseId ) => {
+	try {
+		await readFolder( caseId, showBatch );
+	} catch ( error ) {
+		if ( caseId === state.caseId ) {
+			fail( reading, error.message );
+		}
+		return;
+	}
+	if ( caseId === state.caseId ) {
+		readCaseScans();
+	}
+};
+
+/** Starts what the open case still needs read: the papers of its folder that wait, and after them its scanned pages. */
+const readCase = () => {
+	// Papers still on their way are another case's; their own arrival starts the reading.
+	if ( state.papersOf !== state.caseId ) {
+		return;
+	}
+	if ( api.canImport && state.papers.some( ( paper ) => paper.waiting ) ) {
+		// Another case's scanned pages are not read under this case's list.
+		startScans( 0 );
+		showProgress( 'Reading the folder…' );
+		readCaseFolder( state.caseId );
+	} else {
+		readCaseScans();
+	}
+};
+
+/** Another case's paper does not stay open beside this case's list. */
+const closePaper = () => {
+	closeWords();
+	hideMessage();
+	viewer.hidden = false;
+	viewer.removeAttribute( 'src' );
+	viewer.title = NO_PAPER;
+	hint.textContent = CHOOSE_A_PAPER;
+	hint.hidden = false;
+	state.open = null;
+	showOpen();
+};
+
+/* ---- Loading ---- */
+
+/** Shows the open case: its papers, or with words in the search box the passages that use them. A search is one request; the papers themselves are asked for only when they are not already held. */
+const loadPapers = async ( fresh = false ) => {
+	const { caseId, query } = state;
+	const held = ! fresh && state.papersOf === caseId;
+	if ( ! caseId || ( held && ! query ) ) {
+		state.papers = caseId ? state.papers : [];
+		state.rows = state.papers;
+		return draw();
+	}
+	const ask = ( words ) => call( '/papers', {}, `case=${ caseId }&q=${ encodeURIComponent( words ) }` );
+	const [ listed, found ] = await Promise.all( [ held ? null : ask( '' ), query ? ask( query ) : null ] );
+	// A slower, older answer must not replace a newer one, nor one case's papers another's.
+	if ( caseId !== state.caseId ) {
+		return;
+	}
+	if ( listed ) {
+		state.papers = listed.papers;
+		state.papersOf = caseId;
+	}
+	if ( query !== state.query ) {
+		return;
+	}
+	state.rows = query ? found.passages : state.papers;
+	draw();
+};
+
+const loadCases = async ( want ) => {
+	state.cases = await call( '/cases' );
+	picker.replaceChildren(
+		...state.cases.map( ( c ) => el( 'option', { value: c.id, textContent: caseLabel( c ) } ) )
+	);
+	const ids = state.cases.map( ( c ) => c.id );
+	const last = Number( kept( LAST_CASE_KEY ) );
+	state.caseId = ids.includes( want ) ? want : ids.includes( last ) ? last : ids[ 0 ] || 0;
+	picker.value = state.caseId;
+	showCase();
+	await loadPapers( true );
+	readCase();
+	keepMailCurrent();
+};
+
+/** Lists a folder as a case and shows it at once, every paper by its file's name; the papers are then read behind the list. */
+const addFolder = async ( folder, note ) => {
+	note.textContent = 'Reading the folder…';
+	speakProgress( note.textContent );
+	try {
+		const listed = await call( '/import', { method: 'POST', body: JSON.stringify( { folder } ) } );
+		note.textContent = '';
+		// The case just listed is shown whole, not through the last search.
+		search.value = '';
+		state.query = '';
+		closePaper();
+		keep( LAST_CASE_KEY, listed.case );
+		await loadCases( listed.case );
+		return true;
+	} catch ( error ) {
+		fail( note, error.message );
+		return false;
+	}
+};
+
+/* ---- Events ---- */
+
+/** Shows the case the picker is on. */
+const switchCase = async () => {
+	state.caseId = Number( picker.value );
+	keep( LAST_CASE_KEY, state.caseId );
+	showCase();
+	speak( caseName.textContent );
+	closePaper();
+	await loadPapers();
+	readCase();
+	keepMailCurrent();
+};
+picker.addEventListener( 'change', switchCase );
+
+/** Opens the page a line of "What your agent has read" names, in the case it is in. A case or a paper no longer on the site opens nothing. */
+const openRead = async ( read ) => {
+	if ( read.case_id !== state.caseId ) {
+		if ( ! state.cases.some( ( c ) => c.id === read.case_id ) ) {
+			return;
+		}
+		picker.value = read.case_id;
+		await switchCase();
+	}
+	openPaper( read.paper, read.page || 1 );
+};
+
+let pause;
+search.addEventListener( 'input', () => {
+	// A search is answered in the list, so the list comes back.
+	closeWords();
+	clearTimeout( pause );
+	pause = setTimeout( () => {
+		state.query = search.value.trim();
+		loadPapers();
+	}, SEARCH_PAUSE );
+} );
+
+// A click chooses the row it landed on. When that row was drawn again between the press and the release, the click lands on what holds the rows instead, and the row is told by where the pointer is. A click on the list's own scrollbar lands on the list itself.
+list.addEventListener( 'click', ( event ) => {
+	const row = event.target.closest( '.lexbunker-row' );
+	const index = row ? Number( row.id.slice( ROW_ID.length ) ) : event.target === list ? -1 : rows.at( event.clientY );
+	if ( index >= 0 ) {
+		choose( index );
+	}
+} );
+
+check.addEventListener( 'click', checkWords );
+
+// The arrow keys walk the list from wherever the reader is, the search box included, as they do in a system search. In the words pane they belong to the words.
+document.addEventListener( 'keydown', ( event ) => {
+	const step = { ArrowDown: 1, ArrowUp: -1 }[ event.key ];
+	if ( ! step || event.defaultPrevented || moreMenu.isOpen() || ! state.rows.length || dialogOpen() || wordsOpen() || document.activeElement === picker || event.metaKey || event.ctrlKey || event.altKey ) {
+		return;
+	}
+	event.preventDefault();
+	choose( Math.min( state.rows.length - 1, Math.max( 0, state.chosen + step ) ) );
+} );
+
+// "/" goes to search from anywhere but a field or the words pane, as it does on most sites with one search box, unless the reader has turned it off in the More menu.
+document.addEventListener( 'keydown', ( event ) => {
+	// A key the menu has answered is the menu's.
+	if ( event.defaultPrevented ) {
+		return;
+	}
+	if ( event.key === '/' && slashOn() && ! /^(INPUT|TEXTAREA|SELECT)$/.test( document.activeElement.tagName ) && ! dialogOpen() && ! wordsOpen() ) {
+		event.preventDefault();
+		search.focus();
+	}
+	// Escape puts away the nearest thing: the menu when it is open, the words pane otherwise.
+	if ( event.key === 'Escape' && moreMenu.isOpen() ) {
+		moreMenu.close();
+	} else if ( event.key === 'Escape' && ! dialogOpen() ) {
+		finishWords();
+	}
+} );
+
+// The folders are walked with the arrows, Home, End and a letter; Enter or Space opens the one the keyboard is on, as a click does.
+folders.addEventListener( 'keydown', ( event ) => {
+	const to = event.metaKey || event.ctrlKey || event.altKey ? null : moved( folderOptions(), document.activeElement, event.key, false );
+	if ( to ) {
+		event.preventDefault();
+		focusFolder( to );
+	}
+} );
+
+// The menu has closed, with the keyboard on its button, by the time an item hears its click (menu.js).
+addItem.addEventListener( 'click', showChooser );
+firstButton.addEventListener( 'click', showChooser );
+
+connectItem.addEventListener( 'click', showConnect );
+
+// The messages added, and the PDFs that came with them, take their places in the list of the case they were added to.
+mailButton.addEventListener( 'click', () => {
+	const current = state.cases.find( ( c ) => c.id === state.caseId );
+	if ( ! current ) {
+		return;
+	}
+	showMail( current, () => takeMail( current ) );
+} );
+
+/** Lists the case's papers again once mail has been added to it, and reads any scan that came with a message. */
+const takeMail = async ( current ) => {
+	const { papers } = await call( '/papers', {}, `case=${ current.id }` );
+	if ( current.id === state.caseId ) {
+		state.papers = papers;
+		redraw();
+		readCaseScans();
+	}
+};
+
+let mailedTimer = 0;
+/** Adds the mail of the case's kept addresses when the site says it is time, and says in the status bar how much came. */
+const keepMailCurrent = () => {
+	const current = state.cases.find( ( c ) => c.id === state.caseId );
+	if ( ! api.canMail || ! current ) {
+		return;
+	}
+	updateKept( current, () => takeMail( current ), ( added ) => {
+		mailed.textContent = `Mail: ${ added.toLocaleString() } added`;
+		speak( mailed.textContent );
+		clearTimeout( mailedTimer );
+		mailedTimer = setTimeout( () => ( mailed.textContent = '' ), MAILED_SHOWN );
+	} );
+};
+
+chooser.querySelector( 'form' ).addEventListener( 'submit', async ( event ) => {
+	event.preventDefault();
+	chooserGo.disabled = true;
+	const done = await addFolder( state.folder.path, chooserNote );
+	chooserGo.disabled = false;
+	if ( done ) {
+		chooser.close();
+		// On the new case's papers, not back on the menu.
+		list.focus( { preventScroll: true } );
+	} else {
+		chooserGo.focus( { preventScroll: true } );
+	}
+} );
+
+rereadItem.addEventListener( 'click', async () => {
+	closeWords();
+	const current = state.cases.find( ( c ) => c.id === state.caseId );
+	if ( current ) {
+		await addFolder( current.folder, reading );
+	}
+} );
+
+loadCases( 0 ).catch( ( error ) => {
+	list.replaceChildren( el( 'p', { className: 'lexbunker-empty', textContent: error.message } ) );
+	speak( error.message, true );
+} );
+
+watchReads( openRead );

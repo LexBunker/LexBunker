@@ -1,0 +1,47 @@
+# Coding standard, the update check's tests, and a full build of the zip, so a
+# release never fails for a reason a push could have shown.
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # The oldest PHP the plugin supports and the newest release.
+        php: [ '8.4', 'latest' ]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: composer phpcs
+      - run: php bin/test-updates.php
+      - name: PHPUnit, when the repository has tests
+        run: |
+          if [ -f phpunit.xml.dist ]; then vendor/bin/phpunit; else echo "No phpunit.xml.dist; skipped."; fi
+
+  zip:
+    name: Build the zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: npm run zip

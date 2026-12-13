@@ -1,0 +1,485 @@
+_Generated from the code by `node bin/docs.mjs`. To change this page, change the comment in the code and run it again._
+
+# Commands
+
+Reads court papers into WordPress and answers questions about them.
+
+```
+wp lexbunker <command>
+```
+
+A case is a folder of PDFs downloaded from NYSCEF or PACER. `import` reads
+the folder; the other commands answer from what was read. Where a command
+takes a case, name it by its name, case number, slug or id; on a site
+that holds one case it can be left out.
+
+| Command | What it does |
+| --- | --- |
+| [`attachments`](#wp-lexbunker-attachments) | Writes every file attached to a case's mail into one folder, with a list of them. |
+| [`cases`](#wp-lexbunker-cases) | Lists every case on the site. |
+| [`cite`](#wp-lexbunker-cite) | Writes the citation for papers the way the court writes it. |
+| [`correspondence`](#wp-lexbunker-correspondence) | Writes a case's mail out for an exhibit: each message as a PDF, the message itself, and what was attached. |
+| [`doctor`](#wp-lexbunker-doctor) | Says what this computer and this site can do, one line each. |
+| [`document`](#wp-lexbunker-document) | Prints one page of one paper, word for word. |
+| [`forget`](#wp-lexbunker-forget) | Removes a case from the record. |
+| [`import`](#wp-lexbunker-import) | Reads a folder of PDFs into its case. |
+| [`mail`](#wp-lexbunker-mail) | Finds mail in Apple Mail to or from an address, and adds the messages chosen to a case. |
+| [`ocr`](#wp-lexbunker-ocr) | Reads, on this computer, the scanned pages nothing has read yet. |
+| [`papers`](#wp-lexbunker-papers) | Lists a case's papers in the court's order. |
+| [`reads`](#wp-lexbunker-reads) | Lists what an agent has read over MCP, newest first. |
+| [`search`](#wp-lexbunker-search) | Searches a case: titles first, then every page that uses all the words. |
+| [`status`](#wp-lexbunker-status) | Says where a case stands. |
+| [`timeline`](#wp-lexbunker-timeline) | Lists what was filed and what was heard between two days, oldest first. |
+
+```
+# Read a folder, then see where the case stands.
+$ wp lexbunker import ~/Cases/Roe
+Success: Jane Q Roe v. John Q Public: 11 added, 0 changed, 0 kept, 1 page unread.
+$ wp lexbunker status
+
+# Find every page that uses two words.
+$ wp lexbunker search temporary custody
+```
+
+## wp lexbunker attachments
+
+Writes every file attached to a case's mail into one folder, with a list of them.
+
+Only the messages added to the case are written out. Each file keeps the name its sender gave it, after when its message was sent and a mark that is the message's own, so no two share a name. Beside them `manifest.csv` and `manifest.json` list each file with its message, when it was sent, who sent it, its size and its SHA-256. Run twice, the folder is the same.
+
+```
+wp lexbunker attachments [<case>] [--to=<folder>] [--address=<addresses>] [--with-pictures]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[<case>]` | The case, by its number, a few words of its name, or its id. Left out, the one case the site holds. |  |  |
+| `[--to=<folder>]` | The folder to write into; made when it is not there. Left out, `Correspondence` in the case's own folder, under the address asked for. What is written there is not read back as the court's papers. |  |  |
+| `[--address=<addresses>]` | Only the messages from, to or copied to these addresses, with commas between them; a whole domain as `@example.com`. Left out, every message in the case. |  |  |
+| `[--with-pictures]` | Also write the pictures set among a message's words, such as the one in a signature. |  |  |
+
+```
+# Everything one firm sent or was sent, for an exhibit.
+$ wp lexbunker attachments I2099000123 --to=/Users/you/Desktop/Exhibit --address=@example-firm.com
+Success: Jane Q Roe v. John Q Public: 14 files from 9 messages written to /Users/you/Desktop/Exhibit, with manifest.csv and manifest.json.
+```
+
+## wp lexbunker cases
+
+Lists every case on the site.
+
+```
+wp lexbunker cases [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[--format=<format>]` | How to print the cases. | `table` | `table`, `json`, `csv`, `yaml`, `count` |
+
+```
+$ wp lexbunker cases
++-----------------------------+--------+-------------+--------+---------------------+
+| name                        | court  | number      | papers | folder              |
++-----------------------------+--------+-------------+--------+---------------------+
+| Jane Q Roe v. John Q Public | nyscef | I2099000123 | 11     | /Users/you/Cases/Roe |
++-----------------------------+--------+-------------+--------+---------------------+
+```
+
+## wp lexbunker cite
+
+Writes the citation for papers the way the court writes it.
+
+"NYSCEF Doc. No. 5" in a New York case, "ECF No. 5" in a federal one,
+with "at 2" for a page. It is the answer of the cite tool. A number the
+folder does not hold is named and the command fails.
+
+```
+wp lexbunker cite <number>... [--page=<n>] [--case=<case>] [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `<number>...` | Document numbers to cite: 5, or 5-1 for an attachment to a federal docket entry. |  |  |
+| `[--page=<n>]` | A page to pin the citation to. |  |  |
+| `[--case=<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case. |  |  |
+| `[--format=<format>]` | How to print the citations. | `table` | `table`, `json`, `csv`, `yaml`, `count` |
+
+```
+$ wp lexbunker cite 5 --page=2
++------------------------+----------------------------+------------+
+| cite                   | title                      | filed      |
++------------------------+----------------------------+------------+
+| NYSCEF Doc. No. 5 at 2 | DECISION + ORDER ON MOTION | 2024-05-20 |
++------------------------+----------------------------+------------+
+```
+
+## wp lexbunker correspondence
+
+Writes a case's mail out for an exhibit: each message as a PDF, the message itself, and what was attached.
+
+Only the messages added to the case are written, the oldest first. Each becomes a PDF that shows who it is from and to, when it was sent, its subject, what was attached and its words, with the message as it was sent beside it (`.eml`) and its attachments after it. `manifest.csv` and `manifest.json` list every file with its message, its size and its SHA-256. Run twice, the folder is the same.
+
+```
+wp lexbunker correspondence [<case>] [--address=<addresses>] [--combined] [--with-pictures] [--to=<folder>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[<case>]` | The case, by its number, a few words of its name, or its id. Left out, the one case the site holds. |  |  |
+| `[--address=<addresses>]` | Only the messages from, to or copied to these addresses, with commas between them; a whole domain as `@example.com`. Left out, every message in the case. |  |  |
+| `[--combined]` | Also write `All messages.pdf`: every message in one PDF, in the order they were sent, with a bookmark for each. |  |  |
+| `[--with-pictures]` | Also write the pictures set among a message's words, such as the one in a signature. |  |  |
+| `[--to=<folder>]` | The folder to write into; made when it is not there. Left out, `Correspondence` in the case's own folder, under the address asked for. What is written there is not read back as the court's papers. |  |  |
+
+```
+# Everything to, from or copied to one lawyer, as one PDF and apart.
+$ wp lexbunker correspondence I2099000123 --address=counsel@example.com --combined
+Success: Jane Q Roe v. John Q Public: 9 messages written as 33 files to /Users/you/Cases/Roe/Correspondence/counsel@example.com, with manifest.csv and manifest.json.
+```
+
+## wp lexbunker doctor
+
+Says what this computer and this site can do, one line each.
+
+The PHP and WordPress versions; whether poppler (pdftotext, pdftoppm)
+and tesseract are installed; whether WordPress will make the
+application password an agent signs in with; the MCP endpoint's address;
+the pages table and its schema version; and how many cases, papers and
+unread pages the record holds.
+
+```
+wp lexbunker doctor [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[--format=<format>]` | How to print the answers. | `table` | `table`, `json`, `csv`, `yaml` |
+
+```
+$ wp lexbunker doctor --format=csv
+check,answer
+PHP,8.4.0
+WordPress,7.2
+```
+
+## wp lexbunker document
+
+Prints one page of one paper, word for word.
+
+The first line says which page it is and whose words they are: `text`
+is the court's own, `ocr` is OCR's reading of a scan, `edited` is a
+person's correction of that reading, `none` means the page was not
+read. It is the answer of the document tool.
+
+```
+wp lexbunker document <paper> [--page=<n>] [--case=<case>] [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `<paper>` | The document number the court gave the paper (5, or 5-1 for an attachment to a federal docket entry), or the file's name for a paper that has none. |  |  |
+| `[--page=<n>]` | The page to read. | `1` |  |
+| `[--case=<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case. |  |  |
+| `[--format=<format>]` | The page to read, or the whole answer as the tool gives it. | `text` | `text`, `json`, `yaml` |
+
+```
+$ wp lexbunker document 5 --page=1
+NYSCEF Doc. No. 5 at 1. DECISION + ORDER ON MOTION, filed 2024-05-20. Page 1 of 1, read by text.
+
+FILED: EXAMPLE COUNTY CLERK 05/20/2024 10:00 AM
+INDEX NO. I2099000123
+NYSCEF DOC. NO. 5
+RECEIVED NYSCEF: 05/20/2024
+ORDERED that the motion for temporary custody is granted to the extent set forth herein.
+
+$ wp lexbunker document "Hearing 2031-03-10.pdf" --page=4
+```
+
+## wp lexbunker forget
+
+Removes a case from the record.
+
+Its papers, the words on their pages and the case itself leave
+WordPress. The PDFs and the folder are never touched, so `import` of
+the same folder brings the case back, without any corrections made to
+its scanned pages. Mail added to the case leaves with it, the site's
+copies too; Mail itself is never touched.
+
+```
+wp lexbunker forget <case> [--yes]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `<case>` | The case: its name, case number, slug or id. |  |  |
+| `[--yes]` | Remove it without asking first. |  |  |
+
+```
+$ wp lexbunker forget I2099000123
+Remove "Jane Q Roe v. John Q Public" and its 11 papers from the record? The PDFs and the folder /Users/you/Cases/Roe are not touched. [y/n] y
+Success: Jane Q Roe v. John Q Public: 11 papers and 11 pages removed from the record. The PDFs and the folder are untouched.
+```
+
+## wp lexbunker import
+
+Reads a folder of PDFs into its case.
+
+The folder is linked, not copied. The first time, the case is made and
+named from the files; after that only files that are new or changed
+are read, so it is safe to run after every download. A file that cannot
+be opened is named in a warning and tried again the next time.
+
+```
+wp lexbunker import <folder>
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `<folder>` | The folder the case's PDFs are in. |  |  |
+
+```
+$ wp lexbunker import ~/Cases/Roe
+Success: Jane Q Roe v. John Q Public: 11 added, 0 changed, 0 kept, 1 page unread.
+```
+
+## wp lexbunker mail
+
+Finds mail in Apple Mail to or from an address, and adds the messages chosen to a case.
+
+Without `--add` or `--remove` it only looks: the messages on this Mac
+from, to or copied to the address are listed, the newest first, and
+nothing is kept. `--add` copies the messages named into the case: each
+as it was sent, its words as a page that search and the tools read, and
+every PDF attached to it as a paper of its own. Mail itself is never
+changed, and nothing is asked of the network.
+
+The address is matched whole. With none of `--from`, `--to` and `--cc`
+all three count; with any of them, only those. `on_disk` says whether
+Mail has the message on this Mac `whole`, without its attachments
+(`partial`) or not at all (`absent`); `in_case` is the message's file
+name in the case when it is already there.
+
+macOS lets a program read Mail's folder only with Full Disk Access
+(System Settings, Privacy & Security): give it to the terminal this
+runs in.
+
+```
+wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since=<day>] [--until=<day>] [--mailbox=<path>] [--keyword=<words>] [--mine=<addresses>] [--unanswered] [--oldest-first] [--add=<ids>] [--remove=<file>] [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case. |  |  |
+| `[--address=<address>]` | The addresses to look for, with commas between them; a whole domain as `@example.com`. Needed to look and to add; not to remove. |  |  |
+| `[--from]` | Count the messages from the address. |  |  |
+| `[--to]` | Count the messages to the address. |  |  |
+| `[--cc]` | Count the messages copied to the address. |  |  |
+| `[--since=<day>]` | The first day to look in, yyyy-mm-dd. |  |  |
+| `[--until=<day>]` | The last day to look in, yyyy-mm-dd. |  |  |
+| `[--mailbox=<path>]` | Look in a mailbox exported from any mail program instead of in Apple Mail: a `.mbox` file, a `.eml` file, or a folder of them. |  |  |
+| `[--keyword=<words>]` | Only the messages whose subject or own words hold these words, in any case of letter. |  |  |
+| `[--mine=<addresses>]` | Your own addresses in this case, with commas between them. They are kept for the case, and with them a list from --mailbox says of each message of yours whether it was answered. |  |  |
+| `[--unanswered]` | With --mailbox: only your own messages that no later message in the same conversation, from an address asked for, answers. |  |  |
+| `[--oldest-first]` | List the oldest message first, as an exhibit runs, and not the newest. |  |  |
+| `[--add=<ids>]` | Add these messages to the case: the ids the list gives, with commas between them. |  |  |
+| `[--remove=<file>]` | Take a message out of the case, by the file name `papers` and the list give it. Mail is not touched. |  |  |
+| `[--format=<format>]` | How to print the messages found. | `table` | `table`, `json`, `csv`, `yaml`, `count` |
+
+```
+# What is in Mail from one address, this year.
+$ wp lexbunker mail I2099000123 --address=counsel@example.com --from --since=2031-01-01 --format=csv
+id,sent,from,to,subject,attachments,on_disk,in_case
+4127,"2031-03-10 14:32",counsel@example.com,jane@example.com,"Hearing on the motion",1,whole,
+
+# Add two of them.
+$ wp lexbunker mail I2099000123 --address=counsel@example.com --add=4127,4093
+Success: Jane Q Roe v. John Q Public: 2 messages added, 0 already in the case.
+
+# Everything in an exported mailbox to or from one firm that speaks of the hearing.
+$ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=@example-firm.com --keyword=hearing
+
+# What you wrote to one address that was never answered.
+$ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=counsel@example.com --mine=jane@example.com --unanswered
+```
+
+## wp lexbunker ocr
+
+Reads, on this computer, the scanned pages nothing has read yet.
+
+Needs tesseract and poppler installed here. Without them the pages are
+read in the browser while the case is open. Only scanned pages are
+read, a scan the court stamped among them, whose only text is the
+stamp: a page with the court's own text, and a page a person
+corrected, are never touched.
+
+```
+wp lexbunker ocr [<case>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case. |  |  |
+
+```
+$ wp lexbunker ocr
+Reading scanned pages  100% [==========================] 0:02 / 0:02
+Success: Jane Q Roe v. John Q Public: 1 of 1 scanned pages read.
+```
+
+## wp lexbunker papers
+
+Lists a case's papers in the court's order.
+
+Numbered papers by document number, then the folder's other files by
+name. `read` says how a paper's pages were read: `text` is the court's
+own text, `ocr` a scan read by OCR, `edited` a scan a person corrected,
+`none` a paper with a page nothing has read. A paper whose file has left
+the folder is not listed; `status` counts those as files not found.
+
+```
+wp lexbunker papers [<case>] [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case. |  |  |
+| `[--format=<format>]` | How to print the papers. | `table` | `table`, `json`, `csv`, `yaml`, `count` |
+
+```
+$ wp lexbunker papers "Jane Q Roe v. John Q Public"
++--------+------------+------------------+-------+------+
+| number | filed      | title            | pages | read |
++--------+------------+------------------+-------+------+
+| 1      | 2024-01-06 | SUMMONS          | 1     | text |
+| 2      | 2024-02-01 | NOTICE OF MOTION | 1     | text |
++--------+------------+------------------+-------+------+
+```
+
+## wp lexbunker reads
+
+Lists what an agent has read over MCP, newest first.
+
+Each line is one answer a tool gave: when, which case, and what was
+asked for. The answers themselves are not kept. Nothing asked on the
+screen or at this command line is listed.
+
+```
+wp lexbunker reads [<case>] [--clear] [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[<case>]` | Only the lines about this case: its name, case number or slug. |  |  |
+| `[--clear]` | Remove the lines, all of them or the case's, and list nothing. |  |  |
+| `[--format=<format>]` | How to print the lines. | `table` | `table`, `json`, `csv`, `yaml` |
+
+```
+$ wp lexbunker reads
++---------------------+-----------------------------+------------------------------+
+| when                | case                        | agent                    |
++---------------------+-----------------------------+------------------------------+
+| 2031-03-10 14:02:11 | Jane Q Roe v. John Q Public | read NYSCEF Doc. No. 5 at 1  |
+| 2031-03-10 14:02:07 | Jane Q Roe v. John Q Public | searched “temporary custody” |
++---------------------+-----------------------------+------------------------------+
+
+$ wp lexbunker reads --clear
+Success: 2 lines removed.
+```
+
+## wp lexbunker search
+
+Searches a case: titles first, then every page that uses all the words.
+
+A row whose `page` is empty is a paper whose title uses the words. Every
+other row is a page, with the passage as written. It is the answer of
+the search tool.
+
+```
+wp lexbunker search <words>... [--case=<case>] [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `<words>...` | Words to find. A page must contain all of them. |  |  |
+| `[--case=<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case. |  |  |
+| `[--format=<format>]` | How to print what was found. | `table` | `table`, `json`, `csv`, `yaml`, `count` |
+
+```
+$ wp lexbunker search temporary custody --format=csv
+cite,page,filed,title,passage
+"NYSCEF Doc. No. 5 at 1",1,2024-05-20,"DECISION + ORDER ON MOTION","ORDERED that the motion for temporary custody is granted to the extent set forth herein."
+```
+
+## wp lexbunker status
+
+Says where a case stands.
+
+How many papers are on file, the first and last filing, the last order,
+document numbers missing from the folder, and papers with pages nothing
+has read. It is the answer of the case-status tool. With no case named
+on a site that holds several, that answer is the cases themselves, and
+they are listed to choose from.
+
+```
+wp lexbunker status [<case>] [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case; left out on a site that holds several, the cases are listed. |  |  |
+| `[--format=<format>]` | A short card to read, or the whole answer as the tool gives it. | `card` | `card`, `json`, `yaml` |
+
+```
+$ wp lexbunker status I2099000123
+Jane Q Roe v. John Q Public (I2099000123)
+9 papers, 11 pages, 2 other files. Filed 2024-01-06 to 2024-07-01.
+Last order: NYSCEF Doc. No. 9, ORDER, 2024-07-01.
+Missing numbers: none. Not read: none. Files not found: 0.
+
+# On a site that holds several cases, which they are.
+$ wp lexbunker status
+This site holds 2 cases. Say which:
+  In re Jane Q. Roe, 8 papers.
+  Jane Q Roe v. John Q Public, 11 papers.
+```
+
+## wp lexbunker timeline
+
+Lists what was filed and what was heard between two days, oldest first.
+
+A `filing` is a numbered paper on the day it was filed; a `hearing` is
+a transcript on the day its cover says the hearing was held, so the
+transcript of a hearing is found by asking for its day. Leave both
+days out for the whole case. It is the answer of the timeline tool.
+
+```
+wp lexbunker timeline [--from=<day>] [--to=<day>] [--case=<case>] [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[--from=<day>]` | The first day, as yyyy-mm-dd. |  |  |
+| `[--to=<day>]` | The last day, as yyyy-mm-dd. |  |  |
+| `[--case=<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case. |  |  |
+| `[--format=<format>]` | How to print the rows. | `table` | `table`, `json`, `csv`, `yaml`, `count` |
+
+```
+$ wp lexbunker timeline --from=2024-06-01 --to=2024-06-30
++------------+--------+-------------------+----------------------+--------+-------+
+| date       | event  | cite              | title                | motion | pages |
++------------+--------+-------------------+----------------------+--------+-------+
+| 2024-06-03 | filing | NYSCEF Doc. No. 6 | NOTICE OF MOTION     | 2      | 1     |
+| 2024-06-03 | filing | NYSCEF Doc. No. 7 | AFFIDAVIT IN SUPPORT | 2      | 1     |
+| 2024-06-03 | filing | NYSCEF Doc. No. 8 | EXHIBIT              | 2      | 1     |
++------------+--------+-------------------+----------------------+--------+-------+
+
+# The transcript of a hearing, by the day it was held, and then its first page.
+$ wp lexbunker timeline --from=2031-03-10 --to=2031-03-10
++------------+---------+------------------------+--------------------+--------+-------+
+| date       | event   | cite                   | title              | motion | pages |
++------------+---------+------------------------+--------------------+--------+-------+
+| 2031-03-10 | hearing | Hearing 2031-03-10.pdf | Hearing 2031-03-10 |        | 42    |
++------------+---------+------------------------+--------------------+--------+-------+
+$ wp lexbunker document "Hearing 2031-03-10.pdf"
+```
+

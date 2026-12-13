@@ -1,0 +1,89 @@
+9/1/24, 10:00 AM                                                     EXNB-ECF v10.5.2 NextGen Production Database
+                                                                                                                          MEANSNO
+                                                      U.S. Bankruptcy Court
+                                              District of Example (Exampleton)
+                                              Bankruptcy Petition #: 3-24-40125-XYZ
+                                                                                                                  Date filed: 05/01/2024
+ Assigned to: Pat R. Sample                                                                              341 meeting: 06/04/2024
+ Chapter 7
+ Voluntary
+ No asset
+ Debtor                                                                                   represented by Jane Q. Roe
+ Jane Q. Roe                                                                                             PRO SE
+ 12 Example Street
+ Exampleton, EX 00000                                                                                      Alex B. Doe
+                                                                                                             Doe Law PLLC
+                                                                                                             TERMINATED: 10/15/2024
+ Trustee
+ Marcus T. Brennan
+ PO Box 1
+ Exampleton, EX 00000
+ Assistant U.S. Trustee
+ Dana Whitfield, 9
+ 1 Main St.
+https://ecf.exnb.uscourts.example/cgi-bin/DktRpt.pl?1-L_1_0-1                                                                   1/3
+9/1/24, 10:00 AM                                                     EXNB-ECF v10.5.2 NextGen Production Database
+      Filing Date                           #                                                        Docket Text
+                                          1                      Chapter 7 Voluntary Petition(Individual). Filing Fee Due: $338.00. Filed by
+   05/01/2024                             (48 pgs)               Jane Q. Roe (Flag set: CounDue) (Doe, Alex) (Entered: 05/01/2024)
+                                          2                      Prior Case Filings. CASE NO: 11-20001 filed by Debtor Jane Q. Roe, Chapter
+                                                                 7, filed in this district on 01/02/2011; Disposition: Discharged. (TEXT ONLY
+   05/02/2024                                                    EVENT) (Clerk, R.) (Entered: 05/02/2024)
+                                          3                      Notice of Chapter 7 Bankruptcy Case, Meeting of Creditors & Notice of
+                                          (3 pgs; 2 docs)        Appointment of Interim Trustee Marcus Brennan with 341(a) meeting to be
+   05/02/2024                                                    held on 6/4/2024 at 09:30 AM via Zoom. (auto-assigned) (Entered: 05/02/2024)
+                                          5                      Motion to Extend Time to Object to Discharge under 11 USC 727 -
+                                          (12 pgs)               Stipulation to Extend deadline Filed by Trustee (Brennan, Marcus) (Entered:
+   06/10/2024                                                    06/10/2024)
+                                          6                      Order Granting Stipulation to Extend Time (RE: related doc(s) 5 Motion to
+   06/11/2024                             (2 pgs; 2 docs)        Extend Time). Signed on 6/11/2024. (Clerk, R.) (Entered: 06/11/2024)
+                                          7                      Motion to Avoid Judicial Lien on Residence Under 11 U.S.C.
+                                          (9 pgs)                Section 522(f). Filed on behalf of Debtor Jane Q. Roe
+   07/15/2024                                                    (Clerk, R.) (Entered: 07/15/2024)
+                                          8                      Amended Motion. (related doc(s): 7 Generic Motion) Filed on behalf of
+   07/16/2024                             (10 pgs)               Debtor Jane Q. Roe (Clerk, R.) (Entered: 07/16/2024)
+https://ecf.exnb.uscourts.example/cgi-bin/DktRpt.pl?1-L_1_0-1                                                                   2/3
+9/1/24, 10:00 AM                                                     EXNB-ECF v10.5.2 NextGen Production Database
+        Filing Date                           #                                                        Docket Text
+                                            9                      Deficiency Notice. (re: related document(s)8 Amended Motion filed by
+   07/17/2024                               (2 pgs; 2 docs)        Debtor Jane Q. Roe). (JQP) (Entered: 07/17/2024)
+   08/01/2024                               10                     Objection to motion to avoid lien and request for costs (related
+                                            (6 pgs)                document 7 Generic Motion, 8 Amended Motion). Filed on behalf of Notice of
+                                                                   Appearance Creditor Riverside Savings Bank, N.A. f/k/a Riverside Bank N.A.
+                                                                   (Okafor, Lena) (Entered: 08/01/2024)
+                                            11                     Hearing Held. Motion is DENIED, with prejudice, for the reasons stated on
+                                                                   the record. Appearances: Jane Roe, Pro Se Debtor, Lena Okafor for Riverside
+                                                                   Savings Bank, N.A. (re: related document(s)7 Generic Motion filed by Debtor
+   08/05/2024                                                      Jane Q. Roe). (Deputy, T.) (Entered: 08/05/2024)
+                                            12                     Order Denying Motion to Avoid Judicial Lien on Residence Under 11 U.S.C.
+                                            (4 pgs; 4 docs)        Section 522(f). (RE: related doc(s) 7 Generic Motion, 8 Amended
+                                                                   Motion). Signed on 8/6/2024. NOTICE OF ENTRY. (Clerk, R.) (Entered:
+   08/06/2024                                                      08/06/2024)
+                                            13                     BNC Certificate of Mailing - Order (re: related document(s)12 Order on
+   08/08/2024                               (2 pgs)                Generic Motion). Notice Date 08/08/2024. (Admin.) (Entered: 08/09/2024)
+                                            14                     Motion to Reconsider (related documents 12 Order on Generic Motion) Filed
+   08/20/2024                               (5 pgs)                on behalf of Debtor Jane Q. Roe (JQP) (Entered: 08/20/2024)
+                                            15                     Motion to Dismiss Case. Reason for Motion to Dismiss: abuse pursuant
+                                            (7 pgs; 4 docs)        to 11 U.S.C. Section 707(b). (Attachments: # 1 Notice # 2 Proposed Order # 3
+                                                                   Certificate of Service) Filed on behalf of Assistant U.S. Trustee Dana
+   09/03/2024                                                      Whitfield 9 (Whitfield, Dana) (Entered: 09/03/2024)
+                                            16                     Trustee's Notice of Continued Meeting of Creditors. (TEXT ONLY
+                                                                   EVENT) 341(a) meeting to be held on 9/24/2024 at 11:30 AM via Zoom.
+                                                                   Meeting ID 100 200 3000, Passcode 12, Phone 1 (555) 555-0100. Debtor
+   09/04/2024                                                      absent. (Brennan, Marcus) (Entered: 09/04/2024)
+                                            17                     Letter Withdrawing Matter. Filed on behalf of Debtor Jane Q. Roe. (RE:
+   09/05/2024                               (1 pg)                 related document(s)14 Generic Motion) (JQP) (Entered: 09/05/2024)
+                                            18                     Letter request for adjournment of hearing Filed on behalf of Notice of Appearance
+                                            (1 pg)                 Creditor Riverside Savings Bank, N.A.. Filed by Attorney (Okafor, Lena).
+                                                                   Related document(s) 15 Motion to Dismiss Case filed by Assistant U.S.
+   09/10/2024                                                      Trustee Dana Whitfield. Modified on 9/11/2024 (JQP). (Entered: 09/10/2024)
+                                            19                     Order Reassigning Motion at ECF No. 15 Signed on 10/1/2024 (RE: related
+                                            (2 pgs; 2 docs)        document(s)15 Motion to Dismiss Case (Other) filed by Assistant U.S. Trustee
+   10/01/2024                                                      Dana Whitfield). (Clerk, R.) (Entered: 10/01/2024)
+                                            20                     Consent to substitute attorney. Filed on behalf of Debtor Jane Q. Roe.
+   10/15/2024                               (1 pg)                 Filed by Attorney (Doe, Alex) (Entered: 10/15/2024)
+                                                             PACER Service Center
+                                                                  Transaction Receipt
+                                       PACER Login: example   Client Code:
+                                                       Billable Pages: 3        Cost: 0.30
+https://ecf.exnb.uscourts.example/cgi-bin/DktRpt.pl?1-L_1_0-1                                                                   3/3
