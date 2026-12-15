@@ -235,7 +235,11 @@ function lexbunker_paper_meta(): array {
 		),
 		'_lexbunker_hearing'     => array(
 			'type'        => 'string',
-			'description' => 'Only on a transcript: the day the proceeding was held, as yyyy-mm-dd, from its cover. Not kept when the cover names no judge it was held before (a deposition), no day, or more than one; a file that holds several days\' transcripts has the day of the first.',
+			'description' => 'Only on a transcript: the day the proceeding was held, as yyyy-mm-dd, from its cover. Not kept when the cover names no judge it was held before (a deposition), or more than one day; nor for a file that holds several days\' transcripts. A cover that writes no day at all leaves the day the file\'s name gives, if any, marked by `_lexbunker_heard_by`.',
+		),
+		'_lexbunker_heard_by'    => array(
+			'type'        => 'string',
+			'description' => 'Only on a transcript whose hearing day is not its cover\'s: `name`, for the day its file\'s name gives (`lexbunker_transcript_named_hearing()`).',
 		),
 		'_lexbunker_pages'       => array(
 			'type'        => 'integer',
@@ -494,7 +498,9 @@ function lexbunker_papers( int $case_id, bool $gone = false ): array {
  * last time it was tried (lexbunker_unopened_paper()). `not_pdf` is a file
  * named as a PDF that holds something else, which no reader can open. `kind`
  * is `transcript` for a court reporter's transcript and empty for any other
- * paper, and `hearing` the day a transcript's cover says it was held.
+ * paper, `hearing` the day a transcript's hearing was held, and `dated`
+ * where that day was read: `cover`, or `name` for a cover that writes no day
+ * and a file named for one.
  *
  * A mail message (`kind` is `mail`) has no document number and is dated by
  * the day it was sent; `mail` is what it says of itself
@@ -505,7 +511,7 @@ function lexbunker_papers( int $case_id, bool $gone = false ): array {
  *
  * @param int         $id    The paper.
  * @param string|null $court The court of its case, when the caller knows it; looked up otherwise.
- * @return array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, hearing: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}
+ * @return array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}
  */
 function lexbunker_paper_row( int $id, ?string $court = null ): array {
 	$kind   = (string) get_post_meta( $id, '_lexbunker_kind', true );
@@ -518,6 +524,7 @@ function lexbunker_paper_row( int $id, ?string $court = null ): array {
 	$pages  = (int) get_post_meta( $id, '_lexbunker_pages', true );
 	$wait   = (bool) get_post_meta( $id, '_lexbunker_waiting', true );
 	$gone   = (bool) get_post_meta( $id, '_lexbunker_gone', true );
+	$heard  = (string) get_post_meta( $id, '_lexbunker_hearing', true );
 	return array(
 		'id'      => $id,
 		'number'  => $number,
@@ -528,7 +535,8 @@ function lexbunker_paper_row( int $id, ?string $court = null ): array {
 		'motion'  => $motion > 0 ? $motion : null,
 		'filer'   => (string) get_post_meta( $id, '_lexbunker_filer', true ),
 		'kind'    => $kind,
-		'hearing' => (string) get_post_meta( $id, '_lexbunker_hearing', true ),
+		'hearing' => $heard,
+		'dated'   => '' === $heard ? '' : ( 'name' === get_post_meta( $id, '_lexbunker_heard_by', true ) ? 'name' : 'cover' ),
 		'mail'    => $mail,
 		'mail_of' => $of,
 		'pages'   => $pages,

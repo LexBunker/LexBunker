@@ -12,6 +12,24 @@ declare( strict_types = 1 );
 defined( 'ABSPATH' ) || exit;
 
 /**
+ * Why an attachment is listed and not kept, in plain words; empty for one
+ * that was kept as a paper. A name ending in .pdf in any case of letter is
+ * kept when its bytes are a PDF: it is the bytes that decide.
+ *
+ * @param string $state The attachment's state: `kept`, `listed` or `absent`.
+ * @param string $name  Its file name.
+ */
+function lexbunker_mail_not_stored_why( string $state, string $name ): string {
+	if ( 'absent' === $state ) {
+		return 'not downloaded in Mail when this message was added, so the file itself is not in the case';
+	}
+	if ( 'listed' === $state ) {
+		return preg_match( '/\.pdf$/i', $name ) ? 'named as a PDF but its bytes are not a PDF, so it was not kept' : 'not a PDF, so it was not kept; only its name is listed';
+	}
+	return 'kept' === $state ? '' : 'could not be kept';
+}
+
+/**
  * What was attached to a message, each file with what the record knows of it.
  * A PDF the site kept is a paper of its own, so its pages and whether
  * they have words come from that paper: `text_readable` is true only when
@@ -21,17 +39,21 @@ defined( 'ABSPATH' ) || exit;
  *
  * @param array             $mail   The message's envelope, as lexbunker_mail_envelope() gives it.
  * @param array<int, array> $papers The case's papers by id, as lexbunker_paper_row() gives them.
- * @return list<array{name: string, file: string, paper: int, state: string, pages: int, text_readable: bool}>
+ * @return list<array{name: string, file: string, paper: int, state: string, stored: bool, not_stored: string, pages: int, text_readable: bool}>
  */
 function lexbunker_mail_attachment_rows( array $mail, array $papers ): array {
 	$rows = array();
 	foreach ( $mail['attachments'] as $one ) {
 		$paper  = $papers[ (int) ( $one['paper'] ?? 0 ) ] ?? null;
+		$state  = (string) ( $one['state'] ?? '' );
+		$name   = (string) ( $one['name'] ?? '' );
 		$rows[] = array(
-			'name'          => (string) ( $one['name'] ?? '' ),
+			'name'          => $name,
 			'file'          => $paper ? $paper['file'] : '',
 			'paper'         => $paper ? $paper['id'] : 0,
-			'state'         => (string) ( $one['state'] ?? '' ),
+			'state'         => $state,
+			'stored'        => (bool) $paper,
+			'not_stored'    => lexbunker_mail_not_stored_why( $state, $name ),
 			'pages'         => $paper ? $paper['pages'] : 0,
 			'text_readable' => $paper && $paper['pages'] > 0 && 0 === $paper['unread'],
 		);

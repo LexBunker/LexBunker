@@ -37,7 +37,7 @@ function lexbunker_mail_tools( array $case ): array {
 	return array(
 		'lexbunker/emails'         => array(
 			'label'            => __( 'Mail messages', 'lexbunker' ),
-			'description'      => 'The mail messages a person added to the case, oldest first, found by who is on them, the days, whether they have a file attached, and the words in them. Each row has who it is from, to, cc and bcc (every person, a name and an address), its thread_id, whether its parent is missing from the case, whether it was answered (reply_status: replied, no_reply_on_file or unknown, with the reason), and its attachments (name, file, pages, text_readable). The answer starts with `total`. With `text`, a message is found by its subject, its body and the words of its attachments, and each row says where (`matched_in`); `unread_attachments` counts the attachments among the messages searched that have no words in the record, which were not searched, so a phrase missing from them is not known to be missing. This is only mail added to the case: to know whether the case holds all of an address\'s mail, use the email-coverage tool.',
+			'description'      => 'The mail messages a person added to the case, oldest first, found by who is on them, the days, whether they have a file attached, and the words in them. Each row has who it is from, to, cc and bcc (every person, a name and an address), its thread_id, whether its parent is missing from the case, whether it was answered (reply_status: replied, no_reply_on_file or unknown, with the reason), and its attachments (name, file, pages, text_readable; `stored` is false for one that is only listed, and `not_stored` says why: not a PDF, or not downloaded in Mail). The answer starts with `total`. With `text`, a message is found by its subject, its body and the words of its attachments, and each row says where (`matched_in`); `unread_attachments` counts the attachments among the messages searched that have no words in the record, which were not searched, so a phrase missing from them is not known to be missing. This is only mail added to the case: to know whether the case holds all of an address\'s mail, use the email-coverage tool.',
 			'input_schema'     => array(
 				'type'       => 'object',
 				'properties' => array(
@@ -87,7 +87,7 @@ function lexbunker_mail_tools( array $case ): array {
 		),
 		'lexbunker/email-thread'   => array(
 			'label'            => __( 'Mail thread', 'lexbunker' ),
-			'description'      => 'Every message of one conversation in the case, oldest first, in full: who is on each, what was attached, whether it was answered. `missing_parent` is true when the conversation has a message that answers one the case does not hold, so the case may lack earlier mail. Name the conversation by its `thread_id`, or by the `file` of any message in it.',
+			'description'      => 'Every message of one conversation in the case, oldest first, in full: who is on each, what was attached, whether it was answered; an attachment that is listed but not kept has `stored` false and `not_stored` says why. `missing_parent` is true when the conversation has a message that answers one the case does not hold, so the case may lack earlier mail. Name the conversation by its `thread_id`, or by the `file` of any message in it.',
 			'input_schema'     => array(
 				'type'       => 'object',
 				'properties' => array(
@@ -107,7 +107,7 @@ function lexbunker_mail_tools( array $case ): array {
 		),
 		'lexbunker/email-coverage' => array(
 			'label'            => __( 'Mail coverage', 'lexbunker' ),
-			'description'      => 'For each address the person has searched Mail for: how many messages Mail held (mailbox_matches, null when never counted: unknown is not zero), how many the case holds (messages_added), the gap between them, the day of the last message in the case, and when the person last looked through what Mail found (reviewed_at). Say there is nothing after a date only for an address with complete: true; any other row means the case may be missing mail. This tool does not read Mail; it reads what the person\'s own searches wrote down.',
+			'description'      => 'For each address the person has searched Mail for: how many messages Mail held (mailbox_matches, null when never counted: unknown is not zero), how many the case holds (messages_added), the gap between them, the day of the last message in the case, `attachments_not_stored` (attachments of those messages that are only listed, so their contents are not in the case), and when the person last looked through what Mail found (reviewed_at). Say there is nothing after a date only for an address with complete: true; any other row means the case may be missing mail. This tool does not read Mail; it reads what the person\'s own searches wrote down.',
 			'input_schema'     => array(
 				'type'       => 'object',
 				'properties' => array(

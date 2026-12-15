@@ -8,6 +8,19 @@ attachment can be searched.
 
 ## Functions
 
+### lexbunker_mail_not_stored_why()
+
+```php
+function lexbunker_mail_not_stored_why( string $state, string $name ): string
+```
+
+Why an attachment is listed and not kept, in plain words; empty for one
+that was kept as a paper. A name ending in .pdf in any case of letter is
+kept when its bytes are a PDF: it is the bytes that decide.
+
+- `string $state`: The attachment's state: `kept`, `listed` or `absent`.
+- `string $name`: Its file name.
+
 ### lexbunker_mail_attachment_rows()
 
 ```php
@@ -23,7 +36,7 @@ downloaded, has no words in the record.
 
 - `array $mail`: The message's envelope, as lexbunker_mail_envelope() gives it.
 - `array<int, array> $papers`: The case's papers by id, as lexbunker_paper_row() gives them.
-- Returns `list<array{name: string, file: string, paper: int, state: string, pages: int, text_readable: bool}>`
+- Returns `list<array{name: string, file: string, paper: int, state: string, stored: bool, not_stored: string, pages: int, text_readable: bool}>`
 
 ### lexbunker_mail_case_index()
 

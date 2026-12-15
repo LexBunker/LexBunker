@@ -92,7 +92,7 @@ function lexbunker_tools(): array {
 	$tools = array(
 		'lexbunker/case-status' => array(
 			'label'            => __( 'Case status', 'lexbunker' ),
-			'description'      => 'Where a case stands: how many papers are on file, the first and last filing, the last order, document numbers missing from the folder, pages nothing could read, and how many mail messages have been added to the case. Start here. On a site that holds several cases, leave `case` out and the answer is the cases themselves, each with its name and how many papers it has.',
+			'description'      => 'Where a case stands: how many papers are on file, the first and last filing, the last order, document numbers missing from the folder (`missing_on_file` says how many of them the case still knows something of, from the court\'s Document List or a message in its mail: ask the document or cite tool for those), pages nothing could read, and how many mail messages have been added to the case. Start here. On a site that holds several cases, leave `case` out and the answer is the cases themselves, each with its name and how many papers it has.',
 			'input_schema'     => array(
 				'type'       => 'object',
 				'properties' => array(
@@ -107,13 +107,13 @@ function lexbunker_tools(): array {
 		),
 		'lexbunker/search'      => array(
 			'label'            => __( 'Search', 'lexbunker' ),
-			'description'      => 'Papers whose title uses the words, then every page that uses all of them, each with its citation, page number and the passage as written. Mail added to the case is searched too: a message is found by its subject, by who it is from and to, and by its words, and comes with `file`, the name to open it by.',
+			'description'      => 'Papers whose title uses the words, then every page that uses all of them, best first, each with its citation, page number and the passage as written around the match. Words in double quotes are an exact phrase, matched across line breaks and hyphenated line ends; without quotes, a page holding the words as one phrase ranks first, then one holding them close together, then one holding them anywhere. Mail added to the case is searched too: a message is found by its subject, by who it is from and to, and by its words, and comes with `file`, the name to open it by.',
 			'input_schema'     => array(
 				'type'       => 'object',
 				'properties' => array(
 					'query' => array(
 						'type'        => 'string',
-						'description' => 'Words to find. A page must contain all of them.',
+						'description' => 'Words to find. A page must contain all of them. Put words in double quotes to find them only as that exact phrase.',
 					),
 					'case'  => $case,
 				),
@@ -123,7 +123,7 @@ function lexbunker_tools(): array {
 		),
 		'lexbunker/document'    => array(
 			'label'            => __( 'Document', 'lexbunker' ),
-			'description'      => 'One page of one paper, word for word, with how many pages the paper has. read_by says whose words are quoted: text is the court\'s own, ocr is OCR\'s reading of a scan, edited is a person\'s correction of that reading, none means the page was not read. The transcript of a hearing is found by its day with the timeline tool; on a page of one that reads by line, `transcript` gives the page\'s own number and how to cite it by page and line.',
+			'description'      => 'One page of one paper, word for word, with how many pages the paper has. read_by says whose words are quoted: text is the court\'s own, ocr is OCR\'s reading of a scan, edited is a person\'s correction of that reading, none means the page was not read. The transcript of a hearing is found by its day with the timeline tool; on a page of one that reads by line, `transcript` gives the page\'s own number and how to cite it by page and line. For a number the folder does not hold, the answer is an error that says what the case still knows of it (the court\'s Document List, or a message in the mail that names it, each with its source) and that the paper must be downloaded from the court and added to the folder.',
 			'input_schema'     => array(
 				'type'       => 'object',
 				'properties' => array(
@@ -147,7 +147,7 @@ function lexbunker_tools(): array {
 		),
 		'lexbunker/timeline'    => array(
 			'label'            => __( 'Timeline', 'lexbunker' ),
-			'description'      => 'What was filed, heard and written between two days, oldest first. Each row is a `filing`, a numbered paper on the day it was filed; a `hearing`, a transcript on the day its cover says the hearing was held; or `mail`, a message a person added to the case, on the day it was sent, cited by who it is from and to, and read with the document tool by its `file`. A hearing is listed once; `also` names the other papers that hold a transcript of it. To find the transcript of a hearing, ask for its day and read the paper its row cites with the document tool. Leave both days out for the whole case.',
+			'description'      => 'What was filed, heard and written between two days, oldest first. Each row is a `filing`, a numbered paper on the day it was filed; a `hearing`, a transcript on the day its cover says the hearing was held, or where its cover writes no day, the day its file is named for, with `dated` saying which (`cover` or `name`); or `mail`, a message a person added to the case, on the day it was sent, cited by who it is from and to, and read with the document tool by its `file`. A hearing is listed once; `also` names the other papers that hold a transcript of it. To find the transcript of a hearing, ask for its day and read the paper its row cites with the document tool. Leave both days out for the whole case.',
 			'input_schema'     => array(
 				'type'       => 'object',
 				'properties' => array(
@@ -167,7 +167,7 @@ function lexbunker_tools(): array {
 		),
 		'lexbunker/cite'        => array(
 			'label'            => __( 'Cite', 'lexbunker' ),
-			'description'      => 'The citation for papers, written the way the court writes it; a mail message, named by its `file`, is cited by who it is from and to, its day and its subject. A passage of a transcript is cited by page and line: give the PDF `page` and the `line` (and `last_line`), and `transcript` is "Tr. 12:7-15", to the number the reporter printed on the page.',
+			'description'      => 'The citation for papers, written the way the court writes it; a mail message, named by its `file`, is cited by who it is from and to, its day and its subject. A passage of a transcript is cited by page and line: give the PDF `page` and the `line` (and `last_line`), and `transcript` is "Tr. 12:7-15", to the number the reporter printed on the page. For a number the folder does not hold, the entry has an empty `cite` and an `error` (and `not_in_folder`) saying what the case still knows of it, from the court\'s Document List or a message in the mail, each marked with its source.',
 			'input_schema'     => array(
 				'type'       => 'object',
 				'properties' => array(
@@ -214,7 +214,8 @@ function lexbunker_register_tools(): void {
 				'output_schema'       => array( 'type' => 'object' ),
 				'permission_callback' => 'lexbunker_can_read',
 				'meta'                => array(
-					'show_in_rest' => true,
+					// Not on the Abilities REST routes: an agent reaches the tools through the MCP server alone, where each answer is listed (includes/reads.php).
+					'show_in_rest' => false,
 					'annotations'  => array(
 						'readonly'   => true,
 						'idempotent' => true,
@@ -366,6 +367,7 @@ function lexbunker_tool_case_status( $input ) {
 	$entries = array_map( static fn ( array $p ): int => lexbunker_number_parts( $p['number'] )[0], $numbered );
 	$have    = array_filter( array_column( $numbered, 'number' ), 'is_int' );
 	$missing = $entries ? array_values( array_diff( range( 1, max( $entries ) ), $have ) ) : array();
+	$on_file = lexbunker_missing_known( $case['id'], $missing );
 	$unread  = array();
 	foreach ( $papers as $paper ) {
 		if ( $paper['unread'] || $paper['failed'] ) {
@@ -384,23 +386,28 @@ function lexbunker_tool_case_status( $input ) {
 		'last_filed'      => $dated ? end( $dated ) : '',
 		'last_order'      => $last_order ? lexbunker_tool_row( $case, $last_order ) : null,
 		'missing_numbers' => $missing,
+		'missing_on_file' => $on_file,
 		'unread'          => $unread,
 		'files_not_found' => count( array_filter( array_column( $record, 'missing' ) ) ),
 	);
 }
 
 /**
- * The papers and pages of a case that use every word asked for, in any
- * order, whatever their case.
+ * The papers and pages of a case that hold what was asked for, best first
+ * (includes/search.php): words in double quotes are an exact phrase, and
+ * words outside them are each found anywhere on the page, a page that holds
+ * them as one phrase ranked first, then one that holds them close together,
+ * then one that holds them anywhere.
  *
- * The answer holds `titles`, the papers whose title uses the words, each as
- * lexbunker_tool_row() gives it; `passages`, the pages that use them, at
+ * The answer holds `titles`, the papers whose title holds the words, each as
+ * lexbunker_tool_row() gives it; `passages`, the pages that hold them, at
  * most LEXBUNKER_SEARCH_LIMIT, each with its `cite` pinned to the page, the
  * paper's `title`, `filed` and `motion`, the `page`, the `passage` as
- * written around the first word, and `paper`, the paper's id; and `more`,
- * true when more pages use the words than were returned. A passage on a
- * page of a transcript that reads by line also has `transcript`
- * (lexbunker_tool_lines()), citing the first line that uses the first word.
+ * written around the place the page holds them best, `marks`, the words found
+ * there as the passage has them, and `paper`, the paper's id; and `more`,
+ * true when more pages hold them than were returned. A passage on a page of
+ * a transcript that reads by line also has `transcript`
+ * (lexbunker_tool_lines()), citing the first line of what was found.
  * A passage of a mail message is cited as the message is, with `file`, the
  * name the document tool opens it by; one of a PDF that came with a message
  * has `attached_to`, how that message is cited (lexbunker_tool_mail()).
@@ -414,8 +421,8 @@ function lexbunker_tool_search( $input ) {
 	if ( is_wp_error( $case ) ) {
 		return $case;
 	}
-	$words = array_values( array_filter( preg_split( '/\s+/', trim( (string) ( $input['query'] ?? '' ) ) ) ) );
-	if ( ! $words ) {
+	$terms = lexbunker_search_terms( (string) ( $input['query'] ?? '' ) );
+	if ( ! $terms['phrases'] && ! $terms['words'] ) {
 		return new WP_Error( 'lexbunker_no_query', 'Say what to search for.' );
 	}
 	$papers = array_column( lexbunker_papers( $case['id'] ), null, 'id' );
@@ -428,42 +435,31 @@ function lexbunker_tool_search( $input ) {
 
 	$titles = array();
 	foreach ( $papers as $paper ) {
-		foreach ( $words as $word ) {
-			if ( false === stripos( $paper['title'], $word ) ) {
-				continue 2;
-			}
+		if ( lexbunker_search_title( $paper['title'], $terms ) ) {
+			$titles[] = lexbunker_tool_row( $case, $paper );
 		}
-		$titles[] = lexbunker_tool_row( $case, $paper );
 	}
 
-	$ids   = array_map( 'intval', array_keys( $papers ) );
-	$likes = array_map( static fn ( string $word ): string => '%' . $wpdb->esc_like( $word ) . '%', $words );
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; a search is asked once, in words no earlier search need have used.
-	$found = $wpdb->get_results(
-		$wpdb->prepare(
-			'SELECT paper_id, page, body FROM %i WHERE paper_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND ' . implode( ' AND ', array_fill( 0, count( $likes ), 'body LIKE %s' ) ) . ' ORDER BY paper_id, page LIMIT %d',
-			array_merge( array( lexbunker_pages_table() ), $ids, $likes, array( LEXBUNKER_SEARCH_LIMIT + 1 ) )
-		),
-		ARRAY_A
-	);
-
+	$found    = lexbunker_search_pages( $papers, $terms, LEXBUNKER_SEARCH_LIMIT );
 	$passages = array();
-	foreach ( array_slice( $found, 0, LEXBUNKER_SEARCH_LIMIT ) as $hit ) {
-		$paper      = $papers[ (int) $hit['paper_id'] ];
+	foreach ( $found['pages'] as $hit ) {
+		$paper      = $papers[ $hit['paper_id'] ];
+		$shown      = lexbunker_search_passage( $hit['body'], $terms, LEXBUNKER_KIND_TRANSCRIPT === $paper['kind'] );
 		$passages[] = array(
-			'cite'    => lexbunker_tool_cite_of( $case, $paper, (int) $hit['page'] ),
+			'cite'    => lexbunker_tool_cite_of( $case, $paper, $hit['page'] ),
 			'title'   => $paper['title'],
 			'filed'   => $paper['filed'],
 			'motion'  => $paper['motion'],
-			'page'    => (int) $hit['page'],
-			'passage' => lexbunker_passage( $hit['body'], $words[0] ),
+			'page'    => $hit['page'],
+			'passage' => $shown['passage'],
+			'marks'   => $shown['marks'],
 			'paper'   => $paper['id'],
-		) + lexbunker_tool_mail( $paper ) + lexbunker_tool_lines( $paper, (string) $hit['body'], $words[0] );
+		) + lexbunker_tool_mail( $paper ) + lexbunker_tool_lines( $paper, $hit['body'], $shown['line'] );
 	}
 	return array(
 		'titles'   => $titles,
 		'passages' => $passages,
-		'more'     => count( $found ) > LEXBUNKER_SEARCH_LIMIT,
+		'more'     => $found['total'] > LEXBUNKER_SEARCH_LIMIT,
 	);
 }
 
@@ -515,7 +511,8 @@ function lexbunker_tool_document( $input ) {
 	if ( null !== $number ) {
 		$paper = lexbunker_paper_by_number( $case['id'], $number );
 		if ( ! $paper ) {
-			return new WP_Error( 'lexbunker_no_paper', "No paper numbered {$number} is in this case's folder." );
+			$facts = lexbunker_missing_facts( $case['id'], $number );
+			return new WP_Error( 'lexbunker_no_paper', $facts['say'], array( 'not_in_folder' => $facts ) );
 		}
 	} elseif ( '' !== $file ) {
 		$named = lexbunker_papers_by_file( $case['id'], $file );
@@ -612,7 +609,9 @@ function lexbunker_tool_lines( array $paper, string $body, string $word = '', in
  * The answer holds `rows`, at most LEXBUNKER_TIMELINE_LIMIT, each a paper as
  * lexbunker_tool_row() gives it with two things before: `date`, the day the
  * row is listed on, and `event`, which is `filing`, `hearing` or `mail`; a hearing
- * found in more than one paper has `also`, how each of the others is cited;
+ * has `dated`, `cover` or `name` for where its day was read (a cover that
+ * writes no day leaves the day its file is named for, lexbunker_keep_transcript()),
+ * and one found in more than one paper `also`, how each of the others is cited;
  * and `more`, true when the span holds more than were returned.
  *
  * @param mixed $input The tool's input: `from` and `to`, each a day or left out, and `case` when the site holds more than one.
@@ -648,9 +647,11 @@ function lexbunker_tool_timeline( $input ) {
 		if ( ! $within( (string) $day ) ) {
 			continue;
 		}
+		// The day is the cover's when any paper of the hearing has it on its cover.
 		$row = array(
 			'date'  => (string) $day,
 			'event' => 'hearing',
+			'dated' => in_array( 'cover', array_column( $held, 'dated' ), true ) ? 'cover' : 'name',
 		) + lexbunker_tool_row( $case, $held[0] );
 		if ( count( $held ) > 1 ) {
 			$row['also'] = array_map( static fn ( array $paper ): string => lexbunker_tool_row( $case, $paper )['cite'], array_slice( $held, 1 ) );
@@ -723,7 +724,7 @@ function lexbunker_tool_cite( $input ) {
 	foreach ( (array) ( $input['numbers'] ?? array() ) as $asked ) {
 		$number   = lexbunker_number_from( $asked );
 		$paper    = null === $number ? null : lexbunker_paper_by_number( $case['id'], $number );
-		$papers[] = $paper ? $paper : sprintf( 'No paper numbered %s is in this case\'s folder.', is_scalar( $asked ) ? $asked : wp_json_encode( $asked ) );
+		$papers[] = $paper ? $paper : ( null === $number ? sprintf( 'No paper numbered %s is in this case\'s folder.', is_scalar( $asked ) ? $asked : wp_json_encode( $asked ) ) : lexbunker_missing_facts( $case['id'], $number ) );
 	}
 	if ( '' !== $file ) {
 		$named    = lexbunker_papers_by_file( $case['id'], $file );
@@ -738,6 +739,14 @@ function lexbunker_tool_cite( $input ) {
 			$cites[] = array(
 				'cite'  => '',
 				'error' => $paper,
+			);
+			continue;
+		}
+		if ( isset( $paper['in_folder'] ) ) {
+			$cites[] = array(
+				'cite'          => '',
+				'error'         => $paper['say'],
+				'not_in_folder' => $paper,
 			);
 			continue;
 		}

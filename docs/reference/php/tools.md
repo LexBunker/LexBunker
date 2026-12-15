@@ -186,17 +186,21 @@ only `cases`: every case on the site, each with its `name` and how many
 function lexbunker_tool_search( $input )
 ```
 
-The papers and pages of a case that use every word asked for, in any
-order, whatever their case.
+The papers and pages of a case that hold what was asked for, best first
+(includes/search.php): words in double quotes are an exact phrase, and
+words outside them are each found anywhere on the page, a page that holds
+them as one phrase ranked first, then one that holds them close together,
+then one that holds them anywhere.
 
-The answer holds `titles`, the papers whose title uses the words, each as
-lexbunker_tool_row() gives it; `passages`, the pages that use them, at
+The answer holds `titles`, the papers whose title holds the words, each as
+lexbunker_tool_row() gives it; `passages`, the pages that hold them, at
 most LEXBUNKER_SEARCH_LIMIT, each with its `cite` pinned to the page, the
 paper's `title`, `filed` and `motion`, the `page`, the `passage` as
-written around the first word, and `paper`, the paper's id; and `more`,
-true when more pages use the words than were returned. A passage on a
-page of a transcript that reads by line also has `transcript`
-(lexbunker_tool_lines()), citing the first line that uses the first word.
+written around the place the page holds them best, `marks`, the words found
+there as the passage has them, and `paper`, the paper's id; and `more`,
+true when more pages hold them than were returned. A passage on a page of
+a transcript that reads by line also has `transcript`
+(lexbunker_tool_lines()), citing the first line of what was found.
 A passage of a mail message is cited as the message is, with `file`, the
 name the document tool opens it by; one of a PDF that came with a message
 has `attached_to`, how that message is cited (lexbunker_tool_mail()).
@@ -281,7 +285,9 @@ none last, and a day's mail in the order it was sent.
 The answer holds `rows`, at most LEXBUNKER_TIMELINE_LIMIT, each a paper as
 lexbunker_tool_row() gives it with two things before: `date`, the day the
 row is listed on, and `event`, which is `filing`, `hearing` or `mail`; a hearing
-found in more than one paper has `also`, how each of the others is cited;
+has `dated`, `cover` or `name` for where its day was read (a cover that
+writes no day leaves the day its file is named for, lexbunker_keep_transcript()),
+and one found in more than one paper `also`, how each of the others is cited;
 and `more`, true when the span holds more than were returned.
 
 - `mixed $input`: The tool's input: `from` and `to`, each a day or left out, and `case` when the site holds more than one.

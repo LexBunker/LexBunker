@@ -5,7 +5,7 @@
  * Author:            LexBunker
  * Author URI:        https://lexbunker.com/
  * Description:       A court case's papers in one place: browse the files, search every page, and let an agent read them over MCP.
- * Version:           0.1.0
+ * Version:           0.1.1
  * Requires at least: 7.2
  * Requires PHP:      8.4
  * License:           GPL-2.0-or-later
@@ -33,7 +33,7 @@ declare( strict_types = 1 );
 defined( 'ABSPATH' ) || exit;
 
 /** The plugin's version, which the MCP server also gives as its own. */
-const LEXBUNKER_VERSION = '0.1.0';
+const LEXBUNKER_VERSION = '0.1.1';
 
 /** The plugin's main file, from which its folder and the addresses of its assets are found. */
 const LEXBUNKER_FILE = __FILE__;
@@ -62,8 +62,10 @@ require_once __DIR__ . '/includes/mail-coverage.php';
 require_once __DIR__ . '/includes/mail-keep.php';
 require_once __DIR__ . '/includes/mail-update.php';
 require_once __DIR__ . '/includes/mail-tools.php';
+require_once __DIR__ . '/includes/missing.php';
 require_once __DIR__ . '/includes/pdf-write.php';
 require_once __DIR__ . '/includes/mail-export.php';
+require_once __DIR__ . '/includes/search.php';
 require_once __DIR__ . '/includes/tools.php';
 require_once __DIR__ . '/includes/reads.php';
 require_once __DIR__ . '/includes/connect.php';

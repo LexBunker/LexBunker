@@ -43,7 +43,7 @@ const found = el( 'div', { className: 'lexbunker-found', role: 'group', ariaLabe
 // Always there, so a count and a refusal come and go without moving the buttons under them.
 const note = el( 'p', { className: 'lexbunker-mail-note' } );
 // Said beside the button that does it: a message added is one an agent can read.
-const reads = el( 'p', { className: 'lexbunker-mail-reads', id: 'lexbunker-mail-reads', textContent: 'If you have connected an agent, it can read the messages you add, by ticking, with Update or automatically for the kept addresses, and what it reads leaves your computer. Leave out mail with your own lawyer unless you mean it to be read.' } );
+const reads = el( 'p', { className: 'lexbunker-mail-reads', id: 'lexbunker-mail-reads', textContent: 'If you have connected an agent, it can read every message you add, by ticking, with Update or automatically for the kept addresses. What a hosted agent reads goes to the company that runs it. Leave out mail with your own lawyer unless you mean it to be read.' } );
 const add = el( 'button', { className: 'lexbunker-button is-primary', type: 'button', textContent: 'Add messages', disabled: true } );
 add.setAttribute( 'aria-describedby', reads.id );
 // Update adds mail for the addresses the case has been searched for; what it leaves out is the choice beside it.
@@ -52,7 +52,7 @@ tipText( update, 'Add the mail available for the addresses kept up to date in th
 const quiet = el( 'input', { type: 'checkbox' } );
 quiet.addEventListener( 'change', () => saveChoice( { skip_automated: quiet.checked } ) );
 const kept = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Kept addresses' } );
-const updating = el( 'div', { className: 'lexbunker-mail-update' }, [ update, kept, el( 'label', {}, [ quiet, 'Leave out automated notices' ] ) ] );
+const updating = el( 'div', { className: 'lexbunker-mail-update lexbunker-dialog-aside' }, [ update, kept, el( 'label', {}, [ quiet, 'Leave out automated notices' ] ) ] );
 const close = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Close', onclick: () => mail.close() } );
 const asking = el( 'form', { className: 'lexbunker-mail-ask' }, [
 	el( 'label', { htmlFor: address.id, textContent: 'Address' } ),
@@ -363,7 +363,7 @@ const keptRow = ( { address: one, roles } ) => el( 'div', { className: 'lexbunke
 		} ),
 		label,
 	] ) ),
-	el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Remove', ariaLabel: `Stop keeping ${ one } up to date`, onclick: async () => {
+	el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Remove', ariaLabel: `Remove ${ one }, stop keeping it up to date`, onclick: async () => {
 		try {
 			await post( '/mail/unkeep', { address: one } );
 			showKept();
@@ -390,7 +390,11 @@ const showKept = async () => {
 	}
 };
 
-kept.addEventListener( 'click', showKept );
+// What the last search came to is about the messages, which the addresses now stand in place of.
+kept.addEventListener( 'click', () => {
+	say( '' );
+	showKept();
+} );
 keepAdd.addEventListener( 'click', async () => {
 	const roles = keepBoxes.map( ( box ) => box.firstChild ).filter( ( box ) => box.checked ).map( ( box ) => box.value );
 	try {

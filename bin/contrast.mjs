@@ -23,7 +23,13 @@ export const TEXT_PAIRS = {
 	'on-accent': [ 'accent', 'accent-strong' ],
 };
 
-/** Each token drawn as a part of the interface, with the grounds it lies on. */
+/**
+ * Each token drawn as a part of the interface, with the grounds it lies on.
+ * `rule` is not among them: it is the hairline between two rows inside a
+ * pane, which bounds nothing that is pressed and is needed to tell nothing
+ * apart (a row's own words do that), so WCAG 1.4.11 asks nothing of it.
+ * Whatever is the edge of a control, a pane or a dialog is drawn in `line`.
+ */
 export const PART_PAIRS = {
 	line: [ 'page', 'surface', 'hover', 'chosen' ],
 	accent: [ 'page', 'surface', 'hover', 'chosen', 'pressed' ],

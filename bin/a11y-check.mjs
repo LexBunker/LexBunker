@@ -176,7 +176,15 @@ try {
 		const reached = new Set();
 		const unringed = [];
 		let cycle = false;
-		await page.evaluate( () => document.activeElement?.blur() );
+		// Blur leaves Tab starting where focus was; a stop put first in the page and taken away starts the walk at the top.
+		await page.evaluate( () => {
+			document.activeElement?.blur();
+			const top = document.createElement( 'div' );
+			top.tabIndex = -1;
+			document.body.prepend( top );
+			top.focus();
+			top.remove();
+		} );
 		for ( let tabs = 0; tabs < MAX_TABS; tabs++ ) {
 			await press( 'Tab' );
 			const now = await page.evaluate( focusNow );

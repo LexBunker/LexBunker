@@ -790,7 +790,10 @@ function lexbunker_unopened_paper( string $path, int $case_id, int $paper_id, st
  * Keeps on a paper what its pages say it is: on a court reporter's
  * transcript its kind and the day of the hearing its cover gives
  * (lexbunker_transcript_hearing_of(): none for several transcripts bound as
- * one), and on any other paper neither. Asked when a paper is read, and again whenever
+ * one), or where its pages cannot say, the day its file's name gives, kept
+ * with `_lexbunker_heard_by` set to `name` so that it is never shown as the
+ * cover's (lexbunker_transcript_named_hearing()); and on any other paper
+ * none of these. Asked when a paper is read, and again whenever
  * one of its scanned pages gets words (lexbunker_refresh_paper() in
  * includes/ocr.php), since a scan says nothing until it is read.
  *
@@ -799,10 +802,13 @@ function lexbunker_unopened_paper( string $path, int $case_id, int $paper_id, st
  * @param bool     $known    Whether its pages were already found to be a transcript's, as they read before they were laid out.
  */
 function lexbunker_keep_transcript( int $paper_id, array $pages, bool $known = false ): void {
-	$is   = $known || lexbunker_is_transcript( $pages );
-	$says = array(
-		'_lexbunker_kind'    => $is ? LEXBUNKER_KIND_TRANSCRIPT : '',
-		'_lexbunker_hearing' => $is ? lexbunker_transcript_hearing_of( $pages ) : '',
+	$is    = $known || lexbunker_is_transcript( $pages );
+	$cover = $is ? lexbunker_transcript_hearing_of( $pages ) : '';
+	$named = $is && '' === $cover ? lexbunker_transcript_named_hearing( $pages, basename( (string) get_post_meta( $paper_id, '_lexbunker_path', true ) ) ) : '';
+	$says  = array(
+		'_lexbunker_kind'     => $is ? LEXBUNKER_KIND_TRANSCRIPT : '',
+		'_lexbunker_hearing'  => '' !== $cover ? $cover : $named,
+		'_lexbunker_heard_by' => '' !== $named ? 'name' : '',
 	);
 	foreach ( $says as $key => $value ) {
 		if ( '' === $value ) {

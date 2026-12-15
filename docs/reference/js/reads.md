@@ -51,10 +51,11 @@ Opens the list over the explorer, filled, with the keyboard on Close. When it cl
 ### watchReads
 
 ```js
-watchReads( open )
+watchReads( open, current )
 ```
 
 Starts watching for what an agent reads.
 
 - `{Function} open`: What opens a line that is one page of one paper, given the line.
+- `{Function} current`: What says which case is open, by its id.
 

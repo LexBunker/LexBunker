@@ -19,6 +19,45 @@ const LEXBUNKER_OCR_DPI = 300;
 
 Dots per inch a scanned page is rendered at before OCR.
 
+### LEXBUNKER_DOUBLED_SHARE
+
+```php
+const LEXBUNKER_DOUBLED_SHARE = 0.5;
+```
+
+The share of a page's letters and figures that stand in a stretch
+written twice in a row, at or above which its text layer was laid down
+twice: a program that drew the page's words twice, a little apart, or an
+OCR layer laid over print, gives every word or line twice ("legal legal
+bills. bills."). Ordinary text repeats a word now and then and a
+double letter often, and stays far below it.
+
+### LEXBUNKER_UNDOUBLED_SHARE
+
+```php
+const LEXBUNKER_UNDOUBLED_SHARE = 0.95;
+```
+
+The share of a doubled page's letters and figures that must stand in a
+pair for the page to be taken once: below it, what is left would still
+be twice in places, and the page is read by OCR instead.
+
+### LEXBUNKER_DOUBLED_LEAST
+
+```php
+const LEXBUNKER_DOUBLED_LEAST = 40;
+```
+
+The fewest letters and figures a page must hold to be found doubled: a page that says less is taken as it is.
+
+### LEXBUNKER_DOUBLED_REACH
+
+```php
+const LEXBUNKER_DOUBLED_REACH = 240;
+```
+
+The longest stretch looked for twice in a row, in bytes: longer than a page's widest line.
+
 ### LEXBUNKER_SCAN_LETTERS
 
 ```php
@@ -76,7 +115,7 @@ How much of a line OCR read must already be in the page's text layer, word for w
 ### LEXBUNKER_READER
 
 ```php
-const LEXBUNKER_READER = '8';
+const LEXBUNKER_READER = '9';
 ```
 
 The version of how a file is read: what its name, its stamp and a court's
@@ -156,6 +195,66 @@ one way of reading and separates a line's cells with tabs.
 - `string $path`: The PDF's path.
 - `bool $columns`: Whether to keep the columns of each line apart, for a page that is a table or is set in numbered lines.
 - Returns `list<string>`
+
+### lexbunker_form_feed_pages()
+
+```php
+function lexbunker_form_feed_pages( array $out ): array
+```
+
+The pages pdftotext printed, split at the form feed that ends each one.
+
+- `string[] $out`: The lines it printed.
+- Returns `list<string>`
+
+### lexbunker_pdftotext_raw()
+
+```php
+function lexbunker_pdftotext_raw( string $pdftotext, string $path ): array
+```
+
+The words on each page of a PDF in the order the page writes them
+(pdftotext's -raw), each line as it was written; empty when it fails.
+
+- `string $pdftotext`: The program's path.
+- `string $path`: The PDF's path.
+- Returns `list<string>`
+
+### lexbunker_pages_once()
+
+```php
+function lexbunker_pages_once( array $pages, ?callable $written = null ): array
+```
+
+Each page's words once. A page whose text is doubled
+(lexbunker_page_once()) is taken from the text read in the order the page
+was written, where each stretch is next to its copy, and kept once; or,
+when that cannot be done surely, given as no text, so that OCR reads it
+as it reads a page with no text layer.
+
+- `string[] $pages`: The words on each page, as read.
+- `callable|null $written`: What gives each page's words in the order the page wrote them; the pages as read when left out.
+- Returns `list<string>`
+
+### lexbunker_page_once()
+
+```php
+function lexbunker_page_once( string $text ): array
+```
+
+A page's text with every stretch written twice in a row kept once, and
+the share of its letters and figures that stood in such a pair
+(`share`, 0 for a page of fewer than LEXBUNKER_DOUBLED_LEAST).
+
+At each word it finds the longest stretch, up to LEXBUNKER_DOUBLED_REACH,
+that the text gives again straight after it, with only space or a line's
+end between: "THE COURT: THE COURT:" and "THE COURT:THE COURT:" are both
+"THE COURT:", and a figure run into its copy, "11", is "1". Only on a
+page that is doubled throughout does every stretch begin at a copy's
+start; on any other the share stays low, and its text is not used.
+
+- `string $text`: The words on the page.
+- Returns `array{text: string, share: float}`
 
 ### lexbunker_ocr_lacks()
 

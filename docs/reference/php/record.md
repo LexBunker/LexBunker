@@ -260,7 +260,9 @@ at this moment. `failed` is a paper whose file could not be opened the
 last time it was tried (lexbunker_unopened_paper()). `not_pdf` is a file
 named as a PDF that holds something else, which no reader can open. `kind`
 is `transcript` for a court reporter's transcript and empty for any other
-paper, and `hearing` the day a transcript's cover says it was held.
+paper, `hearing` the day a transcript's hearing was held, and `dated`
+where that day was read: `cover`, or `name` for a cover that writes no day
+and a file named for one.
 
 A mail message (`kind` is `mail`) has no document number and is dated by
 the day it was sent; `mail` is what it says of itself
@@ -271,7 +273,7 @@ message's paper, and 0 on any other paper.
 
 - `int $id`: The paper.
 - `string|null $court`: The court of its case, when the caller knows it; looked up otherwise.
-- Returns `array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, hearing: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}`
+- Returns `array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}`
 
 ### lexbunker_paper_court()
 

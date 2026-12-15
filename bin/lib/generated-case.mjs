@@ -5,10 +5,12 @@
 // its docket sheet; a second federal bankruptcy as a person saves its
 // papers one at a time, each under its docket number alone; a New York
 // case that was heard, with a court reporter's transcripts of two days and
-// two papers that only look like one; and a folder of scans NYSCEF stamped,
-// whose only text is the stamp. Every name, number and date is invented.
+// two papers that only look like one; a folder of scans NYSCEF stamped,
+// whose only text is the stamp; and a New York case whose reporter's
+// transcripts sit loose in a subfolder, named by the day, one of them with
+// its text laid down twice. Every name, number and date is invented.
 //
-//   node bin/lib/generated-case.mjs <folder>     writes <folder>/nyscef, <folder>/pacer, <folder>/saved, <folder>/hearings and <folder>/stamped
+//   node bin/lib/generated-case.mjs <folder>     writes <folder>/nyscef, <folder>/pacer, <folder>/saved, <folder>/hearings, <folder>/stamped and <folder>/loose
 
 import { mkdirSync, writeFileSync, readFileSync, copyFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -417,6 +419,114 @@ export function writeHearingsCase(folder) {
 	return names;
 }
 
+/**
+ * A New York case whose reporter's transcripts were saved loose in a
+ * subfolder, TRANSCRIPTS, each named by the day of its hearing, beside what
+ * NYSCEF gave. The hearing of 9 June was also filed, so it is in the folder
+ * twice. The reporter's copy of it has its text laid down twice, a little
+ * apart, as a program that draws every word twice leaves it: a reader gives
+ * each word or line with its copy beside it. The conference of 2 June has a
+ * cover that writes no day, so only its file's name says when it was held.
+ */
+export const LOOSE = {
+	case_id: 'I2099000444',
+	plaintiff: 'Lee_Example',
+	defendant: 'Kim_Example',
+	papers: [{ number: 1, type: 'SUMMONS + COMPLAINT', filed: '05/01/2031', body: ['SUMMONS AND VERIFIED COMPLAINT', 'The plaintiff demands an accounting of the legal bills paid from the joint account.'] }],
+	/** The hearing of 9 June: filed as document 2, and the reporter's copy in the subfolder. */
+	hearing: {
+		number: 2,
+		type: 'TRANSCRIPT OF PROCEEDINGS',
+		filed: '06/30/2031',
+		file: '2031-06-09.pdf',
+		held: '2031-06-09',
+		head: 'EXAMPLE v. EXAMPLE',
+		pages: [
+			{
+				said: {
+					1: 'SUPREME COURT OF THE STATE OF NEW YORK',
+					2: 'COUNTY OF EXAMPLE',
+					4: 'LEE EXAMPLE, Plaintiff, -against- KIM EXAMPLE, Defendant.',
+					6: [[REPORTER.right, 'Index No. I2099000444']],
+					8: [[REPORTER.speaker, 'TRANSCRIPT OF PROCEEDINGS']],
+					10: [[REPORTER.right, 'June 9, 2031']],
+					12: [[REPORTER.text, 'BEFORE:'], [REPORTER.right, 'HON. DANA EXAMPLE']],
+					13: [[REPORTER.right, 'Supreme Court Justice']],
+					15: [[REPORTER.text, 'REPORTED BY:'], [REPORTER.right, 'ROBIN Q. SCRIBE, CSR']],
+				},
+			},
+			{
+				printed: 2,
+				said: {
+					1: [[REPORTER.speaker, 'THE COURT:'], [REPORTER.said, 'We are here on the motion for fees.']],
+					2: [[REPORTER.speaker, 'MR. DOE:'], [REPORTER.said, 'The legal bills were paid in full']],
+					3: 'from the joint account in April, Your Honor.',
+					4: [[REPORTER.speaker, 'THE COURT:'], [REPORTER.said, 'Then the accounting will show it.']],
+				},
+			},
+			{
+				printed: 3,
+				said: {
+					1: [[REPORTER.speaker, 'THE COURT:'], [REPORTER.said, 'Decision is reserved.']],
+					3: 'I certify that the foregoing is a true and accurate transcript',
+					4: 'of my stenographic notes.',
+					6: [[REPORTER.right, 'Robin Q. Scribe, CSR']],
+				},
+			},
+		],
+	},
+	/** The conference of 2 June, never filed: its cover names the judge and the reporter and writes no day. */
+	conference: {
+		file: '06-02-2031 conference.pdf',
+		held: '2031-06-02',
+		head: 'EXAMPLE v. EXAMPLE',
+		cover: ['SUPREME COURT OF THE STATE OF NEW YORK', 'COUNTY OF EXAMPLE', '', 'LEE EXAMPLE v. KIM EXAMPLE', 'Index No. I2099000444', '', 'TRANSCRIPT OF PROCEEDINGS', 'PRELIMINARY CONFERENCE', '', 'BEFORE: HON. DANA EXAMPLE, Justice', 'REPORTED BY: ROBIN Q. SCRIBE, CSR'],
+		pages: [
+			{
+				printed: 2,
+				said: {
+					1: [[REPORTER.speaker, 'THE COURT:'], [REPORTER.said, 'Discovery is to close in ninety days.']],
+					2: [[REPORTER.speaker, 'MS. POE:'], [REPORTER.said, 'The bank statements will follow.']],
+				},
+			},
+			{
+				printed: 3,
+				said: {
+					1: [[REPORTER.speaker, 'THE COURT:'], [REPORTER.said, 'So ordered.']],
+					3: 'I certify that the foregoing is a true and accurate transcript',
+					4: 'of my stenographic notes.',
+				},
+			},
+		],
+	},
+};
+
+/** How far the second copy of a doubled text layer sits from the first, in points: near enough to overlap, too far for a reader to take the two as one. */
+const DOUBLED_OFFSET = 2;
+
+/** A page's runs drawn twice, each copy straight after the first and a little to its right. */
+const doubled = (runs) => runs.flatMap((run) => [run, { ...run, x: run.x + DOUBLED_OFFSET }]);
+
+/** Writes the case with loose transcripts into `folder` and returns the file names written, the subfolder's with it. */
+export function writeLooseCase(folder) {
+	const sub = 'TRANSCRIPTS';
+	mkdirSync(join(folder, sub), { recursive: true });
+	const names = [];
+	const write = (name, pdf) => {
+		names.push(name);
+		writeFileSync(join(folder, name), pdf);
+	};
+	for (const paper of LOOSE.papers) {
+		write(nyscefName(LOOSE, paper), runsPdf([lines([...nyscefStamp(LOOSE, paper), '', ...paper.body])]));
+	}
+	const { hearing, conference } = LOOSE;
+	const pages = hearing.pages.map((page) => reporterPage({ head: hearing.head, ...page }));
+	write(nyscefName(LOOSE, hearing), runsPdf(pages.map((page, i) => [...page, ...stampRuns(LOOSE, hearing, i + 1, pages.length)])));
+	write(join(sub, hearing.file), runsPdf(pages.map(doubled)));
+	write(join(sub, conference.file), runsPdf([lines(conference.cover), ...conference.pages.map((page) => reporterPage({ head: conference.head, ...page }))]));
+	return names;
+}
+
 /** Writes one paper of the federal case into `folder`, named and stamped as CM/ECF does it, and returns its file's name. */
 export function writePacerPaper(folder, paper) {
 	const name = `${PACER.case_id} ECF ${paper.number}.pdf`;
@@ -507,5 +617,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	writeSavedCase(join(folder, 'saved'));
 	writeHearingsCase(join(folder, 'hearings'));
 	writeStampedCase(join(folder, 'stamped'));
-	console.log(`Wrote ${join(folder, 'nyscef')}, ${join(folder, 'pacer')}, ${join(folder, 'saved')}, ${join(folder, 'hearings')} and ${join(folder, 'stamped')}.`);
+	writeLooseCase(join(folder, 'loose'));
+	console.log(`Wrote ${join(folder, 'nyscef')}, ${join(folder, 'pacer')}, ${join(folder, 'saved')}, ${join(folder, 'hearings')}, ${join(folder, 'stamped')} and ${join(folder, 'loose')}.`);
 }

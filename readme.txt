@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.1.0
+Stable tag: 0.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,7 +18,7 @@ It does two things with that record.
 
 * A file explorer. Each case's papers in the court's order, with the document number, the filed date from the stamp, and the PDF beside the list. One search box looks through every page, scanned pages included, and opens the paper at the page it found.
 * Eight MCP tools. An agent can ask where the case stands, search it, read any page word for word, list what was filed and what was heard between two days, get a citation written the way the court writes it, and read the case's mail: the messages, a whole thread, and how much of each address has been added. The tools only read.
-* What your agent has read. While an agent is reading the case, the mark at the top of the screen lights and a line beside it says what was read; press the line for the list. Only what was asked is kept, never the answer, and the list stays on your site.
+* What your agent has read. While an agent is reading the case, the mark at the top of the screen lights and a line beside it says what was read; press the line for the list. The list keeps what was asked and the page it led to, never the words of the answer, and it stays on your site.
 
 Mail. Choose Mail in the bar, give an email address (or several, or a whole domain as @example.com) and say which of From, To and Cc count; days and a word narrow it. LexBunker looks through Apple Mail on a Mac, or through a mailbox exported from any mail program (a .mbox file, a .eml file, or a folder of them) when you give its path, and lists what it finds; only the messages you tick are added to the case. Update adds the mail already available for the addresses you have searched in that case, and can leave out automated notices. A message added is copied into the site: its words, and each PDF sent with it as a paper of its own. It is then listed, searched and cited with the papers, as "Email from Jane Roe to John Public, March 10, 2031, re: Schedule".
 
@@ -59,7 +59,7 @@ It reads Apple Mail's own files on the Mac the site runs on. It does not sign in
 
 Looking through the mailbox is for you alone, signed in to the site in your browser as an administrator. An agent cannot do it: the application password it signs in with is refused, and none of the tools reaches the mailbox. Nothing is kept of a message you did not tick.
 
-A message you add is part of the case. An agent you have connected can then read it like any paper, and what it reads leaves your computer under the terms of your own account with its provider. Add a message from your own lawyer only if you mean an agent to see it.
+A message you add is part of the case. An agent you have connected can then read it like any paper. What a hosted agent reads goes to the company that runs it, under the terms of your own account with that company; what an agent running its model on your own computer reads stays there. Add a message from your own lawyer only if you mean an agent to see it.
 
 A message whose attachments Mail has not downloaded is added without them and says how many it lacks. Open it in Mail, remove it from the case and add it again to have them. Only PDFs are kept; other attachments are listed by name.
 
@@ -77,24 +77,33 @@ It is built to WCAG 2.2 level AAA, with high contrast as the default look; docs/
 
 = Does it check for updates? =
 
-Yes, when installed from a GitHub release: the Plugins screen asks GitHub once every twelve hours which release is newest and offers it like any update. See Privacy for exactly what is sent. To turn it off, add `define( 'LEXBUNKER_NO_UPDATE_CHECK', true );` to wp-config.php.
+Yes, when installed from a GitHub release: the Plugins screen asks GitHub about every twelve hours which release is newest and offers it like any update. See Privacy for exactly what is sent. To turn it off, add `define( 'LEXBUNKER_NO_UPDATE_CHECK', true );` to wp-config.php.
 
 == Privacy ==
 
-Your papers, their words, your mail and everything an agent reads stay on your computer and your site. LexBunker sends none of it anywhere, has no account, no analytics and no advertising.
+Your papers, their words and your mail stay on your computer and your site. LexBunker sends none of it anywhere, has no account, no analytics and no advertising.
 
-The one request the plugin makes is the update check. At most once every twelve hours the Plugins screen asks GitHub's public API (api.github.com) for the newest release of LexBunker. The request carries no site address, no user, no list of what is installed and no identifier; GitHub sees, as for any request, the server's IP address and the plugin's name as the user agent. If GitHub cannot be reached the plugin says nothing and tries again later.
+The one request the plugin makes is the update check. About every twelve hours the Plugins screen asks GitHub's public API (api.github.com) for the newest release of LexBunker. The request carries no site address, no user, no list of what is installed and no identifier; GitHub sees, as for any request, the server's IP address and the plugin's name as the user agent. If GitHub cannot be reached the plugin says nothing and tries again later.
 
-Connecting an agent is your choice and happens on your computer. The settings you copy from "Connect an agent" point the agent's own app at your site. What the agent reads of a case then travels under your own account with its provider, which LexBunker does not control. Nothing is connected until you do it, and Clear on "What your agent has read" removes the list.
+Connecting an agent is your choice and happens on your computer. The settings you copy from "Connect an agent" point the agent's own app at your site. What a hosted agent reads of a case then goes to the company that runs it, under your own account with that company, which LexBunker does not control; what an agent running its model on your own computer reads stays there. Nothing is connected until you do it, and Clear on "What your agent has read" removes the list.
 
 The OCR engine and its language data come inside the plugin; no page is sent for reading.
 
 == Upgrade Notice ==
 
+= 0.1.1 =
+Exact-phrase search, transcripts with doubled text read properly, and a screen finished for large cases. Papers are read again once after updating.
+
 = 0.1.0 =
 First version.
 
 == Changelog ==
+
+= 0.1.1 =
+* Search finds quoted words as an exact phrase, ranks by closeness and shows the passage around the match.
+* Transcripts with a doubled text layer are read once and cited by page and line.
+* A missing document number answers with what the case knows of it; an attachment that was not kept says why.
+* The screen is finished for large cases.
 
 = 0.1.0 =
 * First version: the file explorer, the import, mail chosen from Apple Mail, and eight MCP tools.

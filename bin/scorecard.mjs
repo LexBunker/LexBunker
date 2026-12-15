@@ -1923,7 +1923,7 @@ if ( ! ( await booted() ) ) {
 				const said = document.getElementById( button.getAttribute( 'aria-describedby' ) );
 				return said && said.getBoundingClientRect().height > 0 && said.compareDocumentPosition( button ) & Node.DOCUMENT_POSITION_FOLLOWING ? said.textContent : '';
 			} );
-			if ( ! /an agent/.test( reads ) || ! /leaves your computer/.test( reads ) || ! /your own lawyer/.test( reads ) ) {
+			if ( ! /an agent/.test( reads ) || ! /hosted agent reads goes to the company that runs it/.test( reads ) || ! /your own lawyer/.test( reads ) ) {
 				return `Above "Add messages" the dialog says of who can read them: "${ reads }".`;
 			}
 			// One stop for Tab in the list, on the first message that can be ticked; the arrows go on from there.
@@ -2132,7 +2132,9 @@ if ( ! ( await booted() ) ) {
 					wide: dialog.scrollWidth > dialog.clientWidth || document.documentElement.scrollWidth > window.innerWidth,
 				};
 			} );
-			const rowsWanted = [ `BUTTON Your agent read ${ page2.cite } | ${ long.name }`, `SPAN Your agent searched “the” | ${ long.name }` ];
+			// A line says what was done, under a heading that says whose doing it is, and names its case only when that is not the open one.
+			const elsewhere = long.here ? '' : long.name;
+			const rowsWanted = [ `BUTTON Read ${ page2.cite } | ${ elsewhere }`, `SPAN Searched “the” | ${ elsewhere }` ];
 			if ( listed.name !== 'What your agent has read' || listed.on !== 'Close' || listed.wide || JSON.stringify( listed.rows ) !== JSON.stringify( rowsWanted ) ) {
 				return `The list is ${ JSON.stringify( listed ) }.`;
 			}

@@ -405,7 +405,7 @@ const mailRow = ( paper ) =>
 		gridcell( cell( 'lexbunker-filed', paper.filed ) ),
 		gridcell( el( 'span', { className: 'lexbunker-title' }, [
 			cell( 'lexbunker-tag', 'Email' ),
-			tipped( el( 'span', { className: 'lexbunker-title-text' }, [ el( 'b', { textContent: sender( paper ) } ), ` ${ paper.title }` ] ), `${ sender( paper ) }: ${ paper.title }` ),
+			tipped( el( 'span', { className: 'lexbunker-title-text' }, [ tipped( el( 'b', { textContent: sender( paper ) } ), sender( paper ) ), ` ${ paper.title }` ] ), `${ sender( paper ) }: ${ paper.title }` ),
 			paper.mail.absent ? cell( 'lexbunker-flag', `${ plural( paper.mail.absent, 'attachment', 'attachments' ) } not downloaded` ) : '',
 		] ) ),
 		gridcell( cell( 'lexbunker-pages', '' ) ),
@@ -427,30 +427,31 @@ const paperRow = ( paper ) =>
 		gridcell( cell( 'lexbunker-pages', paper.pages ? `${ paper.pages } p.` : '' ) ),
 	] );
 
-/** A pattern that finds any of the words searched for, or null when there are none. */
-const wordsPattern = ( words ) => {
-	const pattern = words.filter( Boolean ).map( ( word ) => word.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' ) ).join( '|' );
-	return pattern ? new RegExp( `(${ pattern })`, 'gi' ) : null;
-};
-
-/** A passage with the words that were searched for marked, begun a few words before the first of them. */
-const marked = ( passage, words ) => {
-	const pattern = wordsPattern( words );
-	if ( ! pattern ) {
-		return [ passage ];
-	}
-	const at = passage.search( pattern );
+/** A passage with the words the search found in it marked, each as the passage has it, begun a few words before the first of them. */
+const marked = ( passage, marks = [] ) => {
+	let at = marks.length ? passage.indexOf( marks[ 0 ] ) : -1;
 	if ( at > PASSAGE_LEAD ) {
 		// Begin on a whole word.
 		const space = passage.indexOf( ' ', at - PASSAGE_LEAD );
 		passage = '… ' + passage.slice( space >= 0 && space < at ? space + 1 : at - PASSAGE_LEAD );
 	}
-	return passage.split( pattern ).map( ( piece, i ) => ( i % 2 ? el( 'mark', { textContent: piece } ) : piece ) );
+	const pieces = [];
+	let from = 0;
+	for ( const mark of marks ) {
+		at = passage.indexOf( mark, from );
+		if ( ! mark || at < 0 ) {
+			continue;
+		}
+		pieces.push( passage.slice( from, at ), el( 'mark', { textContent: mark } ) );
+		from = at + mark.length;
+	}
+	pieces.push( passage.slice( from ) );
+	return pieces;
 };
 
 /** A found passage: what it is from on one line, and two lines of it under that. */
 const passageRow = ( hit ) => {
-	const passage = el( 'span', { className: 'lexbunker-passage' }, marked( hit.passage, state.query.split( /\s+/ ) ) );
+	const passage = el( 'span', { className: 'lexbunker-passage' }, marked( hit.passage, hit.marks ) );
 	const from = pageName( hit.paper, hit.page );
 	// Said aloud: where it is from, then the passage as the row shows it.
 	const name = `${ from.startsWith( hit.title ) ? from : `${ from }, ${ hit.title }` }: ${ passage.textContent }`;
@@ -1042,4 +1043,4 @@ loadCases( 0 ).catch( ( error ) => {
 	speak( error.message, true );
 } );
 
-watchReads( openRead );
+watchReads( openRead, () => state.caseId );

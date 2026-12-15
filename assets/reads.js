@@ -19,6 +19,7 @@
 import { api, call } from './rest.js';
 import { el } from './dom.js';
 import { voice, speak } from './speak.js';
+import { tipText, putAwayTip } from './tip.js';
 
 /** Seconds after an answer during which the agent counts as reading. */
 const READING_S = 8;
@@ -32,8 +33,6 @@ const IDLE_AFTER_MS = 120000;
 const SETTLE_MS = 2000;
 /** How many lines the list shows: all that the site keeps. */
 const LISTED = 500;
-/** How the list writes a moment. */
-const WHEN = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
 
 const SVG = 'http://www.w3.org/2000/svg';
 /** The three slots of the mark, in the mark's own drawing (assets/logo.svg): where each is, left to right. */
@@ -65,12 +64,15 @@ export const agentMark = ( mark ) => el( 'span', { className: 'lexbunker-agent' 
 const title = el( 'h2', { id: 'lexbunker-reads-title', textContent: 'What your agent has read' } );
 const about = el( 'p', {
 	id: 'lexbunker-reads-about',
-	textContent: 'A line for each answer this site gave your agent. Only what was asked is kept, not the answer, and the list stays on this site.',
+	textContent: 'A line for each answer this site gave your agent. The list keeps what was asked and the page it led to, not the words of the answer, and it stays on this site.',
 } );
+// How many lines there are: the list shows a dozen of them at a time.
+const counted = el( 'p', { className: 'lexbunker-reads-count', hidden: true } );
 const rows = el( 'ol', { className: 'lexbunker-reads-list' } );
 const none = el( 'p', { className: 'lexbunker-reads-none', textContent: 'Your agent has read nothing yet.', hidden: true } );
 const said = el( 'span', { className: 'lexbunker-said' } );
-const clear = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Clear the list', hidden: ! api.canWrite } );
+// Clearing cannot be undone and is seldom wanted: it stands apart from Close, at the row's other end, as words alone.
+const clear = el( 'button', { className: 'lexbunker-button is-quiet lexbunker-dialog-aside', type: 'button', textContent: 'Clear the list', hidden: ! api.canWrite } );
 const keepIt = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Keep it', hidden: true } );
 const clearIt = el( 'button', { className: 'lexbunker-button is-primary', type: 'button', textContent: 'Clear it', hidden: true } );
 const close = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Close', onclick: () => reads.close() } );
@@ -80,8 +82,9 @@ export const reads = el( 'dialog', { className: 'lexbunker-dialog lexbunker-read
 	el( 'form', { method: 'dialog' }, [
 		title,
 		about,
+		counted,
 		el( 'div', { className: 'lexbunker-reads-box' }, [ rows, none ] ),
-		el( 'div', { className: 'lexbunker-dialog-row' }, [ said, clear, keepIt, clearIt, close ] ),
+		el( 'div', { className: 'lexbunker-dialog-row' }, [ clear, said, keepIt, clearIt, close ] ),
 		voice(),
 	] ),
 ] );
@@ -90,6 +93,8 @@ reads.setAttribute( 'aria-describedby', about.id );
 
 /** What the explorer does with a line that is one page of one paper: opens it. Given by watchReads(). */
 let openRead = () => {};
+/** The case the explorer has open, by id. Given by watchReads(). */
+let openCase = () => 0;
 /** The newest line the site has told of, and whether the mark is lit for it. */
 let last = null;
 let reading = false;
@@ -166,6 +171,8 @@ const show = ( seconds ) => {
 	reading = now;
 	line.hidden = last === null;
 	line.textContent = last === null ? '' : now ? doing( last ) : `${ WHO } last read ${ ago( seconds, last.at ) }`;
+	// Where the line is cut short, or is the mark alone in a narrow window, its tip says it whole.
+	tipText( line, line.textContent, true );
 	if ( last === null ) {
 		darken();
 	}
@@ -193,13 +200,26 @@ const askAgain = async () => {
 	timer = setTimeout( askAgain, pause() );
 };
 
-/** One line of the list: when, what, and which case. A page of a paper is a button that opens it. */
+const two = ( n ) => String( n ).padStart( 2, '0' );
+/** A moment as every list on the screen writes one, by this computer's clock: "2031-03-10 14:32". */
+const moment = ( at ) => {
+	const when = new Date( at * 1000 );
+	return `${ when.getFullYear() }-${ two( when.getMonth() + 1 ) }-${ two( when.getDate() ) } ${ two( when.getHours() ) }:${ two( when.getMinutes() ) }`;
+};
+
+/** What was cut short where it stands says itself whole in its tip. */
+const tipped = ( node ) => {
+	tipText( node, node.textContent, true );
+	return node;
+};
+
+/** One line of the list: when, and what the agent did, which the heading already says is the agent's doing. A page of a paper is a button that opens it. The case is said only when it is not the one open, which most lines are about. */
 const row = ( read ) => {
-	const what = `${ WHO } ${ read.said }`;
+	const what = read.said.charAt( 0 ).toUpperCase() + read.said.slice( 1 );
 	const opens = read.paper && read.case_id;
 	return el( 'li', { className: 'lexbunker-reads-row' }, [
-		el( 'time', { className: 'lexbunker-reads-when', dateTime: new Date( read.at * 1000 ).toISOString(), textContent: new Date( read.at * 1000 ).toLocaleString( undefined, WHEN ) } ),
-		opens
+		el( 'time', { className: 'lexbunker-reads-when', dateTime: new Date( read.at * 1000 ).toISOString(), textContent: moment( read.at ) } ),
+		tipped( opens
 			? el( 'button', {
 					className: 'lexbunker-read-link',
 					type: 'button',
@@ -209,8 +229,8 @@ const row = ( read ) => {
 						openRead( read );
 					},
 			  } )
-			: el( 'span', { className: 'lexbunker-reads-what', textContent: what } ),
-		el( 'span', { className: 'lexbunker-reads-case', textContent: read.case } ),
+			: el( 'span', { className: 'lexbunker-reads-what', textContent: what } ) ),
+		tipped( el( 'span', { className: 'lexbunker-reads-case', textContent: read.case_id === openCase() ? '' : read.case } ) ),
 	] );
 };
 
@@ -227,6 +247,8 @@ const fill = async () => {
 	rows.replaceChildren( ...told.rows.map( row ) );
 	none.hidden = told.rows.length > 0;
 	rows.hidden = told.rows.length === 0;
+	counted.hidden = told.rows.length === 0;
+	counted.textContent = told.rows.length === 1 ? '1 line' : `${ told.rows.length.toLocaleString() } lines, the newest first`;
 	asking( false );
 	return told;
 };
@@ -267,10 +289,14 @@ reads.addEventListener( 'close', () => {
 /** Opens the list over the explorer, filled, with the keyboard on Close. When it closes the browser puts the keyboard back on the line that opened it. */
 export const showReads = async () => {
 	said.textContent = '';
+	// The line's own tip does not come up over the list it opened.
+	putAwayTip();
 	reads.showModal();
 	close.focus( { preventScroll: true } );
 	try {
 		await fill();
+		// How much there is, said as the list is: only a few of its lines are in sight.
+		speak( counted.hidden ? none.textContent : counted.textContent );
 	} catch ( error ) {
 		say( error.message, true );
 	}
@@ -281,10 +307,12 @@ line.addEventListener( 'click', showReads );
 /**
  * Starts watching for what an agent reads.
  *
- * @param {Function} open What opens a line that is one page of one paper, given the line.
+ * @param {Function} open    What opens a line that is one page of one paper, given the line.
+ * @param {Function} current What says which case is open, by its id.
  */
-export const watchReads = ( open ) => {
+export const watchReads = ( open, current ) => {
 	openRead = open;
+	openCase = current;
 	const stir = () => {
 		stirred = Date.now();
 	};

@@ -123,10 +123,12 @@ function lexbunker_mail_coverage_row( array $index, string $address, ?array $rec
 	$who   = array( $address );
 	$added = 0;
 	$last  = null;
+	$bare  = 0;
 	foreach ( $index as $row ) {
 		if ( lexbunker_mail_row_has( $row, $who, $roles ) ) {
 			++$added;
-			$last = null === $last || $row['date'] > $last ? $row['date'] : $last;
+			$bare += count( array_filter( array_column( $row['attachments'], 'stored' ), static fn ( bool $stored ): bool => ! $stored ) );
+			$last  = null === $last || $row['date'] > $last ? $row['date'] : $last;
 		}
 	}
 	$matches = $record['matches'] ?? null;
@@ -140,15 +142,16 @@ function lexbunker_mail_coverage_row( array $index, string $address, ?array $rec
 	}
 	$reviewed = '' !== ( $record['reviewed_at'] ?? '' ) ? $record['reviewed_at'] : null;
 	return array(
-		'address'               => $address,
-		'coverage'              => $state,
-		'mailbox_matches'       => $matches,
-		'mailbox_matches_exact' => null === $matches ? null : $exact,
-		'messages_added'        => $added,
-		'gap'                   => $gap,
-		'last_message_date'     => $last,
-		'counted_at'            => '' !== ( $record['counted_at'] ?? '' ) ? $record['counted_at'] : null,
-		'reviewed_at'           => $reviewed,
-		'complete'              => 'covered' === $state && null !== $reviewed,
+		'address'                => $address,
+		'coverage'               => $state,
+		'mailbox_matches'        => $matches,
+		'mailbox_matches_exact'  => null === $matches ? null : $exact,
+		'messages_added'         => $added,
+		'gap'                    => $gap,
+		'last_message_date'      => $last,
+		'attachments_not_stored' => $bare,
+		'counted_at'             => '' !== ( $record['counted_at'] ?? '' ) ? $record['counted_at'] : null,
+		'reviewed_at'            => $reviewed,
+		'complete'               => 'covered' === $state && null !== $reviewed,
 	);
 }

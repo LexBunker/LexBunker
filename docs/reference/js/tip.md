@@ -10,6 +10,14 @@ or the keyboard leaves it or it is put away.
 
 ## Exports
 
+### putAwayTip
+
+```js
+putAwayTip()
+```
+
+Puts away the tip that shows, and the one about to: for whatever opens a dialog over the thing the pointer is on, whose tip would otherwise come up over the dialog.
+
 ### tipText
 
 ```js

@@ -31,7 +31,7 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 - Colours cannot be chosen in the words pane (1.4.8), and nothing explains legal terms or abbreviations, such as OCR, on first use; there is no help entry (3.1.3, 3.1.4, 3.3.5).
 - Nothing was tried with a screen reader.
 - The PDF frame's own focus ring and keys are the browser's viewer's.
-- Reflow is one media query (the em-based stacking one) plus the two older px ones for the mail dialog and the agent's line; the check runs at 320px and 1280px at 200% text, not at every width between.
+- Reflow is two em-based media queries (the panes stack below 52em, and the bar goes to rows below 40em) plus three px ones for the dialogs' lists (600px and 800px) and the agent's line (900px); the check runs at 320px and 1280px at 200% text, not at every width between.
 - Live announcements cover the Mail dialog, the Mail added line, reading progress, case switching and failures; not every status line.
 - A reader's own colours are kept under forced colours (rules at the end of `explorer.css`), but this was not tried in a browser.
 
@@ -65,7 +65,7 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 | 1.4.8 | Visual Presentation | AAA | Not met (to do) | Running text is 80 characters or fewer, leaded 1.5 or more, never justified, and sizes are rem. The words pane has a Text control for size (to 250%) and line length (72 characters or shorter), kept in the browser. Colours cannot be chosen inside the app, and the court's PDF is shown by the browser's viewer. |
 | 1.4.9 | Images of Text (No Exception) | AAA | Met | No images of text. |
 | 1.4.10 | Reflow | AA | Met | At 320px wide (1280px at 400%) the page scrolls down only: the bar wraps, then the list, then the paper; checked with the Mail dialog and a paper open (bin/reflow-check.mjs). The PDF viewer is the court's and scrolls both ways. |
-| 1.4.11 | Non-text Contrast | AA | Met | Control edges, accent and ring are 3:1 or more (bin/contrast.mjs). |
+| 1.4.11 | Non-text Contrast | AA | Met | Control edges, the edges of panes and dialogs, the accent and the ring are 3:1 or more (bin/contrast.mjs). The hairline between two rows of a list (`--lexbunker-rule`) is lighter and not held to it: it bounds no control, and each row is told from the next by its own words. |
 | 1.4.12 | Text Spacing | AA | Met | bin/reflow-check.mjs applies the criterion's line, paragraph, letter and word spacing and finds nothing cut off or overlapping; heights are minimums. A date runs into the gap beside it, not into the next column. |
 | 1.4.13 | Content on Hover or Focus | AA | Met | Tips are one popup (assets/tip.js): Escape puts it away, the pointer can move onto it and it stays, and it stays until the pointer or focus leaves or it is put away. Tried in Chrome with a real pointer and keys, on the list and in the Mail dialog (bin/a11y-check.mjs): it waits 300 ms after the pointer leaves, and a click on it goes through to the row beneath. |
 | 2.1.1 | Keyboard | A | Met | bin/a11y-check.mjs: Tab reaches every control with the list alone, with a paper open and with the words pane open; the dialogs open from the keyboard; the arrows walk the papers; the Text control and words pane work by keys. Chrome only. The PDF frame's insides are the browser's. |
@@ -98,7 +98,7 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 | 2.5.2 | Pointer Cancellation | A | Not verified | Native buttons; custom rows not tested. |
 | 2.5.3 | Label in Name | A | Not verified | Not audited. |
 | 2.5.4 | Motion Actuation | A | Not applicable | No motion input. |
-| 2.5.5 | Target Size (Enhanced) | AAA | Met | Controls and list rows are 44px (--lexbunker-target). Inline links and the PDF viewer are not. |
+| 2.5.5 | Target Size (Enhanced) | AAA | Met | Controls, list rows, a menu's items, the folders, the parts of a path and a button that reads as words are 44px tall (--lexbunker-target). A tick box is pressed by its label, which is that tall. Links among a message's words and the PDF viewer are not. |
 | 2.5.6 | Concurrent Input Mechanisms | AAA | Met | Pointer and keys both work. |
 | 2.5.7 | Dragging Movements | AA | Not verified | No dragging known; not audited. |
 | 2.5.8 | Target Size (Minimum) | AA | Met | As 2.5.5. |

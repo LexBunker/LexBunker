@@ -30,7 +30,6 @@ body {
 	--lexbunker-no-width: 3.5ch;
 	--lexbunker-filed-width: 10ch;
 	--lexbunker-pages-width: 5ch;
-	--lexbunker-case-share: 45%;
 	--lexbunker-status-height: var(--lexbunker-target);
 	--lexbunker-step-size: var(--lexbunker-target);
 	--lexbunker-words-leading: 1.6;
@@ -47,10 +46,23 @@ body {
 	--lexbunker-leading: 1.45;
 	--lexbunker-prose-leading: 1.5;
 	--lexbunker-measure: 80ch;
-	--lexbunker-search-min: 15rem;
+	/* The room search keeps: its glyph, "Search every page of this case" whole, and the key's hint after it. */
+	--lexbunker-search-min: 20rem;
+	--lexbunker-key-room: 2rem;
+	/* The least the case's name is given before the bar goes to a second row. */
+	--lexbunker-case-min: 7rem;
 	--lexbunker-stack-height: max(70vh, 18rem);
+	/* A dialog is one of two widths: one for a question and its answer, and a wide one for a list whose lines hold several things. */
 	--lexbunker-dialog-width: 560px;
+	--lexbunker-dialog-wide: 1040px;
+	/* A list inside a dialog has a height the window sets and what it holds does not, so three lines or three hundred move nothing: this much at least, and more in a taller window, by what the rest of its dialog takes (--lexbunker-list-around). */
 	--lexbunker-folders-height: 280px;
+	--lexbunker-list-around: 22rem;
+	--lexbunker-list-tall: clamp(min(var(--lexbunker-folders-height), 50vh), 100vh - var(--lexbunker-list-around), 44rem);
+	/* A day and a time of day, "2031-03-10 14:32", in a list's column. */
+	--lexbunker-when-width: 16ch;
+	--lexbunker-other-case-width: 24ch;
+	--lexbunker-sender-width: 18ch;
 	--lexbunker-settings-lines: 13;
 	--lexbunker-settings-leading: 1.5;
 	--lexbunker-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -65,7 +77,7 @@ body {
 	/* An agent reading: the lit slots' red, how long one pass of them takes, and how much of the bar the line beside the mark may take. */
 	--lexbunker-agent: #9a2f29;
 	--lexbunker-sweep: 1.8s;
-	--lexbunker-agent-line: 24ch;
+	--lexbunker-agent-line: clamp(27ch, 40vw - 12.5rem, 36ch);
 	--lexbunker-glyph-size: 14px;
 	/* The tip's room: the window's edge it keeps off, and the widest it grows. */
 	--lexbunker-layer: 10;
@@ -77,7 +89,9 @@ body {
 	--lexbunker-surface: #fff;
 	--lexbunker-ink: #1d2327;
 	--lexbunker-quiet: #4a5057;
+	/* Two rules. The line is the edge of a control, a pane or a dialog, which must be told from its ground (3:1, bin/contrast.mjs). The rule only parts one row from the next inside a pane: it bounds nothing that is pressed, the row's own words say what it is, and it is kept light so a long list does not read as a ruled sheet. */
 	--lexbunker-line: #6c7279;
+	--lexbunker-rule: #dfe2e5;
 	--lexbunker-chosen: #e7f1fb;
 	--lexbunker-hover: #f0f2f4;
 	--lexbunker-pressed: #e4e6e8;
@@ -109,6 +123,7 @@ body {
 		--lexbunker-ink: #e6e6e6;
 		--lexbunker-quiet: #c9cdd1;
 		--lexbunker-line: #8b949c;
+		--lexbunker-rule: #343c43;
 		--lexbunker-chosen: #1f3a57;
 		--lexbunker-hover: #2c343b;
 		--lexbunker-pressed: #3a434b;
@@ -167,6 +182,17 @@ body {
 	background: var(--lexbunker-accent-strong);
 }
 
+/* A button for what is seldom wanted and cannot be undone: words alone until the pointer or the keyboard is on it, so it does not stand level with the button beside it. */
+.lexbunker-button.is-quiet {
+	border-color: transparent;
+	background: none;
+	color: var(--lexbunker-quiet);
+}
+
+.lexbunker-button.is-quiet:hover:not(:disabled) {
+	color: var(--lexbunker-ink);
+}
+
 .lexbunker-button.is-large {
 	min-height: calc(var(--lexbunker-control-height) + var(--lexbunker-gap));
 	padding: 0 calc(2 * var(--lexbunker-gap));
@@ -199,7 +225,7 @@ body {
 	height: var(--lexbunker-mark-large);
 }
 
-/* The bar wraps where its parts no longer fit: the case, search, Mail and the menu stay in this order. */
+/* The bar wraps where its parts no longer fit at their least widths: the case, search, Mail and the menu stay in this order. A long case name is cut short before anything goes to a second row. */
 .lexbunker-bar {
 	display: flex;
 	flex-wrap: wrap;
@@ -219,7 +245,10 @@ body {
 .lexbunker-search {
 	width: 100%;
 	padding-left: calc(2 * var(--lexbunker-gap) + var(--lexbunker-glyph-size));
+	/* The key's hint lies over the field's end, so what is typed or shown there stops short of it. */
+	padding-right: calc(var(--lexbunker-gap) + var(--lexbunker-key-room));
 	background: var(--lexbunker-surface) url(search.svg) var(--lexbunker-gap) center / var(--lexbunker-glyph-size) no-repeat;
+	text-overflow: ellipsis;
 }
 
 /* The key that jumps to search, said where it lands. It lies over the field's end and leaves once the field is in use, so nothing moves. */
@@ -243,11 +272,11 @@ body {
 	visibility: hidden;
 }
 
-/* As wide as the case's name, up to a share of the bar that still leaves search the larger part. */
+/* As wide as the case's name where the bar has the room. It is first to what search does not need, and a name too long for that is cut short: it never takes the bar to a second row. */
 .lexbunker-case {
-	flex: 0 1 auto;
+	flex: 1000 1 var(--lexbunker-case-min);
 	min-width: 0;
-	max-width: var(--lexbunker-case-share);
+	max-width: max-content;
 	padding-right: calc(2 * var(--lexbunker-gap) + var(--lexbunker-glyph-size));
 	background: var(--lexbunker-surface) url(chevron.svg) right var(--lexbunker-gap) center / var(--lexbunker-glyph-size) no-repeat;
 	text-overflow: ellipsis;
@@ -261,8 +290,10 @@ body {
 	padding: 0;
 }
 
+/* Last in its row, at the row's end, so its menu, which opens leftward from it, is always inside the window. */
 .lexbunker-more-wrap {
 	position: relative;
+	margin-left: auto;
 }
 
 /* Over the list, not in the bar's flow: opening it moves nothing. */
@@ -271,7 +302,8 @@ body {
 	top: calc(100% + var(--lexbunker-nudge));
 	right: 0;
 	z-index: var(--lexbunker-layer);
-	min-width: max-content;
+	width: max-content;
+	max-width: calc(100vw - 2 * var(--lexbunker-gap));
 	padding: var(--lexbunker-nudge);
 	background: var(--lexbunker-surface);
 	border: 1px solid var(--lexbunker-line);
@@ -294,10 +326,13 @@ body {
 	text-decoration: none;
 }
 
+/* Each thing to press in a menu or a list is as tall as a target, its words in its middle. */
 .lexbunker-menu button,
 .lexbunker-menu a {
-	display: block;
+	display: flex;
+	align-items: center;
 	width: 100%;
+	min-height: var(--lexbunker-target);
 	padding: var(--lexbunker-row-pad);
 	border-radius: var(--lexbunker-radius);
 	text-align: left;
@@ -314,7 +349,7 @@ body {
 	height: 1px;
 	margin: var(--lexbunker-nudge) 0;
 	border: 0;
-	background: var(--lexbunker-line);
+	background: var(--lexbunker-rule);
 }
 
 /* A first visit: one line, one button, where the list will be. */
@@ -433,7 +468,13 @@ body {
 	gap: var(--lexbunker-gap);
 }
 
-/* A button that reads as words, for a line too low for a button's box. */
+/* A button that reads as words, for a line too low for a button's box. One that stands by itself in a line is still as tall as a target; one among a message's own words is a link in running text. */
+.lexbunker-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--lexbunker-target);
+}
+
 .lexbunker-link,
 .lexbunker-message-link {
 	padding: 0;
@@ -502,7 +543,7 @@ body {
 	align-items: center;
 	gap: var(--lexbunker-gap);
 	padding: 0 var(--lexbunker-gap);
-	border-bottom: 1px solid var(--lexbunker-line);
+	border-bottom: 1px solid var(--lexbunker-rule);
 	font-variant-numeric: tabular-nums;
 }
 
@@ -566,7 +607,7 @@ body {
 	gap: var(--lexbunker-gap);
 	min-height: var(--lexbunker-status-height);
 	padding: 0 var(--lexbunker-gap);
-	border-top: 1px solid var(--lexbunker-line);
+	border-top: 1px solid var(--lexbunker-rule);
 	color: var(--lexbunker-quiet);
 	font-size: var(--lexbunker-small);
 	font-variant-numeric: tabular-nums;
@@ -606,7 +647,7 @@ body {
 	align-items: center;
 	height: var(--lexbunker-row-height);
 	padding: 0 var(--lexbunker-gap);
-	border-bottom: 1px solid var(--lexbunker-line);
+	border-bottom: 1px solid var(--lexbunker-rule);
 	white-space: nowrap;
 	overflow: hidden;
 	cursor: default;
@@ -713,6 +754,15 @@ body {
 	grid-template-rows: minmax(0, 1fr) auto;
 }
 
+/* With no paper in it the reader is a place kept, not a page: it has the page's ground, and no rule over a status line that says nothing. Its room is the same, so choosing a paper moves nothing. */
+.lexbunker-read:has(> .lexbunker-hint:not([hidden])) {
+	background: var(--lexbunker-page);
+}
+
+.lexbunker-read > .lexbunker-status:has(> .lexbunker-opened:empty) {
+	border-top-color: transparent;
+}
+
 /* The hint sits over the empty frame, in its middle, so choosing a paper moves nothing. */
 .lexbunker-hint {
 	position: absolute;
@@ -748,8 +798,10 @@ body {
 	background: var(--lexbunker-veil);
 }
 
+/* A heading may name a case, and a name's longest word may be wider than a narrow dialog: it breaks where it must. */
 .lexbunker-dialog h2 {
 	font-size: var(--lexbunker-heading);
+	overflow-wrap: anywhere;
 }
 
 .lexbunker-dialog h2,
@@ -779,7 +831,8 @@ body {
 }
 
 .lexbunker-crumbs button {
-	padding: 4px 0;
+	min-height: var(--lexbunker-target);
+	padding: 0;
 }
 
 /* The mark between two parts of the path is drawn only: its empty alternative keeps it out of the part's name for a screen reader. */
@@ -806,9 +859,11 @@ body {
 
 .lexbunker-folder {
 	display: flex;
+	align-items: center;
 	justify-content: space-between;
 	gap: var(--lexbunker-gap);
 	width: 100%;
+	min-height: var(--lexbunker-target);
 	padding: var(--lexbunker-row-pad);
 	text-align: left;
 }
@@ -829,11 +884,17 @@ body {
 	color: var(--lexbunker-flag);
 }
 
+/* A dialog's buttons: what closes it and, last, the one thing it is for, at the right; what is beside the point of it, at the left. */
 .lexbunker-dialog-row {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	justify-content: flex-end;
 	gap: var(--lexbunker-gap);
+}
+
+.lexbunker-dialog-aside {
+	margin-right: auto;
 }
 
 /* "Connect an agent…": the chooser's dialog with one box of a fixed size, which holds the button, then the settings in the button's place. The box is as tall as the settings' lines, so they show whole. */
@@ -844,6 +905,7 @@ body {
 	height: calc(var(--lexbunker-settings-lines) * var(--lexbunker-settings-leading) * var(--lexbunker-small) + 2 * var(--lexbunker-gap));
 	max-height: 50vh;
 	border: 1px solid var(--lexbunker-line);
+	border-radius: var(--lexbunker-radius);
 }
 
 .lexbunker-settings p {
@@ -894,9 +956,23 @@ body {
 	font-size: var(--lexbunker-small);
 }
 
-/* Who a message is from, before its subject. */
+/* A message has no count of pages, so its title has that column's room as well. */
+.lexbunker-row.is-mail .lexbunker-title {
+	grid-column: 3 / -1;
+}
+
+.lexbunker-row.is-mail .lexbunker-pages {
+	display: none;
+}
+
+/* Who a message is from, before its subject. A long name is cut short, so the subject, which tells one message from the next, is still read. */
 .lexbunker-title-text b {
+	display: inline-block;
+	max-width: min(var(--lexbunker-sender-width), 45%);
+	overflow: hidden;
 	font-weight: 600;
+	text-overflow: ellipsis;
+	vertical-align: bottom;
 }
 
 /* A message is read where a PDF is: the frame and the message share one place, over the status line. */
@@ -932,7 +1008,7 @@ body {
 .lexbunker-message-attached {
 	margin: calc(2 * var(--lexbunker-gap)) 0 0;
 	padding: var(--lexbunker-gap) 0 0;
-	border-top: 1px solid var(--lexbunker-line);
+	border-top: 1px solid var(--lexbunker-rule);
 	list-style: none;
 }
 
@@ -952,9 +1028,10 @@ body {
 	margin: calc(2 * var(--lexbunker-gap)) 0 0;
 }
 
-/* "Mail…": wider than the other dialogs, since a message found is a line of four things. */
+/* "Mail…": the wide dialog, since a message found is a line of four things. What stands around its list is taller than in the other dialogs: what is asked, and two notes. */
 .lexbunker-mail {
-	--lexbunker-dialog-width: 900px;
+	--lexbunker-dialog-width: var(--lexbunker-dialog-wide);
+	--lexbunker-list-around: 36rem;
 }
 
 /* What is asked: the address on a line of its own, then which places count and the days, then the button. */
@@ -981,7 +1058,7 @@ body {
 }
 
 .lexbunker-mail > .lexbunker-found {
-	flex: 0 1 var(--lexbunker-folders-height);
+	flex: 0 1 var(--lexbunker-list-tall);
 	height: auto;
 	min-height: calc(3 * var(--lexbunker-row-height));
 	max-height: none;
@@ -997,7 +1074,6 @@ body {
 	flex-wrap: wrap;
 	gap: var(--lexbunker-gap);
 	align-items: center;
-	margin-right: auto;
 }
 
 .lexbunker-mail-update label {
@@ -1005,6 +1081,15 @@ body {
 	gap: var(--lexbunker-nudge);
 	align-items: center;
 	color: var(--lexbunker-quiet);
+}
+
+/* A tick box is pressed by its label, which is as tall as a target. */
+.lexbunker-mail-roles label,
+.lexbunker-mail-update label,
+.lexbunker-kept-row label,
+.lexbunker-kept-add label,
+.lexbunker-kept-auto {
+	min-height: var(--lexbunker-target);
 }
 
 /* The kept addresses: one line each, its roles after it, and a field that adds another. */
@@ -1024,11 +1109,11 @@ body {
 	align-items: center;
 }
 
+/* An address is read whole: it breaks onto a second line before any of it is lost. */
 .lexbunker-kept-address {
 	flex: 1 1 auto;
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	overflow-wrap: anywhere;
 }
 
 .lexbunker-kept-add .lexbunker-field {
@@ -1041,6 +1126,11 @@ body {
 	margin: 0;
 	padding: var(--lexbunker-nudge) var(--lexbunker-gap);
 	color: var(--lexbunker-quiet);
+}
+
+/* The first thing in the list's box stands off its top edge as far as a row's words do. */
+.lexbunker-kept-about {
+	padding-top: var(--lexbunker-gap);
 }
 
 .lexbunker-kept-auto {
@@ -1058,6 +1148,7 @@ body {
 
 .lexbunker-mail-roles {
 	display: flex;
+	align-items: center;
 	grid-column: 1 / -1;
 	gap: calc(2 * var(--lexbunker-gap));
 	margin: 0;
@@ -1092,11 +1183,12 @@ body {
  * The messages found. Its height is fixed, so three messages or three hundred
  * move nothing. The list is one grid and each message a line of it, so when,
  * who, what and the flag stand under one another whatever a line holds; the
- * last column is the room for a conversation's "Tick all".
+ * subject has the larger share, since who is a few names said over and over;
+ * the last column is the room for a conversation's "Tick all".
  */
 .lexbunker-found {
 	display: grid;
-	grid-template-columns: auto 16ch minmax(0, 1fr) minmax(0, 1fr) fit-content(10rem) auto;
+	grid-template-columns: auto var(--lexbunker-when-width) minmax(0, 2fr) minmax(0, 3fr) fit-content(10rem) auto;
 	align-content: start;
 	column-gap: var(--lexbunker-gap);
 	height: var(--lexbunker-folders-height);
@@ -1115,6 +1207,12 @@ body {
 	display: grid;
 	grid-template-columns: subgrid;
 	align-items: center;
+}
+
+/* A rule under each message but the last, as the papers have. */
+.lexbunker-found > .lexbunker-found-row:not(:last-child),
+.lexbunker-found > .lexbunker-found-thread:not(:last-child) {
+	border-bottom: 1px solid var(--lexbunker-rule);
 }
 
 .lexbunker-found-thread .lexbunker-found-row {
@@ -1182,7 +1280,7 @@ body {
 	color: var(--lexbunker-flag);
 }
 
-/* In a narrow window the dialog's lines stack: what is asked goes label and field, and a message found is its box beside when, who, what and its flag, one under another. */
+/* In a narrow window what is asked stacks: label and field, one pair to a line. */
 @media (max-width: 600px) {
 	.lexbunker-mail-ask {
 		grid-template-columns: auto minmax(0, 1fr);
@@ -1206,7 +1304,10 @@ body {
 	.lexbunker-mail-roles legend {
 		flex-basis: 100%;
 	}
+}
 
+/* A message found is six things on a line, which need more room than what is asked: below this its line is its box beside when, who, what and its flag, one under another. */
+@media (max-width: 800px) {
 	.lexbunker-found {
 		display: block;
 	}
@@ -1324,7 +1425,7 @@ body {
 	}
 }
 
-/* The line beside the mark: a button that reads as words. It keeps one width whatever it says, so the bar beside it stays where it is as the words change, and is cut short where they do not fit. 24ch lets the bar keep one row in a 1000px window with a case name of ordinary length. */
+/* The line beside the mark: a button that reads as words. It keeps one width whatever it says, so the bar beside it stays where it is as the words change, and is cut short where they do not fit. The width is the window's to set and never the words': 27ch, which holds "Your agent last read 2 hours ago", where the line first shows, and up to 36ch, which holds the longest thing it says while nothing is being read, in a window with the room. */
 .lexbunker-agent-line {
 	width: var(--lexbunker-agent-line);
 	padding: 0;
@@ -1356,17 +1457,26 @@ body {
 	color: var(--lexbunker-ink);
 }
 
-/* "What your agent has read": the dialog with one list of a fixed height, which alone scrolls. */
+/* "What your agent has read": the wide dialog, with one list whose height the window sets, which alone scrolls. */
 .lexbunker-reads {
-	--lexbunker-dialog-width: 720px;
+	--lexbunker-dialog-width: var(--lexbunker-dialog-wide);
+}
+
+/* How many lines there are, over the list: most of them are out of sight below it. */
+.lexbunker-dialog .lexbunker-reads-count {
+	margin: 0 0 var(--lexbunker-nudge);
+	color: var(--lexbunker-quiet);
+	font-size: var(--lexbunker-small);
+	font-variant-numeric: tabular-nums;
 }
 
 .lexbunker-reads-box {
-	height: var(--lexbunker-folders-height);
-	max-height: 50vh;
+	height: var(--lexbunker-list-tall);
 	margin-bottom: var(--lexbunker-gap);
 	border: 1px solid var(--lexbunker-line);
+	border-radius: var(--lexbunker-radius);
 	overflow-y: auto;
+	scrollbar-gutter: stable;
 }
 
 .lexbunker-reads-list {
@@ -1375,37 +1485,47 @@ body {
 	list-style: none;
 }
 
-/* When, what, and which case, each under the one above it. */
+/* A line is as a paper's row is: one line of one height, when and then what in the list's own type, and a rule under it. The case is said only of a line that is about another case than the open one. */
 .lexbunker-reads-row {
 	display: grid;
-	grid-template-columns: 15ch minmax(0, 1fr) minmax(0, 18ch);
+	grid-template-columns: var(--lexbunker-when-width) minmax(0, 1fr) auto;
 	gap: var(--lexbunker-gap);
-	align-items: baseline;
-	padding: var(--lexbunker-nudge) var(--lexbunker-gap);
-	border-bottom: 1px solid var(--lexbunker-line);
+	align-items: center;
+	/* The rule is under the line, not taken out of it: the button in a line is a whole target tall. */
+	box-sizing: content-box;
+	min-height: var(--lexbunker-row-height);
+	padding: 0 var(--lexbunker-gap);
+	border-bottom: 1px solid var(--lexbunker-rule);
+}
+
+.lexbunker-reads-row:last-child {
+	border-bottom: 0;
 }
 
 .lexbunker-reads-when,
 .lexbunker-reads-case {
 	color: var(--lexbunker-quiet);
-	font-size: var(--lexbunker-small);
 	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
 }
 
 .lexbunker-reads-case {
+	max-width: var(--lexbunker-other-case-width);
+}
+
+/* What is too long for its line is cut short there and said whole in its tip, as a paper's title is. */
+.lexbunker-reads-what,
+.lexbunker-read-link,
+.lexbunker-reads-case {
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.lexbunker-reads-what,
+/* A page the agent read: a button that reads as words and opens the page. It is as tall as its line, which is a target's height. */
 .lexbunker-read-link {
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
-
-/* A page the agent read: a button that reads as words and opens the page. */
-.lexbunker-read-link {
+	align-self: stretch;
 	padding: 0;
 	border: 0;
 	background: none;
@@ -1417,6 +1537,10 @@ body {
 
 .lexbunker-read-link:hover {
 	text-decoration: underline;
+}
+
+.lexbunker-read-link:focus-visible {
+	outline-offset: calc(-1 * var(--lexbunker-outline-width));
 }
 
 .lexbunker-dialog .lexbunker-reads-none {
@@ -1445,29 +1569,41 @@ body {
 	}
 }
 
+/* In a narrow window a line is when, then what in as many lines as it needs, then the other case when there is one. */
 @media (max-width: 600px) {
 	.lexbunker-reads-row {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0;
+		padding: var(--lexbunker-nudge) var(--lexbunker-gap);
+	}
+
+	.lexbunker-reads-when,
+	.lexbunker-reads-case {
+		font-size: var(--lexbunker-small);
+	}
+
+	.lexbunker-reads-what,
+	.lexbunker-read-link {
+		overflow: visible;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.lexbunker-read-link {
+		min-height: var(--lexbunker-target);
+	}
+
+	.lexbunker-reads-case:empty {
+		display: none;
 	}
 }
 
-/* Where the two panes cannot sit side by side (the list's least width and the paper), the page is one column that scrolls: the bar wraps, then the list, then the paper, each as tall as the window leaves room for. The em is the reader's own text size, so a larger one stacks sooner. */
-@media (max-width: 40em) {
+/* Where the two panes cannot sit side by side (the list's least width, and a paper wide enough to read), the page is one column that scrolls: the bar, then the list, then the paper, each as tall as the window leaves room for. The em is the reader's own text size, so a larger one stacks sooner. */
+@media (max-width: 52em) {
 	.lexbunker {
 		height: auto;
 		min-height: 100vh;
 		grid-template-rows: auto auto;
-	}
-
-	/* The bar is rows in the order the keyboard meets them, so neither field squeezes the other: the case beside the mark, as wide as the row leaves; search across the whole width, its words in full; then Mail and the menu. */
-	.lexbunker-case {
-		flex: 1 1 calc(100% - var(--lexbunker-mark-size) - var(--lexbunker-gap));
-		max-width: none;
-	}
-
-	.lexbunker-search-wrap {
-		flex-basis: 100%;
 	}
 
 	.lexbunker-panes {
@@ -1482,6 +1618,18 @@ body {
 
 	.lexbunker-read {
 		grid-area: 2 / 1;
+	}
+}
+
+/* Narrower still, the bar is rows in the order the keyboard meets them, so neither field squeezes the other: the case beside the mark, as wide as the row leaves; search across the whole width, its words in full; then Mail and, at the row's end, the menu. */
+@media (max-width: 40em) {
+	.lexbunker-case {
+		flex: 1 1 calc(100% - var(--lexbunker-mark-size) - var(--lexbunker-gap));
+		max-width: none;
+	}
+
+	.lexbunker-search-wrap {
+		flex-basis: 100%;
 	}
 }
 

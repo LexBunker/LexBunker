@@ -6,13 +6,13 @@ The papers of a court case kept on this site, and the mail a person chose to add
 
 |  |  |
 | --- | --- |
-| Server | LexBunker 0.1.0 |
+| Server | LexBunker 0.1.1 |
 | Endpoint | `https://example.test/wp-json/lexbunker/mcp` |
 | Permission | `lexbunker_can_read()`. Who may read a case: someone signed in who can edit posts, or the command line. |
 
 ## lexbunker-case-status
 
-Where a case stands: how many papers are on file, the first and last filing, the last order, document numbers missing from the folder, pages nothing could read, and how many mail messages have been added to the case. Start here. On a site that holds several cases, leave `case` out and the answer is the cases themselves, each with its name and how many papers it has.
+Where a case stands: how many papers are on file, the first and last filing, the last order, document numbers missing from the folder (`missing_on_file` says how many of them the case still knows something of, from the court's Document List or a message in its mail: ask the document or cite tool for those), pages nothing could read, and how many mail messages have been added to the case. Start here. On a site that holds several cases, leave `case` out and the answer is the cases themselves, each with its name and how many papers it has.
 
 Known to WordPress as the ability `lexbunker/case-status` ("Case status").
 
@@ -55,7 +55,7 @@ Answered by `lexbunker_tool_case_status()`.
 
 ## lexbunker-search
 
-Papers whose title uses the words, then every page that uses all of them, each with its citation, page number and the passage as written. Mail added to the case is searched too: a message is found by its subject, by who it is from and to, and by its words, and comes with `file`, the name to open it by.
+Papers whose title uses the words, then every page that uses all of them, best first, each with its citation, page number and the passage as written around the match. Words in double quotes are an exact phrase, matched across line breaks and hyphenated line ends; without quotes, a page holding the words as one phrase ranks first, then one holding them close together, then one holding them anywhere. Mail added to the case is searched too: a message is found by its subject, by who it is from and to, and by its words, and comes with `file`, the name to open it by.
 
 Known to WordPress as the ability `lexbunker/search` ("Search").
 
@@ -63,19 +63,20 @@ Known to WordPress as the ability `lexbunker/search` ("Search").
 
 | Input | Type | Required | Default | What it is |
 | --- | --- | --- | --- | --- |
-| `query` | string | yes |  | Words to find. A page must contain all of them. |
+| `query` | string | yes |  | Words to find. A page must contain all of them. Put words in double quotes to find them only as that exact phrase. |
 | `case` | string |  |  | Which case: its name, case number or slug. Leave out when the site holds one case. |
 
 ### Answers with
 
-The answer holds `titles`, the papers whose title uses the words, each as
-lexbunker_tool_row() gives it; `passages`, the pages that use them, at
+The answer holds `titles`, the papers whose title holds the words, each as
+lexbunker_tool_row() gives it; `passages`, the pages that hold them, at
 most LEXBUNKER_SEARCH_LIMIT, each with its `cite` pinned to the page, the
 paper's `title`, `filed` and `motion`, the `page`, the `passage` as
-written around the first word, and `paper`, the paper's id; and `more`,
-true when more pages use the words than were returned. A passage on a
-page of a transcript that reads by line also has `transcript`
-(lexbunker_tool_lines()), citing the first line that uses the first word.
+written around the place the page holds them best, `marks`, the words found
+there as the passage has them, and `paper`, the paper's id; and `more`,
+true when more pages hold them than were returned. A passage on a page of
+a transcript that reads by line also has `transcript`
+(lexbunker_tool_lines()), citing the first line of what was found.
 A passage of a mail message is cited as the message is, with `file`, the
 name the document tool opens it by; one of a PDF that came with a message
 has `attached_to`, how that message is cited (lexbunker_tool_mail()).
@@ -91,7 +92,7 @@ Answered by `lexbunker_tool_search()`.
 
 ## lexbunker-document
 
-One page of one paper, word for word, with how many pages the paper has. read_by says whose words are quoted: text is the court's own, ocr is OCR's reading of a scan, edited is a person's correction of that reading, none means the page was not read. The transcript of a hearing is found by its day with the timeline tool; on a page of one that reads by line, `transcript` gives the page's own number and how to cite it by page and line.
+One page of one paper, word for word, with how many pages the paper has. read_by says whose words are quoted: text is the court's own, ocr is OCR's reading of a scan, edited is a person's correction of that reading, none means the page was not read. The transcript of a hearing is found by its day with the timeline tool; on a page of one that reads by line, `transcript` gives the page's own number and how to cite it by page and line. For a number the folder does not hold, the answer is an error that says what the case still knows of it (the court's Document List, or a message in the mail that names it, each with its source) and that the paper must be downloaded from the court and added to the folder.
 
 Known to WordPress as the ability `lexbunker/document` ("Document").
 
@@ -126,7 +127,7 @@ Answered by `lexbunker_tool_document()`.
 
 ## lexbunker-timeline
 
-What was filed, heard and written between two days, oldest first. Each row is a `filing`, a numbered paper on the day it was filed; a `hearing`, a transcript on the day its cover says the hearing was held; or `mail`, a message a person added to the case, on the day it was sent, cited by who it is from and to, and read with the document tool by its `file`. A hearing is listed once; `also` names the other papers that hold a transcript of it. To find the transcript of a hearing, ask for its day and read the paper its row cites with the document tool. Leave both days out for the whole case.
+What was filed, heard and written between two days, oldest first. Each row is a `filing`, a numbered paper on the day it was filed; a `hearing`, a transcript on the day its cover says the hearing was held, or where its cover writes no day, the day its file is named for, with `dated` saying which (`cover` or `name`); or `mail`, a message a person added to the case, on the day it was sent, cited by who it is from and to, and read with the document tool by its `file`. A hearing is listed once; `also` names the other papers that hold a transcript of it. To find the transcript of a hearing, ask for its day and read the paper its row cites with the document tool. Leave both days out for the whole case.
 
 Known to WordPress as the ability `lexbunker/timeline` ("Timeline").
 
@@ -143,7 +144,9 @@ Known to WordPress as the ability `lexbunker/timeline` ("Timeline").
 The answer holds `rows`, at most LEXBUNKER_TIMELINE_LIMIT, each a paper as
 lexbunker_tool_row() gives it with two things before: `date`, the day the
 row is listed on, and `event`, which is `filing`, `hearing` or `mail`; a hearing
-found in more than one paper has `also`, how each of the others is cited;
+has `dated`, `cover` or `name` for where its day was read (a cover that
+writes no day leaves the day its file is named for, lexbunker_keep_transcript()),
+and one found in more than one paper `also`, how each of the others is cited;
 and `more`, true when the span holds more than were returned.
 
 Answered by `lexbunker_tool_timeline()`.
@@ -157,7 +160,7 @@ Answered by `lexbunker_tool_timeline()`.
 
 ## lexbunker-cite
 
-The citation for papers, written the way the court writes it; a mail message, named by its `file`, is cited by who it is from and to, its day and its subject. A passage of a transcript is cited by page and line: give the PDF `page` and the `line` (and `last_line`), and `transcript` is "Tr. 12:7-15", to the number the reporter printed on the page.
+The citation for papers, written the way the court writes it; a mail message, named by its `file`, is cited by who it is from and to, its day and its subject. A passage of a transcript is cited by page and line: give the PDF `page` and the `line` (and `last_line`), and `transcript` is "Tr. 12:7-15", to the number the reporter printed on the page. For a number the folder does not hold, the entry has an empty `cite` and an `error` (and `not_in_folder`) saying what the case still knows of it, from the court's Document List or a message in the mail, each marked with its source.
 
 Known to WordPress as the ability `lexbunker/cite` ("Cite").
 
@@ -195,7 +198,7 @@ Answered by `lexbunker_tool_cite()`.
 
 ## lexbunker-emails
 
-The mail messages a person added to the case, oldest first, found by who is on them, the days, whether they have a file attached, and the words in them. Each row has who it is from, to, cc and bcc (every person, a name and an address), its thread_id, whether its parent is missing from the case, whether it was answered (reply_status: replied, no_reply_on_file or unknown, with the reason), and its attachments (name, file, pages, text_readable). The answer starts with `total`. With `text`, a message is found by its subject, its body and the words of its attachments, and each row says where (`matched_in`); `unread_attachments` counts the attachments among the messages searched that have no words in the record, which were not searched, so a phrase missing from them is not known to be missing. This is only mail added to the case: to know whether the case holds all of an address's mail, use the email-coverage tool.
+The mail messages a person added to the case, oldest first, found by who is on them, the days, whether they have a file attached, and the words in them. Each row has who it is from, to, cc and bcc (every person, a name and an address), its thread_id, whether its parent is missing from the case, whether it was answered (reply_status: replied, no_reply_on_file or unknown, with the reason), and its attachments (name, file, pages, text_readable; `stored` is false for one that is only listed, and `not_stored` says why: not a PDF, or not downloaded in Mail). The answer starts with `total`. With `text`, a message is found by its subject, its body and the words of its attachments, and each row says where (`matched_in`); `unread_attachments` counts the attachments among the messages searched that have no words in the record, which were not searched, so a phrase missing from them is not known to be missing. This is only mail added to the case: to know whether the case holds all of an address's mail, use the email-coverage tool.
 
 Known to WordPress as the ability `lexbunker/emails` ("Mail messages").
 
@@ -232,7 +235,7 @@ Answered by `lexbunker_tool_emails()`.
 
 ## lexbunker-email-thread
 
-Every message of one conversation in the case, oldest first, in full: who is on each, what was attached, whether it was answered. `missing_parent` is true when the conversation has a message that answers one the case does not hold, so the case may lack earlier mail. Name the conversation by its `thread_id`, or by the `file` of any message in it.
+Every message of one conversation in the case, oldest first, in full: who is on each, what was attached, whether it was answered; an attachment that is listed but not kept has `stored` false and `not_stored` says why. `missing_parent` is true when the conversation has a message that answers one the case does not hold, so the case may lack earlier mail. Name the conversation by its `thread_id`, or by the `file` of any message in it.
 
 Known to WordPress as the ability `lexbunker/email-thread` ("Mail thread").
 
@@ -259,7 +262,7 @@ Answered by `lexbunker_tool_email_thread()`.
 
 ## lexbunker-email-coverage
 
-For each address the person has searched Mail for: how many messages Mail held (mailbox_matches, null when never counted: unknown is not zero), how many the case holds (messages_added), the gap between them, the day of the last message in the case, and when the person last looked through what Mail found (reviewed_at). Say there is nothing after a date only for an address with complete: true; any other row means the case may be missing mail. This tool does not read Mail; it reads what the person's own searches wrote down.
+For each address the person has searched Mail for: how many messages Mail held (mailbox_matches, null when never counted: unknown is not zero), how many the case holds (messages_added), the gap between them, the day of the last message in the case, `attachments_not_stored` (attachments of those messages that are only listed, so their contents are not in the case), and when the person last looked through what Mail found (reviewed_at). Say there is nothing after a date only for an address with complete: true; any other row means the case may be missing mail. This tool does not read Mail; it reads what the person's own searches wrote down.
 
 Known to WordPress as the ability `lexbunker/email-coverage` ("Mail coverage").
 

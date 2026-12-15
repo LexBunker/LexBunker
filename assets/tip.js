@@ -43,6 +43,9 @@ const hide = ( next = false ) => {
 	}
 };
 
+/** Puts away the tip that shows, and the one about to: for whatever opens a dialog over the thing the pointer is on, whose tip would otherwise come up over the dialog. */
+export const putAwayTip = () => hide();
+
 /** Shows a thing's tip against it: under it, or over it when there is no room under, and never past the window's edge. */
 const show = ( target, root ) => {
 	hide();

@@ -1971,7 +1971,7 @@ $check(
 			return 'March after the motion was filed came back as ' . wp_json_encode( $march ) . '.';
 		}
 		$row = $run( 'lexbunker/timeline', $case )['rows'][5];
-		return array( 'date', 'event', 'cite', 'number', 'title', 'filed', 'motion', 'pages' ) === array_keys( $row ) && null === $row['number'] && '' === $row['filed'] && 5 === $row['pages'] ? true : 'The trial\'s row is ' . wp_json_encode( $row ) . '.';
+		return array( 'date', 'event', 'dated', 'cite', 'number', 'title', 'filed', 'motion', 'pages' ) === array_keys( $row ) && null === $row['number'] && '' === $row['filed'] && 5 === $row['pages'] ? true : 'The trial\'s row is ' . wp_json_encode( $row ) . '.';
 	}
 );
 
@@ -2236,6 +2236,129 @@ $check(
 
 if ( ! is_wp_error( $heard ) ) {
 	lexbunker_forget_case( $heard['case'] );
+}
+
+/* ---- Transcripts saved loose, named by the day ---- */
+
+// The made-up case whose reporter's transcripts sit in a subfolder, one of them with its text laid down twice; removed from the record again once its checks have run.
+$loose = lexbunker_import_folder( '/cases/loose' );
+/** The reporter's copy of the hearing of 9 June, in the subfolder, its text laid down twice. The court filed the same hearing as document 2. */
+const SCORECARD_DOUBLED = '2031-06-09.pdf';
+/** The conference of 2 June, in the subfolder, whose cover writes no day. */
+const SCORECARD_NAMED = '06-02-2031 conference.pdf';
+
+$check(
+	'transcript-loose',
+	'Reading a case',
+	'A reporter\'s transcript saved loose in a subfolder is known, its doubled text layer is read once and by line, and a cover that writes no day leaves the day its file is named for, marked as the name\'s',
+	static function () use ( $loose ) {
+		if ( is_wp_error( $loose ) ) {
+			return $loose->get_error_message();
+		}
+		$said = array();
+		foreach ( lexbunker_papers( $loose['case'] ) as $paper ) {
+			$said[ $paper['number'] ?? $paper['file'] ] = array( $paper['kind'], $paper['hearing'], $paper['dated'] );
+		}
+		$expect = array(
+			1                 => array( '', '', '' ),
+			2                 => array( LEXBUNKER_KIND_TRANSCRIPT, '2031-06-09', 'cover' ),
+			SCORECARD_NAMED   => array( LEXBUNKER_KIND_TRANSCRIPT, '2031-06-02', 'name' ),
+			SCORECARD_DOUBLED => array( LEXBUNKER_KIND_TRANSCRIPT, '2031-06-09', 'cover' ),
+		);
+		ksort( $said );
+		ksort( $expect );
+		if ( $expect !== $said ) {
+			return 'Each paper\'s kind, hearing and where its day was read came back as ' . wp_json_encode( $said ) . '.';
+		}
+		$doubled = lexbunker_papers_by_file( $loose['case'], SCORECARD_DOUBLED )[0];
+		$page    = (string) lexbunker_page( $doubled['id'], 2 )['body'];
+		$lines   = lexbunker_transcript_page( $page );
+		if ( ! str_contains( $page, 'The legal bills were paid in full' ) || str_contains( $page, 'legal legal' ) || 2 !== ( $lines['page'] ?? null ) ) {
+			return 'The doubled page was kept as ' . wp_json_encode( array( substr( $page, 0, 160 ), $lines['page'] ?? null ) ) . '.';
+		}
+		return true;
+	}
+);
+
+$check(
+	'transcript-doubled',
+	'Reading a case',
+	'A text layer laid down twice, word by word, run by run or line by line, is found and kept once; ordinary repetition is not taken for it, and a page only partly doubled goes to OCR',
+	static function () {
+		$clean = array(
+			'2',
+			'EXAMPLE v. EXAMPLE',
+			'1 THE COURT: We are here on the motion for fees.',
+			'2 MR. DOE: The legal bills were paid in full',
+			'3 from the joint account in April, Your Honor.',
+			'4 THE COURT: Then the accounting will show it.',
+		);
+		$words  = static fn ( string $text ): array => preg_split( '/\s+/', trim( $text ) );
+		$twice  = static fn ( string $line ): string => implode( ' ', array_merge( ...array_map( static fn ( string $word ): array => array( $word, $word ), $words( $line ) ) ) );
+		$shapes = array(
+			// Each word beside its copy, the lines broken where a reader lost them.
+			'word by word' => implode( "\n", array_map( $twice, $clean ) ),
+			// Each line run into its copy, as the bundled parser reads a page drawn twice.
+			'run by run'   => implode( "\n", array_map( static fn ( string $line ): string => $line . $line, $clean ) ),
+			'line by line' => implode( "\n", array_merge( ...array_map( static fn ( string $line ): array => array( $line, $line ), $clean ) ) ),
+		);
+		foreach ( $shapes as $shape => $text ) {
+			$once = lexbunker_page_once( $text );
+			if ( $once['share'] < LEXBUNKER_UNDOUBLED_SHARE || $words( $once['text'] ) !== $words( implode( "\n", $clean ) ) ) {
+				return 'Doubled ' . $shape . ', the page was kept as ' . wp_json_encode( $once ) . '.';
+			}
+		}
+		$ordinary = array(
+			'a word said twice' => 'It was very very late, and the bills that had had no answer were paid that that same afternoon from the account.',
+			'a speaker again'   => "THE COURT: THE COURT: is how the reporter wrote it once.\n1 THE COURT: Good morning to all parties present here today.",
+			'a word index'      => "WORD INDEX\naccount 2:3, 2:3\nbills 2:2, 2:2\nfees 2:1\npaid 2:2\njoint 2:3",
+			'a ruled cover'     => "1 SUPREME COURT OF THE STATE OF NEW YORK\n2 COUNTY OF EXAMPLE\n3 ----------------------------------------X\n4 LEE EXAMPLE, Plaintiff,\n5 ----------------------------------------X",
+		);
+		foreach ( $ordinary as $what => $text ) {
+			if ( lexbunker_page_once( $text )['share'] >= LEXBUNKER_DOUBLED_SHARE || array( $text ) !== lexbunker_pages_once( array( $text ) ) ) {
+				return ucfirst( $what ) . ' was taken for a doubled text layer.';
+			}
+		}
+		// Three lines in four doubled: plainly doubled, and not surely undone.
+		$part = implode( "\n", array_map( static fn ( string $line, int $at ): string => 3 === $at % 4 ? $line : $twice( $line ), $clean, array_keys( $clean ) ) );
+		$read = lexbunker_pages_once( array( $part ) );
+		return array( '' ) === $read && lexbunker_is_thin( $read[0] ) ? true : 'A page partly doubled was kept as ' . wp_json_encode( $read ) . ', not left for OCR.';
+	}
+);
+
+$check(
+	'tool-timeline-loose',
+	'MCP tools',
+	'timeline lists a loose transcript as a hearing on its day, says when the day is the file name\'s, and lists the hearing found both loose and filed once, dated by the cover; cite gives the doubled copy by page and line',
+	static function () use ( $run, $loose ) {
+		if ( is_wp_error( $loose ) ) {
+			return $loose->get_error_message();
+		}
+		$case = array( 'case' => (string) $loose['case'] );
+		$rows = array_map( static fn ( array $row ): array => array( $row['date'], $row['event'], $row['dated'] ?? '', $row['cite'], $row['also'] ?? array() ), $run( 'lexbunker/timeline', $case )['rows'] );
+		$want = array(
+			array( '2031-05-01', 'filing', '', 'NYSCEF Doc. No. 1', array() ),
+			array( '2031-06-02', 'hearing', 'name', SCORECARD_NAMED, array() ),
+			array( '2031-06-09', 'hearing', 'cover', 'NYSCEF Doc. No. 2', array( SCORECARD_DOUBLED ) ),
+			array( '2031-06-30', 'filing', '', 'NYSCEF Doc. No. 2', array() ),
+		);
+		if ( $want !== $rows ) {
+			return 'The case came back as ' . wp_json_encode( $rows ) . '.';
+		}
+		$line = $run(
+			'lexbunker/cite',
+			$case + array(
+				'file' => SCORECARD_DOUBLED,
+				'page' => 2,
+				'line' => 2,
+			)
+		)['cites'][0];
+		return 'Tr. 2:2' === ( $line['transcript']['cite'] ?? '' ) ? true : 'cite gave the doubled copy\'s line as ' . wp_json_encode( $line ) . '.';
+	}
+);
+
+if ( ! is_wp_error( $loose ) ) {
+	lexbunker_forget_case( $loose['case'] );
 }
 
 /* ---- The command line ---- */
@@ -3105,6 +3228,10 @@ $check(
 // The tools that read the mail a case holds.
 require __DIR__ . '/lib/mail-tools-checks.php';
 require __DIR__ . '/lib/mail-update-checks.php';
+require __DIR__ . '/lib/missing-checks.php';
+
+// How search finds, ranks and quotes, on mail of its own.
+require __DIR__ . '/lib/search-checks.php';
 
 // The browser's half adds mail to the case it opens on, from the same store, made afresh.
 remove_filter( 'lexbunker_mail_store', $mail_store );

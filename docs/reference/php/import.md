@@ -385,7 +385,10 @@ function lexbunker_keep_transcript( int $paper_id, array $pages, bool $known = f
 Keeps on a paper what its pages say it is: on a court reporter's
 transcript its kind and the day of the hearing its cover gives
 (lexbunker_transcript_hearing_of(): none for several transcripts bound as
-one), and on any other paper neither. Asked when a paper is read, and again whenever
+one), or where its pages cannot say, the day its file's name gives, kept
+with `_lexbunker_heard_by` set to `name` so that it is never shown as the
+cover's (lexbunker_transcript_named_hearing()); and on any other paper
+none of these. Asked when a paper is read, and again whenever
 one of its scanned pages gets words (lexbunker_refresh_paper() in
 includes/ocr.php), since a scan says nothing until it is read.
 

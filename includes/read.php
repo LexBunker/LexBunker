@@ -41,23 +41,162 @@ function lexbunker_pdf_pages( string $path, bool $columns = false ): array {
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- poppler is a program; lexbunker_program() found it only where PHP may run one, and every argument is escaped.
 		exec( escapeshellarg( $pdftotext ) . ( $columns ? ' -layout' : '' ) . ' -enc UTF-8 ' . escapeshellarg( $path ) . ' - 2>/dev/null', $out, $failed );
 		if ( ! $failed ) {
-			$pages = explode( "\f", implode( "\n", $out ) );
-			// pdftotext ends every page with a form feed, so the last piece is empty.
-			if ( count( $pages ) > 1 && '' === trim( (string) end( $pages ) ) ) {
-				array_pop( $pages );
-			}
-			return array_map( 'trim', $pages );
+			// A page whose text layer was laid down twice is read again in the order it was written, where each line keeps its copy beside it.
+			return lexbunker_pages_once( lexbunker_form_feed_pages( $out ), static fn (): array => lexbunker_pdftotext_raw( $pdftotext, $path ) );
 		}
 	}
 	if ( class_exists( 'Smalot\\PdfParser\\Parser' ) ) {
 		try {
 			$pdf = ( new Smalot\PdfParser\Parser() )->parseFile( $path );
-			return array_map( static fn ( $page ): string => trim( (string) $page->getText() ), $pdf->getPages() );
+			// The bundled parser reads in the order the page was written already.
+			return lexbunker_pages_once( array_map( static fn ( $page ): string => trim( (string) $page->getText() ), $pdf->getPages() ) );
 		} catch ( Throwable $e ) {
 			return array();
 		}
 	}
 	return array();
+}
+
+/**
+ * The pages pdftotext printed, split at the form feed that ends each one.
+ *
+ * @param string[] $out The lines it printed.
+ * @return list<string>
+ */
+function lexbunker_form_feed_pages( array $out ): array {
+	$pages = explode( "\f", implode( "\n", $out ) );
+	// pdftotext ends every page with a form feed, so the last piece is empty.
+	if ( count( $pages ) > 1 && '' === trim( (string) end( $pages ) ) ) {
+		array_pop( $pages );
+	}
+	return array_map( 'trim', $pages );
+}
+
+/**
+ * The words on each page of a PDF in the order the page writes them
+ * (pdftotext's -raw), each line as it was written; empty when it fails.
+ *
+ * @param string $pdftotext The program's path.
+ * @param string $path      The PDF's path.
+ * @return list<string>
+ */
+function lexbunker_pdftotext_raw( string $pdftotext, string $path ): array {
+	$out = array();
+	// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- as in lexbunker_pdf_pages().
+	exec( escapeshellarg( $pdftotext ) . ' -raw -enc UTF-8 ' . escapeshellarg( $path ) . ' - 2>/dev/null', $out, $failed );
+	return $failed ? array() : lexbunker_form_feed_pages( $out );
+}
+
+/**
+ * The share of a page's letters and figures that stand in a stretch
+ * written twice in a row, at or above which its text layer was laid down
+ * twice: a program that drew the page's words twice, a little apart, or an
+ * OCR layer laid over print, gives every word or line twice ("legal legal
+ * bills. bills."). Ordinary text repeats a word now and then and a
+ * double letter often, and stays far below it.
+ */
+const LEXBUNKER_DOUBLED_SHARE = 0.5;
+
+/**
+ * The share of a doubled page's letters and figures that must stand in a
+ * pair for the page to be taken once: below it, what is left would still
+ * be twice in places, and the page is read by OCR instead.
+ */
+const LEXBUNKER_UNDOUBLED_SHARE = 0.95;
+
+/** The fewest letters and figures a page must hold to be found doubled: a page that says less is taken as it is. */
+const LEXBUNKER_DOUBLED_LEAST = 40;
+
+/** The longest stretch looked for twice in a row, in bytes: longer than a page's widest line. */
+const LEXBUNKER_DOUBLED_REACH = 240;
+
+/**
+ * Each page's words once. A page whose text is doubled
+ * (lexbunker_page_once()) is taken from the text read in the order the page
+ * was written, where each stretch is next to its copy, and kept once; or,
+ * when that cannot be done surely, given as no text, so that OCR reads it
+ * as it reads a page with no text layer.
+ *
+ * @param string[]      $pages   The words on each page, as read.
+ * @param callable|null $written What gives each page's words in the order the page wrote them; the pages as read when left out.
+ * @return list<string>
+ */
+function lexbunker_pages_once( array $pages, ?callable $written = null ): array {
+	$plain = null;
+	foreach ( $pages as $at => $page ) {
+		if ( lexbunker_page_once( $page )['share'] < LEXBUNKER_DOUBLED_SHARE ) {
+			continue;
+		}
+		$plain        = $plain ?? ( $written ? $written() : $pages );
+		$once         = lexbunker_page_once( (string) ( $plain[ $at ] ?? '' ) );
+		$pages[ $at ] = $once['share'] >= LEXBUNKER_UNDOUBLED_SHARE ? $once['text'] : '';
+	}
+	return $pages;
+}
+
+/**
+ * A page's text with every stretch written twice in a row kept once, and
+ * the share of its letters and figures that stood in such a pair
+ * (`share`, 0 for a page of fewer than LEXBUNKER_DOUBLED_LEAST).
+ *
+ * At each word it finds the longest stretch, up to LEXBUNKER_DOUBLED_REACH,
+ * that the text gives again straight after it, with only space or a line's
+ * end between: "THE COURT: THE COURT:" and "THE COURT:THE COURT:" are both
+ * "THE COURT:", and a figure run into its copy, "11", is "1". Only on a
+ * page that is doubled throughout does every stretch begin at a copy's
+ * start; on any other the share stays low, and its text is not used.
+ *
+ * @param string $text The words on the page.
+ * @return array{text: string, share: float}
+ */
+function lexbunker_page_once( string $text ): array {
+	$all = (int) preg_match_all( '/[\p{L}\p{N}]/u', $text );
+	if ( $all < LEXBUNKER_DOUBLED_LEAST ) {
+		return array(
+			'text'  => $text,
+			'share' => 0.0,
+		);
+	}
+	$n     = strlen( $text );
+	$once  = '';
+	$twice = 0;
+	$at    = 0;
+	while ( $at < $n ) {
+		$char = $text[ $at ];
+		if ( ctype_space( $char ) ) {
+			$once .= $char;
+			++$at;
+			continue;
+		}
+		$found = '';
+		// Its copy begins with the same byte: each place it does, farthest first, is tried.
+		$ends = array();
+		$from = strpos( $text, $char, $at + 1 );
+		while ( false !== $from && $from - $at <= LEXBUNKER_DOUBLED_REACH ) {
+			$ends[] = $from;
+			$from   = strpos( $text, $char, $from + 1 );
+		}
+		foreach ( array_reverse( $ends ) as $copy ) {
+			// Only space or a line's end may stand between the stretch and its copy.
+			$stretch = rtrim( substr( $text, $at, $copy - $at ) );
+			if ( 0 === substr_compare( $text, $stretch, $copy, strlen( $stretch ) ) ) {
+				$found = $stretch;
+				$at    = $copy + strlen( $stretch );
+				break;
+			}
+		}
+		if ( '' === $found ) {
+			$once .= $char;
+			++$at;
+			continue;
+		}
+		$once  .= $found;
+		$twice += 2 * (int) preg_match_all( '/[\p{L}\p{N}]/u', $found );
+	}
+	return array(
+		'text'  => $once,
+		'share' => min( 1.0, $twice / $all ),
+	);
 }
 
 /**
@@ -319,7 +458,7 @@ function lexbunker_program( string $name ): string {
  * its file is still the one that was read, the words OCR or a person gave
  * its scanned pages are kept as they are.
  */
-const LEXBUNKER_READER = '8';
+const LEXBUNKER_READER = '9';
 
 /** How far into a file its "%PDF-" header may sit: the format allows other bytes before it within this many. */
 const LEXBUNKER_PDF_HEADER_REACH = 1024;

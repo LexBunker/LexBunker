@@ -221,6 +221,59 @@ function lexbunker_transcript_hearing_of( array $pages ): string {
 }
 
 /**
+ * The day a file's name gives (yyyy-mm-dd), or '' when it gives none or more
+ * than one: "2031-03-10.pdf", "2031_03_10 hearing.pdf", "3-10-2031.pdf",
+ * "03.10.2031.pdf" or "March 10, 2031.pdf". The year is written in full and
+ * stands apart from any other figure, so "Doc 20310310.pdf" and "3-10-31.pdf"
+ * give none, and a date that is no real day is none. A name the court's
+ * system gave a download (lexbunker_read_name()) is read for its number, and
+ * gives no day.
+ *
+ * @param string $basename The file's name, without its folder.
+ */
+function lexbunker_named_day( string $basename ): string {
+	if ( null !== lexbunker_read_name( $basename ) ) {
+		return '';
+	}
+	$name = (string) preg_replace( '/\.pdf$/i', '', $basename );
+	$days = lexbunker_written_days( str_replace( '_', ' ', $name ) );
+	preg_match_all( '/(?<![\d.\-_])(\d{4})([\-_.])(\d{2})\2(\d{2})(?![\d.\-_]*\d)|(?<![\d.\-_])(\d{1,2})([\-_.])(\d{1,2})\6(\d{4})(?![\d.\-_]*\d)/', $name, $found, PREG_SET_ORDER );
+	foreach ( $found as $m ) {
+		list( $year, $month, $day ) = '' !== $m[1] ? array( $m[1], $m[3], $m[4] ) : array( $m[8], $m[5], $m[7] );
+		if ( checkdate( (int) $month, (int) $day, (int) $year ) ) {
+			$days[] = sprintf( '%04d-%02d-%02d', $year, $month, $day );
+		}
+	}
+	$days = array_values( array_unique( $days ) );
+	return 1 === count( $days ) ? $days[0] : '';
+}
+
+/**
+ * The day a transcript's file is named for (lexbunker_named_day()), taken
+ * as the day of its hearing only where its pages cannot say: its first page
+ * writes no day at all, no later page is a cover of its own (several
+ * transcripts bound as one), and it is not a deposition, which is no
+ * hearing. A cover that writes a day and names no judge, or writes two,
+ * has said what it can, and the name is not asked over it. '' otherwise.
+ *
+ * @param string[] $pages    The words on each page, first page first.
+ * @param string   $basename The file's name, without its folder.
+ */
+function lexbunker_transcript_named_hearing( array $pages, string $basename ): string {
+	$pages = array_values( $pages );
+	$cover = lexbunker_without_stamps( $pages[0] ?? '' );
+	if ( lexbunker_written_days( $cover ) || preg_match( '/\bDEPOSITION\b|\bEXAMINATION\s+BEFORE\s+TRIAL\b/i', lexbunker_unspaced( $cover ) ) ) {
+		return '';
+	}
+	foreach ( array_slice( $pages, 1 ) as $page ) {
+		if ( count( array_filter( lexbunker_transcript_cover( $page ) ) ) >= LEXBUNKER_TRANSCRIPT_COVER_SAYS ) {
+			return '';
+		}
+	}
+	return lexbunker_named_day( $basename );
+}
+
+/**
  * Every day written on a page, in the order written, each as yyyy-mm-dd:
  * "March 10, 2031", "Mar. 10th, 2031", "the 10th day of March, 2031" and
  * "3/10/2031". A date that is no real day is left out.

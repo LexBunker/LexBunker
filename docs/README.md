@@ -19,7 +19,7 @@ feature that serves none of these does not belong here.
 
 |  |  |
 | --- | --- |
-| Version | 0.1.0 |
+| Version | 0.1.1 |
 | Requires WordPress | 7.2 |
 | Requires PHP | 8.4 |
 | License | GPL-2.0-or-later |
@@ -57,6 +57,7 @@ feature that serves none of these does not belong here.
 | [includes/mail.php](reference/php/mail.md) | Mail in a case: the messages a person chose, kept as papers. |
 | [includes/mailbox.php](reference/php/mailbox.md) | A mailbox a person exported, read where it is: one `.mbox` file, one `.eml` file, or a folder that holds either, however deep. |
 | [includes/mime.php](reference/php/mime.md) | Reading a mail message as it was sent: its headers, the people it names, its words and what was attached. |
+| [includes/missing.php](reference/php/missing.md) | What a case knows of a paper it does not hold. |
 | [includes/nyscef.php](reference/php/nyscef.md) | NYSCEF's Document List: the court's own list of a case's papers. |
 | [includes/ocr.php](reference/php/ocr.md) | Scanned pages read in the reader's browser. |
 | [includes/pacer.php](reference/php/pacer.md) | PACER's Docket Report: a federal court's own list of a case's entries. |
@@ -64,6 +65,7 @@ feature that serves none of these does not belong here.
 | [includes/read.php](reference/php/read.md) | Reading a PDF: the words on each page, and what the court put on the file. |
 | [includes/reads.php](reference/php/reads.md) | What an agent has read: a line for each answer one of the tools gave over MCP, kept on this site so the person whose case it is can see what was asked for and when. |
 | [includes/record.php](reference/php/record.md) | The record: what WordPress keeps about a case. |
+| [includes/search.php](reference/php/search.md) | How the words a person or an agent searches for are found on a page and ranked, for the search tool and the explorer's search box alike (lexbunker_tool_search()). |
 | [includes/tools.php](reference/php/tools.md) | The tools an agent reads a case with, as WordPress abilities, and the MCP server that offers them at /wp-json/lexbunker/mcp. |
 | [includes/transcript.php](reference/php/transcript.md) | A court reporter's transcript: the record of a hearing or a trial, set in numbered lines so that any passage of it is cited by page and line. |
 | [includes/updates.php](reference/php/updates.md) | Updates from the plugin's GitHub releases, for a site that did not get the plugin from WordPress.org. |

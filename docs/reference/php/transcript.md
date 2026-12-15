@@ -193,6 +193,38 @@ one that is wrong for most of them.
 
 - `string[] $pages`: The words on each page, first page first.
 
+### lexbunker_named_day()
+
+```php
+function lexbunker_named_day( string $basename ): string
+```
+
+The day a file's name gives (yyyy-mm-dd), or '' when it gives none or more
+than one: "2031-03-10.pdf", "2031_03_10 hearing.pdf", "3-10-2031.pdf",
+"03.10.2031.pdf" or "March 10, 2031.pdf". The year is written in full and
+stands apart from any other figure, so "Doc 20310310.pdf" and "3-10-31.pdf"
+give none, and a date that is no real day is none. A name the court's
+system gave a download (lexbunker_read_name()) is read for its number, and
+gives no day.
+
+- `string $basename`: The file's name, without its folder.
+
+### lexbunker_transcript_named_hearing()
+
+```php
+function lexbunker_transcript_named_hearing( array $pages, string $basename ): string
+```
+
+The day a transcript's file is named for (lexbunker_named_day()), taken
+as the day of its hearing only where its pages cannot say: its first page
+writes no day at all, no later page is a cover of its own (several
+transcripts bound as one), and it is not a deposition, which is no
+hearing. A cover that writes a day and names no judge, or writes two,
+has said what it can, and the name is not asked over it. '' otherwise.
+
+- `string[] $pages`: The words on each page, first page first.
+- `string $basename`: The file's name, without its folder.
+
 ### lexbunker_written_days()
 
 ```php
