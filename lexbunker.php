@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name:       LexBunker
- * Plugin URI:        https://lexbunker.com/
+ * Plugin URI:        https://lexbunker.org/
  * Author:            LexBunker
- * Author URI:        https://lexbunker.com/
+ * Author URI:        https://lexbunker.org/
  * Description:       A court case's papers in one place: browse the files, search every page, and let an agent read them over MCP.
  * Version:           0.1.1
  * Requires at least: 7.2
