@@ -198,7 +198,7 @@ function lexbunker_mail_extract( int $case_id, string $folder, array $who = arra
 			if ( 'absent' === $one['state'] ) {
 				$rows[] = array(
 					'name'  => $one['name'],
-					'error' => __( 'Mail had not downloaded this attachment when the message was added. Open the message in Mail, remove it from the case and add it again.', 'lexbunker' ),
+					'error' => __( 'Mail had not downloaded this attachment when the message was added. Open the message in Mail so it downloads, then add the message again.', 'lexbunker' ),
 				) + $base;
 			}
 		}

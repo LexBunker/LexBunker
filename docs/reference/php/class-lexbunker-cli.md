@@ -241,6 +241,17 @@ unread pages the record holds.
 - `array $args`: Unused.
 - `array $assoc_args`: The format.
 
+### Lexbunker_CLI::mail_update()
+
+```php
+private function mail_update( array $case, array $assoc_args ): void
+```
+
+Prints what `mail --update` did for each address kept for the case, and the totals.
+
+- `array $case`: The case.
+- `array $assoc_args`: The `address`, `mailbox` and `skip-automated` given.
+
 ### Lexbunker_CLI::attachments()
 
 ```php

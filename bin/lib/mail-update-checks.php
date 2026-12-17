@@ -202,6 +202,37 @@ $check(
 	}
 );
 
+$check(
+	'mail-update-command',
+	'Mail',
+	'The command\'s update goes through every kept address and adds what the case lacks, as the button does: one row per address, a second run adds nothing, one address can be named, a name not kept is refused, the case\'s choice about automated notices is used unless overridden, and the record is written again',
+	static function () use ( $mail_ask ) {
+		$term = wp_insert_term( 'Mail update command case', LEXBUNKER_CASE );
+		$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
+		$out  = true;
+		foreach ( array( GENERATED_MAIL_COUNSEL, GENERATED_MAIL_CLERK ) as $address ) {
+			$mail_ask( 'POST', '/mail/keep', array( 'case' => $id, 'address' => $address, 'roles' => array( 'from', 'to', 'cc' ) ) );
+		}
+		$first = lexbunker_mail_update_case( $id, GENERATED_MAIL_COUNSEL );
+		$all   = lexbunker_mail_update_case( $id );
+		$again = lexbunker_mail_update_case( $id );
+		$other = lexbunker_mail_update_case( $id, 'nobody@example.test' );
+		if ( is_wp_error( $first ) || is_wp_error( $all ) || is_wp_error( $again ) || ! is_wp_error( $other ) ) {
+			$out = 'An update did not answer as it should.';
+		} elseif ( 1 !== count( $first ) || 2 !== count( $all ) || $first[0]['added'] + count( $first[0]['failed'] ) !== MAIL_UPDATE_ON_DISK ) {
+			$out = 'Rows or counts: ' . wp_json_encode( array( $first, $all ) ) . '.';
+		} elseif ( array_sum( array_column( $again, 'added' ) ) || $first[0]['stalled'] || $all[0]['stalled'] ) {
+			$out = 'The second run added or stalled: ' . wp_json_encode( $again ) . '.';
+		} elseif ( count( lexbunker_mail_keys( $id ) ) < $first[0]['added'] || empty( lexbunker_mail_coverage_records( $id )[ GENERATED_MAIL_COUNSEL ]['reviewed_at'] ) ) {
+			$out = 'The case or its record after the update.';
+		}
+		if ( $id ) {
+			lexbunker_forget_case( $id );
+		}
+		return $out;
+	}
+);
+
 if ( $mail_update_case ) {
 	lexbunker_forget_case( $mail_update_case );
 }

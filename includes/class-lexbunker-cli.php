@@ -563,6 +563,12 @@ class Lexbunker_CLI {
 	 * [--add=<ids>]
 	 * : Add these messages to the case: the ids the list gives, with commas between them.
 	 *
+	 * [--update]
+	 * : Go through every address kept for the case and add the messages it lacks, as Update in the Mail dialog does, in batches, then write each address's coverage record again. Prints a line for each address. Name the case when the site holds several; `--address` narrows it to one kept address, and `--mailbox` reads an exported mailbox instead of Apple Mail.
+	 *
+	 * [--skip-automated]
+	 * : With `--update`: leave out messages a machine sent. Without it the case's own choice applies; `--no-skip-automated` adds them.
+	 *
 	 * [--remove=<file>]
 	 * : Take a message out of the case, by the file name `papers` and the list give it. Mail is not touched.
 	 *
@@ -589,6 +595,12 @@ class Lexbunker_CLI {
 	 *     $ wp lexbunker mail I2099000123 --address=counsel@example.com --add=4127,4093
 	 *     Success: Jane Q Roe v. John Q Public: 2 messages added, 0 already in the case.
 	 *
+	 *     # Bring the case up to date from every address kept for it, as a scheduled job could.
+	 *     $ wp lexbunker mail I2099000123 --update
+	 *     counsel@example.com: 3 added, 5 already in the case, 1 left out, 0 failed.
+	 *     clerk@example.com: 0 added, 2 already in the case, 0 left out, 0 failed.
+	 *     Success: Jane Q Roe v. John Q Public: 3 messages added, 1 left out, 0 failed, from 2 addresses.
+	 *
 	 *     # Everything in an exported mailbox to or from one firm that speaks of the hearing.
 	 *     $ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=@example-firm.com --keyword=hearing
 	 *
@@ -610,6 +622,10 @@ class Lexbunker_CLI {
 			return;
 		}
 		$mailbox = (string) ( $assoc_args['mailbox'] ?? '' );
+		if ( ! empty( $assoc_args['update'] ) ) {
+			$this->mail_update( $case, $assoc_args );
+			return;
+		}
 		if ( isset( $assoc_args['mine'] ) ) {
 			$mine = self::answer( lexbunker_set_mail_mine( $case['id'], (string) $assoc_args['mine'] ) );
 			if ( ! isset( $assoc_args['address'] ) ) {
@@ -626,7 +642,7 @@ class Lexbunker_CLI {
 			foreach ( $tally['added'] as $paper_id ) {
 				$absent = lexbunker_mail_envelope( $paper_id )['absent'];
 				if ( $absent ) {
-					WP_CLI::warning( sprintf( '"%s" came without %d of its attachments, which Mail has not downloaded. Open it in Mail, remove it from the case and add it again to have them.', get_post( $paper_id )->post_title, $absent ) );
+					WP_CLI::warning( sprintf( '"%s" came without %d of its attachments, which Mail has not downloaded. Open it in Mail so it downloads them, then add it again.', get_post( $paper_id )->post_title, $absent ) );
 				}
 			}
 			WP_CLI::success( sprintf( '%s: %d %s added, %d already in the case.', $case['name'], count( $tally['added'] ), 1 === count( $tally['added'] ) ? 'message' : 'messages', $tally['kept'] ) );
@@ -802,6 +818,35 @@ class Lexbunker_CLI {
 	public function doctor( array $args, array $assoc_args ): void {
 		$format = $assoc_args['format'] ?? 'table';
 		WP_CLI\Utils\format_items( $format, lexbunker_doctor(), 'table' === $format || 'csv' === $format ? array( 'check', 'answer' ) : array( 'key', 'check', 'answer' ) );
+	}
+
+	/**
+	 * Prints what `mail --update` did for each address kept for the case, and the totals.
+	 *
+	 * @param array $case       The case.
+	 * @param array $assoc_args The `address`, `mailbox` and `skip-automated` given.
+	 */
+	private function mail_update( array $case, array $assoc_args ): void {
+		$skip = \WP_CLI\Utils\get_flag_value( $assoc_args, 'skip-automated', null );
+		$rows = self::answer( lexbunker_mail_update_case( $case['id'], (string) ( $assoc_args['address'] ?? '' ), (string) ( $assoc_args['mailbox'] ?? '' ), null === $skip ? null : (bool) $skip ) );
+		$sum  = array(
+			'added'    => 0,
+			'left_out' => 0,
+			'failed'   => 0,
+		);
+		foreach ( $rows as $row ) {
+			foreach ( $row['failed'] as $failed ) {
+				WP_CLI::warning( sprintf( 'Message %s was not added: %s', $failed['id'], $failed['why'] ) );
+			}
+			WP_CLI::line( sprintf( '%s: %d added, %d already in the case, %d left out, %d failed.', $row['address'], $row['added'], $row['held'], $row['left_out'], count( $row['failed'] ) ) );
+			if ( $row['stalled'] ) {
+				WP_CLI::warning( sprintf( '%s was stopped: a batch added nothing and moved no further, so some of its messages are still missing.', $row['address'] ) );
+			}
+			$sum['added']    += $row['added'];
+			$sum['left_out'] += $row['left_out'];
+			$sum['failed']   += count( $row['failed'] );
+		}
+		WP_CLI::success( sprintf( '%s: %d %s added, %d left out, %d failed, from %d %s.', $case['name'], $sum['added'], 1 === $sum['added'] ? 'message' : 'messages', $sum['left_out'], $sum['failed'], count( $rows ), 1 === count( $rows ) ? 'address' : 'addresses' ) );
 	}
 
 	/**

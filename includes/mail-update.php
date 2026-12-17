@@ -95,8 +95,23 @@ function lexbunker_route_mail_saved( WP_REST_Request $request ): array {
  * @param WP_REST_Request $request The request, with the `case`, `address`, `mailbox`, `skip_automated` and `offset`.
  */
 function lexbunker_route_mail_update( WP_REST_Request $request ) {
-	$case_id = (int) $request['case'];
-	$address = strtolower( trim( (string) $request['address'] ) );
+	return lexbunker_mail_update_batch( (int) $request['case'], (string) $request['address'], (string) $request['mailbox'], (bool) $request['skip_automated'], (int) $request['offset'] );
+}
+
+/**
+ * Adds one batch of the messages a case lacks for one saved address; the
+ * route and `wp lexbunker mail --update` both do it here, and the answer is
+ * the route's (see lexbunker_route_mail_update()).
+ *
+ * @param int    $case_id The case.
+ * @param string $address One of the addresses kept for the case.
+ * @param string $mailbox The exported mailbox to look in, or '' for Apple Mail.
+ * @param bool   $skip    Whether to leave out messages a machine sent.
+ * @param int    $offset  How many of the messages the case lacks were left out or failed in earlier batches.
+ * @return array|WP_Error
+ */
+function lexbunker_mail_update_batch( int $case_id, string $address, string $mailbox, bool $skip, int $offset ) {
+	$address = strtolower( trim( $address ) );
 	$record  = lexbunker_mail_coverage_records( $case_id )[ $address ] ?? null;
 	if ( ! get_term( $case_id, LEXBUNKER_CASE ) instanceof WP_Term ) {
 		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
@@ -105,7 +120,7 @@ function lexbunker_route_mail_update( WP_REST_Request $request ) {
 		return new WP_Error( 'lexbunker_mail_unsaved', __( 'That address is not kept for this case, so Update does not look for it.', 'lexbunker' ), array( 'status' => 400 ) );
 	}
 	$roles   = $record['roles'] ? $record['roles'] : LEXBUNKER_MAIL_ROLES;
-	$mailbox = trim( (string) $request['mailbox'] );
+	$mailbox = trim( $mailbox );
 	$who     = lexbunker_mail_who( $address );
 	$found   = is_wp_error( $who ) ? $who : ( '' === $mailbox
 		? lexbunker_mail_find( $address, $roles )
@@ -123,9 +138,7 @@ function lexbunker_route_mail_update( WP_REST_Request $request ) {
 			$new[] = $message['id'];
 		}
 	}
-	$offset = (int) $request['offset'];
 	$batch  = array_slice( $new, $offset, LEXBUNKER_MAIL_BATCH );
-	$skip   = (bool) $request['skip_automated'];
 	$tally  = array(
 		'added'    => array(),
 		'kept'     => 0,
@@ -168,4 +181,53 @@ function lexbunker_route_mail_update( WP_REST_Request $request ) {
 		'more'     => $more,
 		'papers'   => $papers,
 	);
+}
+
+/**
+ * Updates a case from the addresses kept for it, as Update does for each in
+ * turn: batch after batch until the address has nothing more to add. An
+ * address whose batch adds nothing and moves the offset not at all is
+ * stopped (`stalled`), so a message that can be neither added nor passed
+ * over cannot hold the loop.
+ *
+ * @param int         $case_id The case.
+ * @param string      $only    One kept address to update, or '' for all of them.
+ * @param string      $mailbox The exported mailbox to look in, or '' for Apple Mail.
+ * @param bool|null   $skip    Whether to leave out messages a machine sent; null for the case's saved choice.
+ * @return list<array{address: string, added: int, held: int, left_out: int, failed: list<array{id: string, why: string}>, stalled: bool}>|WP_Error
+ */
+function lexbunker_mail_update_case( int $case_id, string $only = '', string $mailbox = '', ?bool $skip = null ) {
+	$skip  ??= lexbunker_mail_keep_settings( $case_id )['skip_automated'];
+	$only    = strtolower( trim( $only ) );
+	$kept    = array_column( lexbunker_mail_kept_addresses( $case_id ), 'address' );
+	$wanted  = '' === $only ? $kept : array_values( array_intersect( $kept, array( $only ) ) );
+	if ( ! $wanted ) {
+		return new WP_Error( 'lexbunker_mail_unsaved', '' === $only ? __( 'No address is kept for this case, so there is nothing to update.', 'lexbunker' ) : __( 'That address is not kept for this case, so Update does not look for it.', 'lexbunker' ), array( 'status' => 400 ) );
+	}
+	$out = array();
+	foreach ( $wanted as $address ) {
+		$row    = array(
+			'address'  => $address,
+			'added'    => 0,
+			'held'     => 0,
+			'left_out' => 0,
+			'failed'   => array(),
+			'stalled'  => false,
+		);
+		$offset = 0;
+		do {
+			$batch = lexbunker_mail_update_batch( $case_id, $address, $mailbox, $skip, $offset );
+			if ( is_wp_error( $batch ) ) {
+				return $batch;
+			}
+			$row['added']    += $batch['added'];
+			$row['held']     += $batch['held'] + $batch['kept'];
+			$row['left_out'] += $batch['left_out'];
+			$row['failed']    = array_merge( $row['failed'], $batch['failed'] );
+			$row['stalled']   = $batch['more'] && 0 === $batch['added'] && 0 === $batch['kept'] && $batch['next'] === $offset;
+			$offset           = $batch['next'];
+		} while ( $batch['more'] && ! $row['stalled'] );
+		$out[] = $row;
+	}
+	return $out;
 }
