@@ -138,8 +138,8 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
 			$new[] = $message['id'];
 		}
 	}
-	$batch  = array_slice( $new, $offset, LEXBUNKER_MAIL_BATCH );
-	$tally  = array(
+	$batch = array_slice( $new, $offset, LEXBUNKER_MAIL_BATCH );
+	$tally = array(
 		'added'    => array(),
 		'kept'     => 0,
 		'left_out' => 0,
@@ -190,17 +190,17 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
  * stopped (`stalled`), so a message that can be neither added nor passed
  * over cannot hold the loop.
  *
- * @param int         $case_id The case.
- * @param string      $only    One kept address to update, or '' for all of them.
- * @param string      $mailbox The exported mailbox to look in, or '' for Apple Mail.
- * @param bool|null   $skip    Whether to leave out messages a machine sent; null for the case's saved choice.
+ * @param int       $case_id The case.
+ * @param string    $only    One kept address to update, or '' for all of them.
+ * @param string    $mailbox The exported mailbox to look in, or '' for Apple Mail.
+ * @param bool|null $skip    Whether to leave out messages a machine sent; null for the case's saved choice.
  * @return list<array{address: string, added: int, held: int, left_out: int, failed: list<array{id: string, why: string}>, stalled: bool}>|WP_Error
  */
 function lexbunker_mail_update_case( int $case_id, string $only = '', string $mailbox = '', ?bool $skip = null ) {
-	$skip  ??= lexbunker_mail_keep_settings( $case_id )['skip_automated'];
-	$only    = strtolower( trim( $only ) );
-	$kept    = array_column( lexbunker_mail_kept_addresses( $case_id ), 'address' );
-	$wanted  = '' === $only ? $kept : array_values( array_intersect( $kept, array( $only ) ) );
+	$skip ??= lexbunker_mail_keep_settings( $case_id )['skip_automated'];
+	$only   = strtolower( trim( $only ) );
+	$kept   = array_column( lexbunker_mail_kept_addresses( $case_id ), 'address' );
+	$wanted = '' === $only ? $kept : array_values( array_intersect( $kept, array( $only ) ) );
 	if ( ! $wanted ) {
 		return new WP_Error( 'lexbunker_mail_unsaved', '' === $only ? __( 'No address is kept for this case, so there is nothing to update.', 'lexbunker' ) : __( 'That address is not kept for this case, so Update does not look for it.', 'lexbunker' ), array( 'status' => 400 ) );
 	}
