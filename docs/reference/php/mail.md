@@ -191,6 +191,65 @@ is left as it is.
 - `bool $skip_automated`: Whether to leave out a message a machine sent (lexbunker_mail_is_automated()).
 - Returns `array{added: list<int>, kept: int, left_out: int, failed: list<array{id: int, why: string}>}|WP_Error`: `added` is the papers made for the messages, `kept` how many the case already held, `left_out` how many were not added for being automated, and `failed` the messages that could not be read, each with why.
 
+### lexbunker_mail_repair()
+
+```php
+function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array $read, array $got ): void
+```
+
+Keeps, for a message the case already holds, the PDFs it was added
+without that Mail has since shown to be there: an attachment listed as
+not a PDF, or not downloaded, whose name Mail now has a PDF for.
+Messages added before a partial message's attachments were read from the
+file beside it are mended this way when they are added again.
+
+- `int $paper_id`: The message's paper.
+- `int $case_id`: The case.
+- `string $key`: The message's key.
+- `array $read`: The message, as lexbunker_mime_read() gives it.
+- `array $got`: The message, as lexbunker_mail_message() gives it.
+
+### lexbunker_mail_files()
+
+```php
+function lexbunker_mail_files( array $read, array $got ): array
+```
+
+What was attached to a message: what the message itself carries, then what
+Mail's index names and the message lacks. Mail keeps a message it has not
+fully downloaded as a partial file, with each attachment's part left in
+place, named and empty, and the file itself beside the message; a part with
+no bytes is taken as the file beside the message, if Mail kept one.
+
+- `array $read`: The message, as lexbunker_mime_read() gives it.
+- `array $got`: The message, as lexbunker_mail_message() gives it.
+- Returns `list<array{name: string, bytes?: string, file?: string}>`: Each attachment with its `bytes` when the message carries them, else the `file` beside the message ('' when Mail has none).
+
+### lexbunker_mail_file_state()
+
+```php
+function lexbunker_mail_file_state( array $file ): string
+```
+
+Whether an attachment from lexbunker_mail_files() is to be kept as a paper.
+
+- `array $file`: The attachment.
+- Returns `string`: `kept` for a PDF to keep, `absent` when Mail has no file, else `listed`.
+
+### lexbunker_mail_keep_pdf()
+
+```php
+function lexbunker_mail_keep_pdf( array $file, string $kept, string $short, int $at ): string
+```
+
+Writes a PDF attachment to the message's folder in the site.
+
+- `array $file`: The attachment.
+- `string $kept`: The message's folder.
+- `string $short`: The mark of the message.
+- `int $at`: The attachment's place among the message's.
+- Returns `string`: The copy's path; '' when it could not be written.
+
 ### lexbunker_keep_message()
 
 ```php

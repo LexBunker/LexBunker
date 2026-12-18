@@ -18,6 +18,21 @@ defined( 'ABSPATH' ) || exit;
 /** Passages a search returns at most. */
 const LEXBUNKER_SEARCH_LIMIT = 20;
 
+/** The most passages a search answers with at once. */
+const LEXBUNKER_SEARCH_MAX = 100;
+
+/** How many passages of one paper a search lists before the rest of that paper's wait behind the other papers', when the search does not say. */
+const LEXBUNKER_SEARCH_PER_PAPER = 3;
+
+/** How many of the papers that hold the words a search lists when it does not say. */
+const LEXBUNKER_SEARCH_PAPERS_LIMIT = 20;
+
+/** The most of the papers that hold the words a search lists at once. */
+const LEXBUNKER_SEARCH_PAPERS_MAX = 100;
+
+/** What a search may be kept to: the PDFs of the case's folder, the mail messages added to the case, and the PDFs that came attached to those messages. */
+const LEXBUNKER_SEARCH_KINDS = array( 'papers', 'mail', 'attachments' );
+
 /** Characters of the page shown either side of a found word. */
 const LEXBUNKER_PASSAGE_REACH = 160;
 
@@ -107,15 +122,55 @@ function lexbunker_tools(): array {
 		),
 		'lexbunker/search'      => array(
 			'label'            => __( 'Search', 'lexbunker' ),
-			'description'      => 'Papers whose title uses the words, then every page that uses all of them, best first, each with its citation, page number and the passage as written around the match. Words in double quotes are an exact phrase, matched across line breaks and hyphenated line ends; without quotes, a page holding the words as one phrase ranks first, then one holding them close together, then one holding them anywhere. Mail added to the case is searched too: a message is found by its subject, by who it is from and to, and by its words, and comes with `file`, the name to open it by.',
+			'description'      => 'Every page that holds the words, best first, each with its citation, page number and the passage as written around the match. Use it to find a phrase or a subject; for everything from or to a person, use the emails tool with `name` or `address`. Read the counts first: `total` pages in `total_papers` papers, and `papers`, the papers that hold the words, each with how many of its pages do (`matches`). `passages` is `limit` of the pages from `offset`; while `more` is true, ask again with a higher `offset`. One long paper has only a few passages before every other paper has had its own, so to read every page of one paper that holds the words, give its `number` or `file`. `titles` lists the papers whose title uses the words. Mail added to the case is searched too, by its subject, who it is from and to, and its words; a message comes with `file`, the name to open it by.',
 			'input_schema'     => array(
 				'type'       => 'object',
 				'properties' => array(
-					'query' => array(
+					'query'         => array(
 						'type'        => 'string',
-						'description' => 'Words to find. A page must contain all of them. Put words in double quotes to find them only as that exact phrase.',
+						'description' => 'Words to find. A page must contain all of them. Words in double quotes are found only as that exact phrase, across line breaks and hyphenated line ends. Without quotes, a page holding the words as one phrase ranks first, then one holding them close together, then one holding them anywhere; and a word typed in small letters is also found in its other regular forms ("adjourned" finds adjourn, adjourns, adjourning and adjournment), after every page that has it as typed. `total_as_typed` counts the pages that have the words as typed, and `marks` shows them as the page has them. A word in double quotes, or typed with a capital, is found only as written.',
 					),
-					'case'  => $case,
+					'limit'         => array(
+						'type'        => 'integer',
+						'description' => 'How many passages to answer with, at most ' . LEXBUNKER_SEARCH_MAX . '. ' . LEXBUNKER_SEARCH_LIMIT . ' when left out.',
+					),
+					'offset'        => array(
+						'type'        => 'integer',
+						'description' => 'How many passages to skip, for the next part of the result.',
+					),
+					'per_paper'     => array(
+						'type'        => 'integer',
+						'description' => 'How many passages one paper may have before the rest of its passages wait behind every other paper\'s. ' . LEXBUNKER_SEARCH_PER_PAPER . ' when left out; 0 for every passage in order of how well it holds the words, however many are of one paper.',
+					),
+					'kind'          => array(
+						'type'        => 'string',
+						'description' => 'Where to look: `papers` (the PDFs of the case\'s folder), `mail` (the messages added to the case) or `attachments` (the PDFs that came with those messages). Several may be given with commas between them. All three when left out. `by_kind` in the answer gives the counts for each.',
+					),
+					'from'          => array(
+						'type'        => 'string',
+						'description' => 'First day, yyyy-mm-dd: the day a paper was filed or a message was sent. With `from` or `to`, a paper that has no day is left out, and `undated` says how many were.',
+					),
+					'to'            => array(
+						'type'        => 'string',
+						'description' => 'Last day, yyyy-mm-dd.',
+					),
+					'number'        => array(
+						'type'        => array( 'integer', 'string' ),
+						'description' => 'To search inside one paper: the document number the court gave it, as the document tool takes it.',
+					),
+					'file'          => array(
+						'type'        => 'string',
+						'description' => 'To search inside one paper that has no document number, or one mail message: its `file`, as the document tool takes it.',
+					),
+					'papers_limit'  => array(
+						'type'        => 'integer',
+						'description' => 'How many rows of `papers` to answer with, at most ' . LEXBUNKER_SEARCH_PAPERS_MAX . '. ' . LEXBUNKER_SEARCH_PAPERS_LIMIT . ' when left out.',
+					),
+					'papers_offset' => array(
+						'type'        => 'integer',
+						'description' => 'How many rows of `papers` to skip, when `total_papers` is more than were listed.',
+					),
+					'case'          => $case,
 				),
 				'required'   => array( 'query' ),
 			),
@@ -393,45 +448,174 @@ function lexbunker_tool_case_status( $input ) {
 }
 
 /**
+ * The one paper a tool's input names, by the `number` the court gave it or,
+ * for a paper with none, by its `file`'s name: null when the input names
+ * none, and an error when the case's folder does not hold what it names,
+ * which for a number says what the case still knows of it
+ * (lexbunker_missing_facts()).
+ *
+ * @param array $case  The case, as lexbunker_case_row() gives it.
+ * @param mixed $input The tool's input.
+ * @return array|WP_Error|null The paper, as lexbunker_paper_row() gives it.
+ */
+function lexbunker_tool_paper( array $case, $input ) {
+	$input  = (array) $input;
+	$number = lexbunker_number_from( $input['number'] ?? null );
+	$file   = trim( (string) ( $input['file'] ?? '' ) );
+	if ( null !== $number ) {
+		$paper = lexbunker_paper_by_number( $case['id'], $number );
+		if ( ! $paper ) {
+			$facts = lexbunker_missing_facts( $case['id'], $number );
+			return new WP_Error( 'lexbunker_no_paper', $facts['say'], array( 'not_in_folder' => $facts ) );
+		}
+		return $paper;
+	}
+	if ( '' === $file ) {
+		return null;
+	}
+	$named = lexbunker_papers_by_file( $case['id'], $file );
+	if ( 1 !== count( $named ) ) {
+		return new WP_Error( 'lexbunker_no_paper', $named ? sprintf( '%d files in this case\'s folder are called "%s", so the name does not say which.', count( $named ), $file ) : "No file called \"{$file}\" is in this case's folder." );
+	}
+	return $named[0];
+}
+
+/**
+ * Which of LEXBUNKER_SEARCH_KINDS a paper is: `mail` for a message,
+ * `attachments` for a PDF that came with one, `papers` for a PDF of the
+ * case's folder.
+ *
+ * @param array $paper The paper, as lexbunker_paper_row() gives it.
+ */
+function lexbunker_tool_kind( array $paper ): string {
+	if ( $paper['mail'] ) {
+		return 'mail';
+	}
+	return $paper['mail_of'] ? 'attachments' : 'papers';
+}
+
+/**
+ * The papers a search looks in, of all a case holds: those of the kinds
+ * asked for, dated within the days asked for, or the one paper named. A
+ * paper is dated by the day it was filed, a message by the day it was sent,
+ * and a PDF that came with a message by that message's day. A paper with no
+ * day is outside any span of days, and is counted in `undated`.
+ *
+ * @param array             $case   The case, as lexbunker_case_row() gives it.
+ * @param array<int, array> $papers The case's papers, by id.
+ * @param array             $input  The tool's input: `kind`, `from`, `to`, and `number` or `file`.
+ * @return array{papers: array<int, array>, kinds: list<string>, undated: int|null, one: bool}|WP_Error `kinds` is the kinds looked in; `undated` is null when no days were asked for; `one` is whether one paper was named.
+ */
+function lexbunker_search_scope( array $case, array $papers, array $input ) {
+	$kinds = array_values( array_filter( array_map( 'trim', explode( ',', (string) ( $input['kind'] ?? '' ) ) ), 'strlen' ) );
+	$wrong = array_diff( $kinds, LEXBUNKER_SEARCH_KINDS );
+	if ( $wrong ) {
+		return new WP_Error( 'lexbunker_kind_not_searched', sprintf( 'kind is one or more of %s, with commas between them. "%s" was not searched, so an empty answer would mean nothing.', implode( ', ', LEXBUNKER_SEARCH_KINDS ), implode( ', ', $wrong ) ) );
+	}
+	$from = trim( (string) ( $input['from'] ?? '' ) );
+	$to   = trim( (string) ( $input['to'] ?? '' ) );
+	foreach ( array(
+		'from' => $from,
+		'to'   => $to,
+	) as $name => $day ) {
+		if ( '' !== $day && 1 !== preg_match( LEXBUNKER_EMAIL_DAY, $day ) ) {
+			return new WP_Error( 'lexbunker_bad_date', "{$name} is a day written yyyy-mm-dd." );
+		}
+	}
+	$one = lexbunker_tool_paper( $case, $input );
+	if ( is_wp_error( $one ) ) {
+		return $one;
+	}
+	$kinds   = $kinds ? array_values( array_intersect( LEXBUNKER_SEARCH_KINDS, $kinds ) ) : LEXBUNKER_SEARCH_KINDS;
+	$days    = '' !== $from || '' !== $to;
+	$undated = 0;
+	$kept    = array();
+	foreach ( $papers as $id => $paper ) {
+		if ( ( $one && $one['id'] !== $id ) || ! in_array( lexbunker_tool_kind( $paper ), $kinds, true ) ) {
+			continue;
+		}
+		$day = $paper['mail_of'] && isset( $papers[ $paper['mail_of'] ] ) ? $papers[ $paper['mail_of'] ]['filed'] : $paper['filed'];
+		if ( $days && '' === $day ) {
+			++$undated;
+			continue;
+		}
+		if ( ( '' !== $from && $day < $from ) || ( '' !== $to && $day > $to ) ) {
+			continue;
+		}
+		$kept[ $id ] = $paper;
+	}
+	return array(
+		'papers'  => $kept,
+		'kinds'   => $kinds,
+		'undated' => $days ? $undated : null,
+		'one'     => (bool) $one,
+	);
+}
+
+/**
  * The papers and pages of a case that hold what was asked for, best first
  * (includes/search.php): words in double quotes are an exact phrase, and
  * words outside them are each found anywhere on the page, a page that holds
  * them as one phrase ranked first, then one that holds them close together,
  * then one that holds them anywhere.
  *
- * The answer holds `titles`, the papers whose title holds the words, each as
- * lexbunker_tool_row() gives it; `passages`, the pages that hold them, at
- * most LEXBUNKER_SEARCH_LIMIT, each with its `cite` pinned to the page, the
- * paper's `title`, `filed` and `motion`, the `page`, the `passage` as
- * written around the place the page holds them best, `marks`, the words found
- * there as the passage has them, and `paper`, the paper's id; and `more`,
- * true when more pages hold them than were returned. A passage on a page of
- * a transcript that reads by line also has `transcript`
- * (lexbunker_tool_lines()), citing the first line of what was found.
- * A passage of a mail message is cited as the message is, with `file`, the
- * name the document tool opens it by; one of a PDF that came with a message
- * has `attached_to`, how that message is cited (lexbunker_tool_mail()).
+ * The search looks in every paper of the case, or only in those its filters
+ * leave (lexbunker_search_scope()): `kind`, `from` and `to`, and `number` or
+ * `file` for one paper.
  *
- * @param mixed $input The tool's input: `query`, and `case` when the site holds more than one.
+ * The answer holds `titles`, the papers looked in whose title holds the
+ * words, each as lexbunker_tool_row() gives it; `total`, how many pages hold
+ * them, and `total_papers`, how many papers those pages are in;
+ * `total_as_typed`, when a word of the query has other forms that were
+ * looked for too (lexbunker_search_forms()), how many of the pages hold the
+ * words as typed; `by_kind`,
+ * the same two counts for each kind looked in; `papers`, the papers that
+ * hold them, the paper with the best page first, `papers_limit` of them from
+ * `papers_offset`, each as lexbunker_tool_row() gives it with its `kind`,
+ * `matches`, how many of its pages hold the words, and `best_page`;
+ * `passages`, `limit` of the pages from `offset`, each with its `cite`
+ * pinned to the page, the paper's `title`, `filed`, `motion` and `kind`,
+ * the `page`, the `passage` as written around the place the page holds them
+ * best, `marks`, the words found there as the passage has them, and `paper`,
+ * the paper's id; and `more`, true when more pages hold them than the answer
+ * has reached. `undated` is there when days were asked for: how many papers
+ * of the kinds looked in have no day and so were left out.
+ *
+ * No paper has more than `per_paper` passages before every other paper has
+ * had its own (lexbunker_search_pages()); one paper named is searched with
+ * no such number, so its pages come in order of how well they hold the
+ * words.
+ *
+ * A passage on a page of a transcript that reads by line also has
+ * `transcript` (lexbunker_tool_lines()), citing the first line of what was
+ * found. A passage of a mail message is cited as the message is, with
+ * `file`, the name the document tool opens it by; one of a PDF that came
+ * with a message has `attached_to`, how that message is cited
+ * (lexbunker_tool_mail()).
+ *
+ * @param mixed $input The tool's input: `query`; `limit`, `offset` and `per_paper`; `papers_limit` and `papers_offset`; `kind`, `from`, `to`, and `number` or `file`; and `case` when the site holds more than one.
  * @return array|WP_Error
  */
 function lexbunker_tool_search( $input ) {
-	global $wpdb;
 	$case = lexbunker_tool_case( $input );
 	if ( is_wp_error( $case ) ) {
 		return $case;
 	}
+	$input = (array) $input;
 	$terms = lexbunker_search_terms( (string) ( $input['query'] ?? '' ) );
 	if ( ! $terms['phrases'] && ! $terms['words'] ) {
 		return new WP_Error( 'lexbunker_no_query', 'Say what to search for.' );
 	}
-	$papers = array_column( lexbunker_papers( $case['id'] ), null, 'id' );
-	if ( ! $papers ) {
-		return array(
-			'titles'   => array(),
-			'passages' => array(),
-		);
+	$scope = lexbunker_search_scope( $case, array_column( lexbunker_papers( $case['id'] ), null, 'id' ), $input );
+	if ( is_wp_error( $scope ) ) {
+		return $scope;
 	}
+	$papers    = $scope['papers'];
+	$offset    = max( 0, (int) ( $input['offset'] ?? 0 ) );
+	$limit     = min( LEXBUNKER_SEARCH_MAX, max( 1, (int) ( $input['limit'] ?? LEXBUNKER_SEARCH_LIMIT ) ) );
+	$per_paper = $scope['one'] ? 0 : max( 0, (int) ( $input['per_paper'] ?? LEXBUNKER_SEARCH_PER_PAPER ) );
+	$skip      = max( 0, (int) ( $input['papers_offset'] ?? 0 ) );
+	$list      = min( LEXBUNKER_SEARCH_PAPERS_MAX, max( 1, (int) ( $input['papers_limit'] ?? LEXBUNKER_SEARCH_PAPERS_LIMIT ) ) );
 
 	$titles = array();
 	foreach ( $papers as $paper ) {
@@ -440,7 +624,23 @@ function lexbunker_tool_search( $input ) {
 		}
 	}
 
-	$found    = lexbunker_search_pages( $papers, $terms, LEXBUNKER_SEARCH_LIMIT );
+	$found   = lexbunker_search_pages( $papers, $terms, $limit, $offset, $per_paper );
+	$by_kind = array_fill_keys(
+		$scope['kinds'],
+		array(
+			'pages'  => 0,
+			'papers' => 0,
+		)
+	);
+	foreach ( $found['papers'] as $id => $held ) {
+		$kind                       = lexbunker_tool_kind( $papers[ $id ] );
+		$by_kind[ $kind ]['pages'] += $held['matches'];
+		++$by_kind[ $kind ]['papers'];
+	}
+	$holding = array();
+	foreach ( array_slice( $found['papers'], $skip, $list, true ) as $id => $held ) {
+		$holding[] = lexbunker_tool_row( $case, $papers[ $id ] ) + array( 'kind' => lexbunker_tool_kind( $papers[ $id ] ) ) + $held;
+	}
 	$passages = array();
 	foreach ( $found['pages'] as $hit ) {
 		$paper      = $papers[ $hit['paper_id'] ];
@@ -450,6 +650,7 @@ function lexbunker_tool_search( $input ) {
 			'title'   => $paper['title'],
 			'filed'   => $paper['filed'],
 			'motion'  => $paper['motion'],
+			'kind'    => lexbunker_tool_kind( $paper ),
 			'page'    => $hit['page'],
 			'passage' => $shown['passage'],
 			'marks'   => $shown['marks'],
@@ -457,9 +658,20 @@ function lexbunker_tool_search( $input ) {
 		) + lexbunker_tool_mail( $paper ) + lexbunker_tool_lines( $paper, $hit['body'], $shown['line'] );
 	}
 	return array(
-		'titles'   => $titles,
-		'passages' => $passages,
-		'more'     => $found['total'] > LEXBUNKER_SEARCH_LIMIT,
+		'titles' => $titles,
+		'total'  => $found['total'],
+	) + ( $terms['forms'] ? array( 'total_as_typed' => $found['typed'] ) : array() ) + array(
+		'total_papers' => count( $found['papers'] ),
+		'by_kind'      => $by_kind,
+	) + ( null === $scope['undated'] ? array() : array( 'undated' => $scope['undated'] ) ) + array(
+		'papers_offset' => $skip,
+		'papers_limit'  => $list,
+		'papers'        => $holding,
+		'offset'        => $offset,
+		'limit'         => $limit,
+		'per_paper'     => $per_paper,
+		'passages'      => $passages,
+		'more'          => $found['total'] > $offset + count( $passages ),
 	);
 }
 
@@ -506,22 +718,9 @@ function lexbunker_tool_document( $input ) {
 	if ( is_wp_error( $case ) ) {
 		return $case;
 	}
-	$number = lexbunker_number_from( $input['number'] ?? null );
-	$file   = trim( (string) ( $input['file'] ?? '' ) );
-	if ( null !== $number ) {
-		$paper = lexbunker_paper_by_number( $case['id'], $number );
-		if ( ! $paper ) {
-			$facts = lexbunker_missing_facts( $case['id'], $number );
-			return new WP_Error( 'lexbunker_no_paper', $facts['say'], array( 'not_in_folder' => $facts ) );
-		}
-	} elseif ( '' !== $file ) {
-		$named = lexbunker_papers_by_file( $case['id'], $file );
-		if ( 1 !== count( $named ) ) {
-			return new WP_Error( 'lexbunker_no_paper', $named ? sprintf( '%d files in this case\'s folder are called "%s", so the name does not say which.', count( $named ), $file ) : "No file called \"{$file}\" is in this case's folder." );
-		}
-		$paper = $named[0];
-	} else {
-		return new WP_Error( 'lexbunker_which_paper', 'Say which paper: its document number, or its file\'s name when it has no number.' );
+	$paper = lexbunker_tool_paper( $case, $input ) ?? new WP_Error( 'lexbunker_which_paper', 'Say which paper: its document number, or its file\'s name when it has no number.' );
+	if ( is_wp_error( $paper ) ) {
+		return $paper;
 	}
 	// A paper is cited by the number the court gave it, or else by its file's name, as search cites it; a mail message by who it is from and to.
 	$cite = static fn ( int $at = 0 ): string => lexbunker_tool_cite_of( $case, $paper, $at );

@@ -9,8 +9,10 @@ is kept (includes/mail.php). Nothing is ticked to begin with.
 
 The messages found are one stop for Tab and are walked with the arrow
 keys; Space ticks the one the keyboard is on. A conversation of several
-messages has one button that ticks all of it. What the dialog writes
-under the list is also said aloud.
+messages has one button that ticks all of it, and a button above the list
+ticks every message listed that can be added, or unticks them when all
+are ticked. A message already in the case, or not on this Mac, is left as
+it is by both. What the dialog writes under the list is also said aloud.
 
 This file also makes the reader's view of a message already in the case
 (`message`), which the explorer shows in the PDF's place.
@@ -28,7 +30,7 @@ The dialog itself, for the explorer to place.
 ### updateKept
 
 ```js
-async updateKept( current, onAdded, onDone )
+updateKept( current, onAdded, onDone )
 ```
 
 Adds, without being asked, the mail of the kept addresses, when the site
@@ -63,7 +65,7 @@ The reader's view of a message: its subject, its words under the headers a reade
 ### showMessage
 
 ```js
-async showMessage( id, canRemove, onPdf, onRemoved )
+async showMessage( id, canRemove, onPdf, onRemoved, corrected )
 ```
 
 Shows a message of the open case in the reader.
@@ -72,6 +74,7 @@ Shows a message of the open case in the reader.
 - `{boolean} canRemove`: Whether the person may take it out of the case.
 - `{Function} onPdf`: Called with a paper's id when one of its PDFs is pressed.
 - `{Function} onRemoved`: Called with the ids of the papers removed, once the message is taken out.
+- `{Function} corrected`: Given the ids of papers, answers how many of their pages a person corrected.
 
 ### hideMessage
 

@@ -37,7 +37,7 @@ function lexbunker_mail_tools( array $case ): array {
 	return array(
 		'lexbunker/emails'         => array(
 			'label'            => __( 'Mail messages', 'lexbunker' ),
-			'description'      => 'The mail messages a person added to the case, oldest first, found by who is on them, the days, whether they have a file attached, and the words in them. Each row has who it is from, to, cc and bcc (every person, a name and an address), its thread_id, whether its parent is missing from the case, whether it was answered (reply_status: replied, no_reply_on_file or unknown, with the reason), and its attachments (name, file, pages, text_readable; `stored` is false for one that is only listed, and `not_stored` says why: not a PDF, or not downloaded in Mail). The answer starts with `total`. With `text`, a message is found by its subject, its body and the words of its attachments, and each row says where (`matched_in`); `unread_attachments` counts the attachments among the messages searched that have no words in the record, which were not searched, so a phrase missing from them is not known to be missing. This is only mail added to the case: to know whether the case holds all of an address\'s mail, use the email-coverage tool.',
+			'description'      => 'The mail messages a person added to the case, oldest first, found by who is on them (`address`, or `name` when only the name is known, each with `role`), the days, the words of the subject, whether they have a file attached, and the words in them. This is the tool for everything from or to a person; to find where a phrase is used, in mail and court papers alike, use the search tool. The answer starts with `total`, and `limit` and `offset` reach the rest. Each row has who it is from, to, cc and bcc (every person, a name and an address), its thread_id, whether its parent is missing from the case, whether it was answered (reply_status: replied, no_reply_on_file or unknown, with the reason), and its attachments (name, file, pages, text_readable; `stored` is false for one that is only listed, and `not_stored` says why: not a PDF, or not downloaded in Mail). With `text`, a message is found by its subject, its body and the words of its attachments, and each row says where (`matched_in`); `unread_attachments` counts the attachments among the messages searched that have no words in the record, which were not searched, so a phrase missing from them is not known to be missing. This is only mail added to the case: to know whether the case holds all of an address\'s mail, use the email-coverage tool.',
 			'input_schema'     => array(
 				'type'       => 'object',
 				'properties' => array(
@@ -48,7 +48,15 @@ function lexbunker_mail_tools( array $case ): array {
 					'role'              => array(
 						'type'        => 'string',
 						'enum'        => LEXBUNKER_EMAIL_ROLES,
-						'description' => 'Where the address is on the message: from, to, cc, or any (the default, which includes bcc).',
+						'description' => 'Where the address or the name is on the message: from, to, cc, or any (the default, which includes bcc).',
+					),
+					'name'              => array(
+						'type'        => 'string',
+						'description' => 'A person\'s name or part of it, in any case of letter: the messages that have, in `role`, a person whose name and address together hold every word given. It is not looked for in the subject or the body.',
+					),
+					'subject'           => array(
+						'type'        => 'string',
+						'description' => 'Words to find in the subject alone: every word, in any order, or as an exact phrase when in double quotes.',
 					),
 					'since'             => array(
 						'type'        => 'string',
@@ -69,7 +77,7 @@ function lexbunker_mail_tools( array $case ): array {
 					),
 					'text'              => array(
 						'type'        => 'string',
-						'description' => 'A phrase to find in the subject, the body or the words of the attachments, in any case of letter.',
+						'description' => 'A phrase to find in the subject, the body or the words of the attachments, in any case of letter. A person\'s name given here finds every message that mentions them, in a signature or a quoted reply too; for the messages they sent or were sent, use `name`.',
 					),
 					'limit'             => array(
 						'type'        => 'integer',
@@ -136,6 +144,21 @@ function lexbunker_mail_filter_who( string $said ) {
 }
 
 /**
+ * The people on a message in some roles, each a name and an address.
+ *
+ * @param array    $row   The message, as lexbunker_mail_case_index() gives it.
+ * @param string[] $roles `from`, `to`, `cc`, and `bcc`.
+ * @return list<array{name: string, address: string}>
+ */
+function lexbunker_mail_row_people( array $row, array $roles ): array {
+	$people = in_array( 'from', $roles, true ) ? array( $row['from'] ) : array();
+	foreach ( array( 'to', 'cc', 'bcc' ) as $role ) {
+		$people = in_array( $role, $roles, true ) ? array_merge( $people, $row[ $role ] ) : $people;
+	}
+	return $people;
+}
+
+/**
  * Whether one of the addresses is on a message in one of the roles.
  *
  * @param array    $row   The message, as lexbunker_mail_case_index() gives it.
@@ -143,12 +166,28 @@ function lexbunker_mail_filter_who( string $said ) {
  * @param string[] $roles `from`, `to`, `cc`, and `bcc`.
  */
 function lexbunker_mail_row_has( array $row, array $who, array $roles ): bool {
-	$people = in_array( 'from', $roles, true ) ? array( $row['from'] ) : array();
-	foreach ( array( 'to', 'cc', 'bcc' ) as $role ) {
-		$people = in_array( $role, $roles, true ) ? array_merge( $people, $row[ $role ] ) : $people;
-	}
-	foreach ( $people as $person ) {
+	foreach ( lexbunker_mail_row_people( $row, $roles ) as $person ) {
 		if ( '' !== $person['address'] && lexbunker_mail_is( strtolower( $person['address'] ), $who ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Whether a message has, in one of the roles, a person whose name and
+ * address together hold every word of a name, in any order and any case of
+ * letter: "Sam Poe" is found in "Samuel R. Poe, Esq." and in
+ * "sam.poe@example.test". The words must all be one person's.
+ *
+ * @param array    $row   The message, as lexbunker_mail_case_index() gives it.
+ * @param string[] $words The words of the name, in small letters.
+ * @param string[] $roles `from`, `to`, `cc`, and `bcc`.
+ */
+function lexbunker_mail_row_names( array $row, array $words, array $roles ): bool {
+	foreach ( lexbunker_mail_row_people( $row, $roles ) as $person ) {
+		$said = mb_strtolower( $person['name'] . ' ' . $person['address'] );
+		if ( ! array_filter( $words, static fn ( string $word ): bool => ! str_contains( $said, $word ) ) ) {
 			return true;
 		}
 	}
@@ -224,7 +263,9 @@ function lexbunker_mail_text_found( array $rows, string $phrase ): array {
 }
 
 /**
- * The messages of a case that pass the filters the emails tool takes.
+ * The messages of a case that pass the filters the emails tool takes:
+ * `address` and `name`, each in `role`; `since` and `until`; `subject`;
+ * `kind`; and `exclude_automated`.
  *
  * @param list<array> $index  The messages.
  * @param mixed       $input  The tool's input.
@@ -256,10 +297,15 @@ function lexbunker_mail_filtered( array $index, $input ) {
 		return $who;
 	}
 	$roles = 'any' === $role ? array( 'from', 'to', 'cc', 'bcc' ) : array( $role );
+	$names = array_values( array_filter( preg_split( '/[\s,]+/u', mb_strtolower( (string) ( $input['name'] ?? '' ) ) ), 'strlen' ) );
+	// The subject is searched as a paper's title is: every word, and words in double quotes as a phrase.
+	$about = lexbunker_search_terms( (string) ( $input['subject'] ?? '' ) );
 	return array_values(
 		array_filter(
 			$index,
 			static fn ( array $row ): bool => ( ! $who || lexbunker_mail_row_has( $row, $who, $roles ) )
+				&& ( ! $names || lexbunker_mail_row_names( $row, $names, $roles ) )
+				&& lexbunker_search_title( $row['subject'], $about )
 				&& ( '' === $since || $row['date'] >= $since )
 				&& ( '' === $until || $row['date'] <= $until )
 				&& ( 'attachments' !== $kind || $row['attachments'] )

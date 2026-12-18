@@ -27,6 +27,7 @@ that holds one case it can be left out.
 | [`ocr`](#wp-lexbunker-ocr) | Reads, on this computer, the scanned pages nothing has read yet. |
 | [`papers`](#wp-lexbunker-papers) | Lists a case's papers in the court's order. |
 | [`reads`](#wp-lexbunker-reads) | Lists what an agent has read over MCP, newest first. |
+| [`reread`](#wp-lexbunker-reread) | Reads again the papers that an older version of the reader read. |
 | [`search`](#wp-lexbunker-search) | Searches a case: titles first, then every page that uses all the words. |
 | [`status`](#wp-lexbunker-status) | Says where a case stands. |
 | [`timeline`](#wp-lexbunker-timeline) | Lists what was filed and what was heard between two days, oldest first. |
@@ -264,7 +265,7 @@ macOS lets a program read Mail's folder only with Full Disk Access
 runs in.
 
 ```
-wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since=<day>] [--until=<day>] [--mailbox=<path>] [--keyword=<words>] [--mine=<addresses>] [--unanswered] [--oldest-first] [--add=<ids>] [--remove=<file>] [--format=<format>]
+wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since=<day>] [--until=<day>] [--mailbox=<path>] [--keyword=<words>] [--mine=<addresses>] [--unanswered] [--oldest-first] [--add=<ids>] [--update] [--skip-automated] [--remove=<file>] [--format=<format>]
 ```
 
 | Option | What it is | Default | One of |
@@ -282,6 +283,8 @@ wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since
 | `[--unanswered]` | With --mailbox: only your own messages that no later message in the same conversation, from an address asked for, answers. |  |  |
 | `[--oldest-first]` | List the oldest message first, as an exhibit runs, and not the newest. |  |  |
 | `[--add=<ids>]` | Add these messages to the case: the ids the list gives, with commas between them. |  |  |
+| `[--update]` | Go through every address kept for the case and add the messages it lacks, as Update in the Mail dialog does, in batches, then write each address's coverage record again. Prints a line for each address. Name the case when the site holds several; `--address` narrows it to one kept address, and `--mailbox` reads an exported mailbox instead of Apple Mail. |  |  |
+| `[--skip-automated]` | With `--update`: leave out messages a machine sent. Without it the case's own choice applies; `--no-skip-automated` adds them. |  |  |
 | `[--remove=<file>]` | Take a message out of the case, by the file name `papers` and the list give it. Mail is not touched. |  |  |
 | `[--format=<format>]` | How to print the messages found. | `table` | `table`, `json`, `csv`, `yaml`, `count` |
 
@@ -294,6 +297,12 @@ id,sent,from,to,subject,attachments,on_disk,in_case
 # Add two of them.
 $ wp lexbunker mail I2099000123 --address=counsel@example.com --add=4127,4093
 Success: Jane Q Roe v. John Q Public: 2 messages added, 0 already in the case.
+
+# Bring the case up to date from every address kept for it, as a scheduled job could.
+$ wp lexbunker mail I2099000123 --update
+counsel@example.com: 3 added, 5 already in the case, 1 left out, 0 failed.
+clerk@example.com: 0 added, 2 already in the case, 0 left out, 0 failed.
+Success: Jane Q Roe v. John Q Public: 3 messages added, 1 left out, 0 failed, from 2 addresses.
 
 # Everything in an exported mailbox to or from one firm that speaks of the hearing.
 $ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=@example-firm.com --keyword=hearing
@@ -384,6 +393,31 @@ $ wp lexbunker reads
 
 $ wp lexbunker reads --clear
 Success: 2 lines removed.
+```
+
+## wp lexbunker reread
+
+Reads again the papers that an older version of the reader read.
+
+After the plugin is updated, a paper read the old way (court papers and
+the PDFs that came with mail) is read again by the new one, keeping its
+title, its link to its message and any correction made to a page.
+Opening a case on the screen does the same; this does it with no one
+there, so it can be run on a schedule. A paper read is not read twice:
+with --box, each run does what its time allows and the next takes up
+the rest.
+
+```
+wp lexbunker reread [--box=<seconds>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[--box=<seconds>]` | Stop starting new papers after this many seconds, and read no scanned page by OCR after them. Default 0, which reads everything waiting. |  |  |
+
+```
+$ wp lexbunker reread --box=50
+Success: 31 papers read again, 502 still waiting.
 ```
 
 ## wp lexbunker search

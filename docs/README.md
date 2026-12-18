@@ -70,10 +70,12 @@ feature that serves none of these does not belong here.
 | [includes/transcript.php](reference/php/transcript.md) | A court reporter's transcript: the record of a hearing or a trial, set in numbered lines so that any passage of it is cited by page and line. |
 | [includes/updates.php](reference/php/updates.md) | Updates from the plugin's GitHub releases, for a site that did not get the plugin from WordPress.org. |
 | [includes/words.php](reference/php/words.md) | Correcting what OCR read. |
+| [assets/ask.js](reference/js/ask.md) | The question asked before the screen takes away something it cannot bring back: a message out of a case, a correction off a page. |
 | [assets/connect.js](reference/js/connect.md) | "Connect an agent…": a dialog that makes the settings an agent's app needs to read this site's cases, in one step. |
 | [assets/dom.js](reference/js/dom.md) | Making an element: its tag, its properties, and what goes inside it. |
 | [assets/explorer.js](reference/js/explorer.md) | The file explorer screen. |
 | [assets/folder.js](reference/js/folder.md) | Reads a case's folder a few papers at a time. |
+| [assets/help.js](reference/js/help.md) | "Help…": the one place the screen explains itself. |
 | [assets/mail.js](reference/js/mail.md) | "Mail": a dialog that finds, in Apple Mail on this Mac, the messages from, to or copied to one address, and adds to the open case the ones the person ticks. |
 | [assets/menu.js](reference/js/menu.md) | A button that opens a menu, as the keyboard and a screen reader expect one (the WAI-ARIA menu button): Enter, Space or the down arrow opens it with the first item ready, the arrows, Home, End and a letter move among the items, Escape closes it and goes back to the button, Tab closes it and moves on, and a click anywhere else closes it. |
 | [assets/ocr-page.js](reference/js/ocr-page.md) | A picture of one page of a PDF, drawn by pdf.js at the size OCR reads best. pdf.js takes the file apart in its own worker; only the drawing is done here. |
@@ -84,6 +86,7 @@ feature that serves none of these does not belong here.
 | [assets/rest.js](reference/js/rest.md) | Talking to the site: the REST routes in includes/explorer.php, includes/ocr.php and includes/words.php, and WordPress's own, asked as the person signed in. |
 | [assets/rove.js](reference/js/rove.md) | Which of a set of items a key moves to, for the things on screen that are walked with the arrow keys: the More menu's items and the folder chooser's folders. |
 | [assets/speak.js](reference/js/speak.md) | Saying aloud, to someone using a screen reader, what the screen shows happening: how many pages a search found, how far a reading has got, that something failed. |
+| [assets/terms.js](reference/js/terms.md) | The words and abbreviations the screen's own copy uses that a person who is not a lawyer or an engineer may not know, each with what it means on this screen in a sentence or two. |
 | [assets/text-control.js](reference/js/text-control.md) | The words pane's reading control: how large the words are and how wide a line runs, for a reader who needs more than the browser's own settings give (WCAG 1.4.8). |
 | [assets/tip.js](reference/js/tip.md) | The tip a word or a button carries for the pointer and the keyboard, in place of the browser's title tooltip, which cannot be put away, cannot be moved onto and goes by itself (WCAG 1.4.13). |
 | [assets/window.js](reference/js/window.md) | A list that keeps in the page only the rows near what is in view, so a case of five thousand papers costs the browser about what fifty do. |

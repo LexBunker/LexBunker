@@ -41,6 +41,25 @@ be opened is named in a warning and tried again the next time.
 
 - `array $args`: The folder.
 
+### Lexbunker_CLI::reread()
+
+```php
+public function reread( array $args, array $assoc_args ): void
+```
+
+Reads again the papers that an older version of the reader read.
+
+After the plugin is updated, a paper read the old way (court papers and
+the PDFs that came with mail) is read again by the new one, keeping its
+title, its link to its message and any correction made to a page.
+Opening a case on the screen does the same; this does it with no one
+there, so it can be run on a schedule. A paper read is not read twice:
+with --box, each run does what its time allows and the next takes up
+the rest.
+
+- `array $args`: Unused.
+- `array $assoc_args`: The time box.
+
 ### Lexbunker_CLI::cases()
 
 ```php
@@ -240,6 +259,17 @@ unread pages the record holds.
 
 - `array $args`: Unused.
 - `array $assoc_args`: The format.
+
+### Lexbunker_CLI::mail_update()
+
+```php
+private function mail_update( array $case, array $assoc_args ): void
+```
+
+Prints what `mail --update` did for each address kept for the case, and the totals.
+
+- `array $case`: The case.
+- `array $assoc_args`: The `address`, `mailbox` and `skip-automated` given.
 
 ### Lexbunker_CLI::attachments()
 

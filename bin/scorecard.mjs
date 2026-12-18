@@ -78,6 +78,8 @@ const STEP_MS = 60 * 1000;
 /** Milliseconds between two of the screen's asks for what an agent has read (ASK_MS in assets/reads.js), and the longest the mark may stay lit after an answer: the reading's own seconds, one ask and the end of a pass. */
 const READS_ASK_MS = 3000;
 const READS_DARK_MS = 20 * 1000;
+/** The longest one of the accessibility scripts may run. */
+const SCRIPT_MS = 5 * 60 * 1000;
 /** How long the browser may take to start reading the scanned paper, and then to finish: OCR in a headless browser on a busy machine is slow. */
 const OCR_START_MS = 60 * 1000;
 const OCR_WAIT_MS = 4 * 60 * 1000;
@@ -89,6 +91,10 @@ const BRIDGE_MS = 3 * 60 * 1000;
 const ONLINE_MS = 5000;
 /** A query that turns application passwords off for one page load, in the throwaway WordPress only: the blueprint writes the few lines that listen for it. */
 const PASSWORDS_OFF = 'scorecard-passwords=off';
+/** Milliseconds between two lines of progress said aloud of one kind of work, as assets/speak.js keeps them apart. */
+const PROGRESS_PAUSE_MS = 10000;
+/** In a page's address, with a case's id: that case's papers are marked as read by an older reader before the page is made. */
+const OLDER_READER = 'scorecard-older-reader';
 /** The throwaway WordPress's administrator, as Playground makes one. */
 const SIGN_IN = { user: 'admin', password: 'password' };
 /** The programs bin/check-native.php needs on this machine. */
@@ -374,6 +380,12 @@ const wordpress = startWordPress( {
 			step: 'writeFile',
 			path: '/wordpress/wp-content/mu-plugins/scorecard-import-box.php',
 			data: `<?php add_filter( 'lexbunker_import_box', static fn () => 0 );`,
+		},
+		// A page asked for with this in its address has every paper of the case it names marked as read by an older reader, as an update leaves them: once the plugin has registered what a paper is, which it does after these lines are read.
+		{
+			step: 'writeFile',
+			path: '/wordpress/wp-content/mu-plugins/scorecard-older-reader.php',
+			data: `<?php add_action( 'wp_loaded', static function () { foreach ( isset( $_GET['${ OLDER_READER }'] ) ? lexbunker_paper_ids( (int) $_GET['${ OLDER_READER }'] ) : array() as $id ) { update_post_meta( $id, '_lexbunker_reader', 'older' ); } } );`,
 		},
 		// Mail is looked for in the made-up store bin/scorecard.php wrote, never on this machine, and its days are told on one clock wherever the checks run.
 		{
@@ -1476,11 +1488,30 @@ if ( ! ( await booted() ) ) {
 			return said.includes( '"read_by":"edited"' ) && said.includes( MADE_UP ) ? true : `tools/call gave ${ said.slice( 0, 200 ) }`;
 		} );
 
-		await correcting( 'words-put-back', '"Put back what OCR read" restores the page, and search no longer finds the correction', async () => {
+		await correcting( 'words-put-back', '"Put back what OCR read" asks first, keeps the correction on Escape, then restores the page, and search no longer finds the correction', async () => {
 			await searchFor( '' );
 			await openPaper( 9 );
 			await checkWords();
-			await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-words .lexbunker-link' ) ].find( ( b ) => b.textContent === 'Put back what OCR read' ).click() );
+			const pressPutBack = () => page.evaluate( () => {
+				const button = [ ...document.querySelectorAll( '.lexbunker-words .lexbunker-link' ) ].find( ( b ) => b.textContent === 'Put back what OCR read' );
+				button.focus();
+				button.click();
+			} );
+			const question = () => page.evaluate( () => {
+				const dialog = document.querySelector( '.lexbunker-ask' );
+				return dialog.matches( ':modal' ) ? `${ dialog.querySelector( 'h2' ).textContent } | ${ dialog.querySelector( 'p' ).textContent } | ${ document.activeElement.textContent }` : 'no question';
+			} );
+			// The question first, with the keyboard on "Keep it": Escape leaves the correction as it was.
+			await pressPutBack();
+			const asked = await question();
+			await page.keyboard.press( 'Escape' );
+			const kept = `${ await question() } | ${ ( await page.$eval( '.lexbunker-words-box', ( box, word ) => box.value.includes( word ), MADE_UP ) ) ? 'kept' : 'gone' } | ${ await page.evaluate( () => document.activeElement.textContent ) }`;
+			if ( ! /^Put back what OCR read on this page\? \| The words you typed for page \d+ will be lost and cannot be brought back\. The page goes back to the words OCR read\. \| Keep it$/.test( asked ) || kept !== 'no question | kept | Put back what OCR read' ) {
+				return `Pressing "Put back what OCR read" asked "${ asked }", and after Escape: ${ kept }.`;
+			}
+			await pressPutBack();
+			await page.keyboard.press( 'Tab' );
+			await page.keyboard.press( 'Enter' );
 			await page.waitForFunction( ( word ) => ! document.querySelector( '.lexbunker-words-box' ).value.includes( word ), { timeout: 10000 }, MADE_UP );
 			const now = await page.$eval( '.lexbunker-words-box', ( box ) => box.value );
 			if ( now !== original || ( await offersPutBack() ) ) {
@@ -1592,6 +1623,10 @@ if ( ! ( await booted() ) ) {
 		const dialogName = async ( selector ) => ( await tree( selector ) )[ 0 ];
 		const MORE = '.lexbunker-more';
 		const chooserDialog = '.lexbunker-dialog:not(.lexbunker-connect)';
+		/** A word Help explains, the start of what it says of it, and the most presses of the down arrow that may be needed to reach it. */
+		const HELP_WORD = 'OCR';
+		const HELP_MEANS = /^Optical character recognition/;
+		const HELP_SCROLLS = 200;
 		const still = await places( behind );
 
 		await reaching( 'keys-structure', 'A screen reader finds a main landmark headed by the case, the search, the papers and the document as named parts, and every paper as an option that names its parts', async () => {
@@ -1710,7 +1745,7 @@ if ( ! ( await booted() ) ) {
 			}
 			const parts = ( await tree( '.lexbunker-menu' ) ).map( ( node ) => node.role );
 			const open = await page.$eval( MORE, ( button ) => button.getAttribute( 'aria-expanded' ) );
-			if ( open !== 'true' || parts[ 0 ] !== 'menu' || parts.filter( ( role ) => role === 'menuitem' ).length !== 6 || parts.filter( ( role ) => /separator|splitter/i.test( role ) ).length !== 2 ) {
+			if ( open !== 'true' || parts[ 0 ] !== 'menu' || parts.filter( ( role ) => role === 'menuitem' ).length !== 7 || parts.filter( ( role ) => /separator|splitter/i.test( role ) ).length !== 2 ) {
 				return `Open, the button says aria-expanded="${ open }" and the accessibility tree has: ${ parts.join( ', ' ) }.`;
 			}
 			if ( ( await listNow() ) !== list || ( await places( behind ) ) !== still ) {
@@ -1777,6 +1812,78 @@ if ( ! ( await booted() ) ) {
 			return true;
 		} );
 
+		await reaching( 'keys-said', 'By keys alone, what the screen shows is also said, once it has settled and never as a failure: a page put back as OCR read it and saved again, how many pages a search found, that no page uses the words, and how many files the case holds when the search is cleared', async () => {
+			const from = await spokenSo();
+			/** How many times a line was said since a place in the list of what was. */
+			const times = async ( since, line ) => ( await spoken( since ) ).filter( ( said ) => said === line ).length;
+			// From "Check the words", where the words' check left the keyboard, on the corrected paper 9.
+			await page.keyboard.press( 'Enter' );
+			await page.waitForFunction( () => document.querySelector( '.lexbunker-words-box' ).offsetParent, { timeout: STEP_MS } );
+			await pressTo( 'Tab', onText, 'Put back what OCR read' );
+			await page.keyboard.press( 'Enter' );
+			// Putting back asks first, with the keyboard on "Keep it": the answer that puts it back is the next button.
+			await page.waitForFunction( () => document.querySelector( '.lexbunker-ask' )?.matches( ':modal' ), { timeout: STEP_MS } );
+			await page.keyboard.press( 'Tab' );
+			await on( 'With the question asked', 'Put it back' );
+			await page.keyboard.press( 'Enter' );
+			await hears( from, /^Put back as OCR read it$/ );
+			await on( 'With the page put back', 'The words on this page' );
+			// The correction is made again, so the paper is left as it was found.
+			const again = await spokenSo();
+			await page.keyboard.type( 'zz ' );
+			await hears( again, /^Saved$/ );
+			await quiet();
+			if ( ( await times( from, 'Put back as OCR read it' ) ) !== 1 || ( await times( again, 'Saved' ) ) !== 1 ) {
+				return `In the words pane this was said: ${ ( await spoken( from ) ).join( ' | ' ) }.`;
+			}
+			await page.keyboard.press( 'Escape' );
+			await page.waitForFunction( () => ! document.querySelector( '.lexbunker-words' ).offsetParent, { timeout: STEP_MS } );
+
+			const finding = await spokenSo();
+			await page.keyboard.press( '/' );
+			await on( 'After "/"', 'Search every page of this case' );
+			await page.keyboard.type( 'temporary custody' );
+			await page.waitForSelector( '.lexbunker-hit', { timeout: STEP_MS } );
+			await quiet();
+			const found = await page.$eval( '.lexbunker-count', ( n ) => n.textContent );
+			const counts = ( await spoken( finding ) ).filter( ( said ) => /^[\d,]+ pages?$/.test( said ) );
+			if ( counts.length !== 1 || counts[ 0 ] !== found ) {
+				return `The list says "${ found }"; said while it was searched: ${ ( await spoken( finding ) ).join( ' | ' ) || 'nothing' }.`;
+			}
+
+			/** Empties the search box a key at a time, as a reader would. */
+			const empty = async ( typed ) => {
+				for ( let press = 0; press < typed.length; press++ ) {
+					await page.keyboard.press( 'Backspace' );
+				}
+			};
+			await empty( 'temporary custody' );
+			const none = await spokenSo();
+			await page.keyboard.type( 'zzqxv' );
+			await page.waitForSelector( '.lexbunker-list .lexbunker-empty', { timeout: STEP_MS } );
+			await quiet();
+			if ( ( await times( none, 'No page uses those words.' ) ) !== 1 ) {
+				return `With no page found this was said: ${ ( await spoken( none ) ).join( ' | ' ) || 'nothing' }.`;
+			}
+
+			const cleared = await spokenSo();
+			await empty( 'zzqxv' );
+			await page.waitForFunction( () => document.querySelector( '.lexbunker-search' ).value === '' && document.querySelector( '.lexbunker-row' ), { timeout: STEP_MS } );
+			await quiet();
+			const files = await page.$eval( '.lexbunker-count', ( n ) => n.textContent );
+			if ( ! /^[\d,]+ files?/.test( files ) || ( await times( cleared, files ) ) !== 1 ) {
+				return `With the search cleared the list says "${ files }"; said: ${ ( await spoken( cleared ) ).join( ' | ' ) || 'nothing' }.`;
+			}
+			const urgent = await page.evaluate( ( at ) => window.spoken.slice( at ).filter( ( one ) => one.urgent ).map( ( one ) => one.text ), from );
+			if ( urgent.length ) {
+				return `Said as a failure, which interrupts: ${ urgent.join( ' | ' ) }.`;
+			}
+			// Back to the reader's line, where the next check starts from.
+			await pressTo( 'Tab', onText, 'Check the words', VIEWER_PRESSES );
+			await on( 'Tabbed back to the reader\'s line', 'Check the words' );
+			return true;
+		} );
+
 		await reaching( 'keys-connect', 'By keys alone: "Connect an agent…" opens a dialog named by its heading with the keyboard on its one button, moves nothing, and Escape returns to the menu button', async () => {
 			// Forward, round the end of the page to its start: back from the reader's line lies the PDF viewer's own toolbar.
 			await pressTo( 'Tab', onSelector, MORE );
@@ -1794,6 +1901,49 @@ if ( ! ( await booted() ) ) {
 			}
 			await page.keyboard.press( 'Escape' );
 			await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, {}, dialog );
+			await on( 'After Escape', 'More' );
+			return true;
+		} );
+
+		await reaching( 'keys-help', 'By keys alone: "Help…" opens a dialog named by its heading with the keyboard on its text, the keys that scroll bring a word and what it means into view, and Escape returns to the menu button', async () => {
+			const helpDialog = '.lexbunker-help';
+			await pressTo( 'Tab', onSelector, MORE );
+			await page.keyboard.press( 'Enter' );
+			await pressTo( 'ArrowDown', onText, 'Help…' );
+			await page.keyboard.press( 'Enter' );
+			await page.waitForSelector( `${ helpDialog }[open]` );
+			const named = await dialogName( helpDialog );
+			if ( named.role !== 'dialog' || named.name !== 'Help' ) {
+				return `The dialog is a ${ named.role } named "${ named.name }".`;
+			}
+			await on( 'With help open', 'Help' );
+			if ( ( await places( behind ) ) !== still ) {
+				return `The dialog moved the screen: ${ still } became ${ await places( behind ) }.`;
+			}
+			// The word and the whole of what it means, inside the part of the text that shows.
+			const shown = () => page.evaluate( ( word ) => {
+				const box = document.querySelector( '.lexbunker-help-box' ).getBoundingClientRect();
+				const term = [ ...document.querySelectorAll( '.lexbunker-help-terms dt' ) ].find( ( dt ) => dt.textContent === word );
+				const meaning = term?.nextElementSibling;
+				const within = ( node ) => node.getBoundingClientRect().top >= box.top && node.getBoundingClientRect().bottom <= box.bottom;
+				return term && meaning && within( term ) && within( meaning ) ? meaning.textContent : '';
+			}, HELP_WORD );
+			if ( await shown() ) {
+				return `"${ HELP_WORD }" shows before any key is pressed, so the keys were not tried.`;
+			}
+			let meaning = '';
+			for ( let press = 0; press < HELP_SCROLLS && ! meaning; press++ ) {
+				await page.keyboard.press( 'ArrowDown' );
+				await page.evaluate( () => new Promise( requestAnimationFrame ) );
+				meaning = await shown();
+			}
+			if ( ! HELP_MEANS.test( meaning ) ) {
+				return `After ${ HELP_SCROLLS } presses of the down arrow, "${ HELP_WORD }" and what it means ${ meaning ? `read "${ meaning }"` : 'are not in view' }.`;
+			}
+			await page.keyboard.press( 'Tab' );
+			await on( 'After Tab from the text', 'Close' );
+			await page.keyboard.press( 'Escape' );
+			await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, {}, helpDialog );
 			await on( 'After Escape', 'More' );
 			return true;
 		} );
@@ -1875,6 +2025,74 @@ if ( ! ( await booted() ) ) {
 			return urgent.join( ' | ' ) === 'That folder cannot be opened.' ? true : `Said at once: ${ urgent.join( ' | ' ) || 'nothing' }.`;
 		} );
 
+		await explorer( 'reread-waiting', 'A paper read before that waits for an updated reader says it is being read again and that its words can be searched, in its row, its name and the line under the list; none says "not read", and the end is said as papers read again', async () => {
+			const fresh = await browser.newPage();
+			try {
+				await fresh.setViewport( { ...WINDOW, deviceScaleFactor: 1 } );
+				// What the page says aloud, written down from before anything is drawn.
+				await fresh.evaluateOnNewDocument( () => {
+					window.spoken = [];
+					new MutationObserver( ( changes ) => {
+						for ( const change of changes ) {
+							for ( const node of change.addedNodes ) {
+								if ( ( node.nodeType === 1 ? node : node.parentElement )?.closest( '[role="alert"], [role="status"]' ) && node.textContent ) {
+									window.spoken.push( node.textContent );
+								}
+							}
+						}
+					} ).observe( document, { childList: true, subtree: true } );
+				} );
+				await fresh.goto( `${ site }/`, { waitUntil: 'domcontentloaded' } );
+				await fresh.waitForSelector( '.lexbunker-row' );
+				// The New York case, whichever case the page opened on.
+				const caseId = String( await fresh.evaluate( async () => ( await ( await fetch( `${ window.lexbunker.rest }/cases`, { headers: { 'X-WP-Nonce': window.lexbunker.nonce } } ) ).json() ).find( ( one ) => /\/nyscef$/.test( one.folder ) ).id ) );
+				// Every request to read a paper again is kept from the site until the screen has been looked at with every paper still waiting.
+				const held = [];
+				let holding = true;
+				await fresh.setRequestInterception( true );
+				fresh.on( 'request', ( request ) => {
+					if ( holding && request.method() === 'POST' && decodeURIComponent( request.url() ).includes( '/lexbunker/v1/import/read' ) ) {
+						held.push( request );
+						return;
+					}
+					request.continue();
+				} );
+				const began = Date.now();
+				await fresh.goto( `${ site }/?${ OLDER_READER }=${ caseId }`, { waitUntil: 'domcontentloaded' } );
+				await fresh.waitForSelector( '.lexbunker-row' );
+				await fresh.select( '.lexbunker-case', caseId );
+				await fresh.waitForFunction( () => [ ...document.querySelectorAll( '.lexbunker-flag' ) ].some( ( flag ) => flag.textContent === 'rereading' ), { timeout: STEP_MS } );
+				const until = Date.now() + STEP_MS;
+				while ( ! held.length && Date.now() < until ) {
+					await pause( 50 );
+				}
+				const waiting = await fresh.evaluate( () => {
+					const rows = [ ...document.querySelectorAll( '.lexbunker-row:not(.is-mail)' ) ];
+					const flags = rows.map( ( row ) => row.querySelector( '.lexbunker-flag' )?.textContent || '' );
+					return {
+						rows: rows.length,
+						again: flags.filter( ( flag ) => flag === 'rereading' ).length,
+						unread: flags.filter( ( flag ) => flag === 'not read' ).length,
+						name: rows.find( ( row ) => row.querySelector( '.lexbunker-flag' )?.textContent === 'rereading' )?.ariaLabel || '',
+						line: document.querySelector( '.lexbunker-reading' ).textContent,
+					};
+				} );
+				const hit = await fresh.evaluate( async ( id ) => ( await ( await fetch( `${ window.lexbunker.rest }/papers${ window.lexbunker.rest.includes( '?' ) ? '&' : '?' }case=${ id }&q=custody`, { headers: { 'X-WP-Nonce': window.lexbunker.nonce } } ) ).json() ).passages.length, caseId );
+				holding = false;
+				await Promise.all( held.map( ( request ) => request.continue() ) );
+				if ( ! waiting.again || waiting.unread || ! /, read, and being read again after an update; its words can be searched meanwhile$/.test( waiting.name ) || ! /^Rereading after an update/.test( waiting.line ) || ! hit ) {
+					return `While they wait, ${ waiting.again } of ${ waiting.rows } rows are flagged "rereading" and ${ waiting.unread } "not read"; one is said as "${ waiting.name }"; the line reads "${ waiting.line }"; a search finds ${ hit } pages.`;
+				}
+				await fresh.waitForFunction( () => ! document.querySelector( '.lexbunker-reading' ).textContent && ! [ ...document.querySelectorAll( '.lexbunker-flag' ) ].some( ( flag ) => flag.textContent === 'rereading' ), { timeout: OCR_WAIT_MS } );
+				const said = await fresh.evaluate( () => window.spoken );
+				// Progress is said as it starts and then only every so often, not once a paper: the first line, and one more for each pause the reading outlasted.
+				const progress = said.filter( ( one ) => /^Rereading after an update/.test( one ) ).length;
+				return said.filter( ( one ) => one === 'The papers have been read again.' ).length === 1 && ! said.includes( 'The folder has been read.' ) && progress >= 1 && progress <= 1 + Math.ceil( ( Date.now() - began ) / PROGRESS_PAUSE_MS ) ? true : `Said while the papers were read again: ${ said.join( ' | ' ) || 'nothing' }.`;
+			} finally {
+				await fresh.close();
+			}
+		}, 'Reading a case' );
+
 		await reaching( 'contrast', `Every colour token meets WCAG AAA in the light theme and the dark: text ${ TEXT_CONTRAST }:1, controls and focus ${ PART_CONTRAST }:1`, async () => {
 			const { under } = contrastCheck();
 			return under.length ? `Under the minimum: ${ under.join( ', ' ) }.` : true;
@@ -1885,7 +2103,7 @@ if ( ! ( await booted() ) ) {
 		const mailDialog = '.lexbunker-mail';
 		const mailNote = () => page.$eval( `${ mailDialog } .lexbunker-mail-note`, ( note ) => note.textContent );
 		const countNow = () => page.$eval( '.lexbunker-count', ( count ) => count.textContent );
-		await explorer( 'mail-screen', 'By keys alone: the bar\'s Mail button opens a named dialog on the address, finds the messages, the arrows walk them and Space ticks one, and only that one is added, with the PDF sent with it; it is read in the PDF\'s place and removed again', async () => {
+		await explorer( 'mail-screen', 'By keys alone: the bar\'s Mail button opens a named dialog on the address, finds the messages, one button ticks all that can be added and unticks them, the arrows walk them and Space ticks one, and only that one is added, with the PDF sent with it; it is read in the PDF\'s place and removed again, after a question that Escape answers by keeping it', async () => {
 			await page.goto( `${ site }/`, { waitUntil: 'domcontentloaded' } );
 			await page.waitForSelector( '.lexbunker-row' );
 			await pick( 'Jane Q Roe v. John Q Public', 11 );
@@ -1925,6 +2143,26 @@ if ( ! ( await booted() ) ) {
 			} );
 			if ( ! /an agent/.test( reads ) || ! /hosted agent reads goes to the company that runs it/.test( reads ) || ! /your own lawyer/.test( reads ) ) {
 				return `Above "Add messages" the dialog says of who can read them: "${ reads }".`;
+			}
+			// Before the list, one button ticks every message that can be added and then unticks them; the one not downloaded is left alone.
+			const tickedNow = () => page.evaluate( ( selector ) => {
+				const dialog = document.querySelector( selector );
+				const boxes = [ ...dialog.querySelectorAll( '.lexbunker-found-row input' ) ];
+				return `${ document.activeElement.textContent } | ${ dialog.querySelector( '.is-primary' ).textContent } ${ dialog.querySelector( '.is-primary' ).disabled } | ${ boxes.filter( ( box ) => box.checked ).length } ticked, the first ${ boxes[ 0 ].checked || ! boxes[ 0 ].disabled ? 'changed' : 'left' }`;
+			}, mailDialog );
+			await pressTo( 'Tab', onText, 'Tick all 5 messages listed that can be added', VIEWER_PRESSES );
+			const tickAll = [ await tickedNow() ];
+			for ( let press = 0; press < 2; press++ ) {
+				await page.keyboard.press( 'Enter' );
+				tickAll.push( await tickedNow() );
+			}
+			const wantAll = [
+				'Tick all 5 messages listed that can be added | Add messages true | 0 ticked, the first left',
+				'Untick all 5 messages | Add 5 messages false | 5 ticked, the first left',
+				'Tick all 5 messages listed that can be added | Add messages true | 0 ticked, the first left',
+			];
+			if ( tickAll.join( ' / ' ) !== wantAll.join( ' / ' ) ) {
+				return `The button above the list, before it is pressed, after once and after twice: ${ tickAll.join( ' / ' ) }.`;
 			}
 			// One stop for Tab in the list, on the first message that can be ticked; the arrows go on from there.
 			await pressTo( 'Tab', onSelector, `${ mailDialog } .lexbunker-found input`, VIEWER_PRESSES );
@@ -2020,10 +2258,187 @@ if ( ! ( await booted() ) ) {
 			await page.click( '.lexbunker-row.is-mail' );
 			await page.waitForFunction( () => ! document.querySelector( '.lexbunker-message' ).hidden && /courthouse at nine/.test( document.querySelector( '.lexbunker-message-text' ).textContent ), { timeout: STEP_MS } );
 			await page.screenshot( { path: resolve( out, 'mail.png' ) } );
-			await page.click( '.lexbunker-message-foot button' );
+			// Removed by keys alone. The question is asked in a dialog of the page's own, never the browser's: Escape keeps the message, and the second time "Remove it" takes it.
+			let browserAsked = '';
+			const browserAsks = ( box ) => {
+				browserAsked = box.message();
+				box.dismiss();
+			};
+			page.on( 'dialog', browserAsks );
+			const question = () => page.evaluate( () => {
+				const dialog = document.querySelector( '.lexbunker-ask' );
+				const text = ( attribute ) => document.getElementById( dialog.getAttribute( attribute ) )?.textContent;
+				return dialog.matches( ':modal' ) ? `${ text( 'aria-labelledby' ) } | ${ text( 'aria-describedby' ) } | ${ [ ...dialog.querySelectorAll( 'button' ) ].map( ( button ) => button.textContent ).join( ', ' ) }` : 'no question';
+			} );
+			const files = () => page.$eval( '.lexbunker-count', ( node ) => node.textContent );
+			const held = await files();
+			await pressTo( 'Tab', onText, 'Remove from this case', VIEWER_PRESSES );
+			await page.keyboard.press( 'Enter' );
+			const removal = await question();
+			if ( removal !== 'Remove this message from the case? | The message and the PDF that came with it leave this case, and this site deletes its copies of them. Nothing in Apple Mail changes, so the message can be added again while it is still there. | Keep it, Remove it' ) {
+				return `Enter on "Remove from this case" asked: ${ removal }.`;
+			}
+			await on( 'With the question asked', 'Keep it' );
+			await page.screenshot( { path: resolve( out, 'mail-remove.png' ) } );
+			await page.keyboard.press( 'Escape' );
+			await on( 'After Escape on the question', 'Remove from this case' );
+			const kept = `${ await question() }, ${ await files() }, ${ await page.$$eval( '.lexbunker-row.is-mail', ( rows ) => rows.length ) } message`;
+			if ( kept !== `no question, ${ held }, 1 message` ) {
+				return `After Escape on the question the screen shows: ${ kept }.`;
+			}
+			await page.keyboard.press( 'Enter' );
+			await on( 'With the question asked again', 'Keep it' );
+			await page.keyboard.press( 'Tab' );
+			await on( 'One Tab past "Keep it"', 'Remove it' );
+			await page.keyboard.press( 'Enter' );
 			await page.waitForFunction( () => document.querySelector( '.lexbunker-count' ).textContent === '11 files', { timeout: STEP_MS } );
-			const left = await page.evaluate( () => `${ document.querySelectorAll( '.lexbunker-row.is-mail' ).length } ${ document.querySelector( '.lexbunker-message' ).hidden } ${ document.activeElement.className }` );
-			return left === '0 true lexbunker-list' ? true : `Removed, the list holds ${ left.split( ' ' )[ 0 ] } messages, the message view is ${ left.split( ' ' )[ 1 ] === 'true' ? 'away' : 'still showing' } and the keyboard is on ${ left.split( ' ' )[ 2 ] }.`;
+			page.off( 'dialog', browserAsks );
+			const left = await page.evaluate( () => ( {
+				messages: document.querySelectorAll( '.lexbunker-row.is-mail' ).length,
+				view: document.querySelector( '.lexbunker-message' ).hidden ? 'away' : 'still showing',
+				on: document.activeElement.className,
+				question: document.querySelector( '.lexbunker-ask' ).open ? 'open' : 'closed',
+				said: [ ...document.querySelectorAll( '[role="status"]' ) ].some( ( place ) => ! place.closest( 'dialog' ) && place.textContent.includes( 'The message was removed from this case.' ) ),
+			} ) );
+			return left.messages === 0 && left.view === 'away' && left.on === 'lexbunker-list' && left.question === 'closed' && left.said && ! browserAsked
+				? true
+				: `Removed, the list holds ${ left.messages } messages, the message view is ${ left.view }, the keyboard is on ${ left.on }, the question is ${ left.question }, the removal was ${ left.said ? 'said' : 'not said' }${ browserAsked ? `, and the browser asked "${ browserAsked }"` : '' }.`;
+		}, 'Mail' );
+
+		await explorer( 'mail-kept-view', 'By keys alone: "Kept addresses" shows a view of its own in the Mail dialog, headed and with nothing that finds messages; each address is an item of a list that says what the case holds of it; two addresses at once are refused at the field; a mistyped one is kept, looked for at once and said to match nothing; "Update all" says what each row came to; a role box is named with its address; "Stop keeping" says the messages added stay; and the way back puts the keyboard on the button that led there', async () => {
+			const MISTYPED = 'smm@poe-law.example';
+			await page.goto( `${ site }/`, { waitUntil: 'domcontentloaded' } );
+			await page.waitForSelector( '.lexbunker-row' );
+			await pick( 'Jane Q Roe v. John Q Public', 11 );
+			// The address the search before this one was for is kept, and chosen, the case is updated by the page itself: what it added is what the view then says.
+			const auto = await page.waitForFunction( () => /^Mail: 5 added$/.test( document.querySelector( '.lexbunker-mailed' )?.textContent || '' ), { timeout: STEP_MS } ).then( () => '', async () => page.$eval( '.lexbunker-mailed', ( line ) => line.textContent ) );
+			if ( auto !== '' ) {
+				return `Chosen, the case was not updated by itself: the status bar says "${ auto }", not "Mail: 5 added".`;
+			}
+			const noteIs = ( pattern ) => page.waitForFunction( ( selector, source ) => new RegExp( source ).test( document.querySelector( `${ selector } .lexbunker-mail-note` ).textContent ), { timeout: STEP_MS }, mailDialog, pattern.source ).catch( async () => {
+				throw new Error( `The note under the dialog says "${ await page.$eval( `${ mailDialog } .lexbunker-mail-note`, ( note ) => note.textContent ) }", not ${ pattern }.` );
+			} );
+			/** What the dialog shows, by the parts that tell the two views apart, and the rows of the list. */
+			const viewNow = () => page.evaluate( ( selector ) => {
+				const dialog = document.querySelector( selector );
+				const seen = ( part ) => !! dialog.querySelector( part )?.getClientRects().length;
+				return {
+					finding: [ '#lexbunker-mail-address', '.lexbunker-found', '.lexbunker-mail-reads', '.is-primary', '.lexbunker-mail-update' ].filter( seen ).length,
+					kept: [ '.lexbunker-kept-title', '.lexbunker-kept-add', '.lexbunker-kept-list', '.lexbunker-kept-choices' ].filter( seen ).length,
+					described: document.getElementById( dialog.getAttribute( 'aria-describedby' ) ).textContent,
+					count: dialog.querySelector( '.lexbunker-kept-count' ).textContent,
+					rows: [ ...dialog.querySelectorAll( '.lexbunker-kept-row' ) ].map( ( row ) => [ ...row.querySelector( '.lexbunker-kept-who' ).children ].map( ( line ) => line.textContent.trim() ).join( ' | ' ) ),
+				};
+			}, mailDialog );
+			await page.keyboard.press( 'Shift' );
+			await page.focus( '.lexbunker-mail-open' );
+			await page.keyboard.press( 'Enter' );
+			await page.waitForSelector( `${ mailDialog }[open]` );
+			await pressTo( 'Tab', onText, 'Kept addresses', VIEWER_PRESSES );
+			await page.keyboard.press( 'Enter' );
+			await page.waitForSelector( `${ mailDialog } .lexbunker-kept-row` );
+			const entered = await on( 'With the kept addresses shown', 'Kept addresses' );
+			if ( entered.role !== 'heading' ) {
+				return `Shown, the keyboard is on a ${ entered.role }, not the view's heading.`;
+			}
+			const first = await viewNow();
+			if ( first.finding || first.kept !== 4 || ! /stop keeping an address, the messages already added stay in this case/.test( first.described ) || ! /an agent, it can read every message added/.test( first.described ) ) {
+				return `The view shows ${ first.finding } of the parts that find messages and ${ first.kept } of its own four, and the dialog is described as: "${ first.described }".`;
+			}
+			// Six in Mail and one of them not downloaded, so five were added and the row says one more is held there: it does not say the case is up to date.
+			if ( first.rows.length !== 1 || ! /^sam@poe-law\.example \| 5 messages in this case, the newest from March \d+, 2031\. \| Mail held 6 on \w+ \d+, \d{4}, 1 more than this case holds\.$/.test( first.rows[ 0 ] ) || first.count !== '1 address.' ) {
+				return `The list says "${ first.count }" and holds: ${ first.rows.join( ' / ' ) }.`;
+			}
+			const listed = ( await tree( `${ mailDialog } .lexbunker-kept-list` ) ).filter( ( node ) => [ 'list', 'listitem', 'checkbox', 'button', 'group' ].includes( node.role ) ).map( ( node ) => `${ node.role } ${ node.name || '' }`.trim() );
+			const wantListed = [ 'list Kept addresses', 'listitem', 'group Mail where it is sam@poe-law.example', 'checkbox From sam@poe-law.example', 'checkbox To sam@poe-law.example', 'checkbox Cc sam@poe-law.example', 'button Update sam@poe-law.example', 'button Stop keeping sam@poe-law.example' ];
+			if ( listed.join( ' | ' ) !== wantListed.join( ' | ' ) ) {
+				return `A screen reader finds in the list: ${ listed.join( ' | ' ) }.`;
+			}
+			// Two addresses at once: the site refuses, and the field says why and keeps the keyboard.
+			await page.keyboard.press( 'Tab' );
+			await on( 'One Tab on from the heading', 'Address to keep up to date' );
+			const both = 'a@roe.example, b@roe.example';
+			await page.keyboard.type( both );
+			await page.keyboard.press( 'Enter' );
+			await page.waitForFunction( ( selector ) => document.querySelector( `${ selector } .lexbunker-kept-refused` ).textContent, { timeout: STEP_MS }, mailDialog );
+			const refused = await page.evaluate( () => {
+				const field = document.activeElement;
+				return `${ field.id } ${ field.ariaInvalid } ${ document.getElementById( field.getAttribute( 'aria-describedby' ) )?.textContent }`;
+			} );
+			if ( refused !== 'lexbunker-kept-field true Give one address, or @ and a domain for everyone there.' ) {
+				return `Two addresses typed, the field is: ${ refused }.`;
+			}
+			for ( let back = 0; back < both.length; back++ ) {
+				await page.keyboard.press( 'Backspace' );
+			}
+			// One that is in nobody's mail, with "Add its mail now" ticked as it begins: kept, looked for, and said to match nothing.
+			await page.keyboard.type( MISTYPED );
+			await page.keyboard.press( 'Enter' );
+			await noteIs( /^smm@poe-law\.example is kept\. Nothing new to add\.$/ );
+			await page.waitForFunction( ( selector ) => /Check the spelling/.test( document.querySelector( `${ selector } .lexbunker-kept-list` ).textContent ), { timeout: STEP_MS }, mailDialog );
+			const second = await viewNow();
+			if ( second.count !== '2 addresses. Mail held nothing for 1 of them when it was last looked through.' || ! /^smm@poe-law\.example \| No message in this case\. \| Mail held nothing for it on \w+ \d+, \d{4}\. Check the spelling\. Nothing new to add\.$/.test( second.rows[ 1 ] || '' ) ) {
+				return `With a mistyped address kept, the list says "${ second.count }" and holds: ${ second.rows.join( ' / ' ) }.`;
+			}
+			await on( 'With the address kept', 'Address to keep up to date' );
+			// Every address at once: each row says what it came to, and the line under the list what they came to together.
+			await pressTo( 'Tab', onText, 'Update all', 2 * VIEWER_PRESSES );
+			await page.keyboard.press( 'Enter' );
+			await noteIs( /^Added 0 new from 2 addresses\. Already in the case: 5\.$/ );
+			await page.waitForFunction( ( selector ) => [ ...document.querySelectorAll( `${ selector } .lexbunker-kept-did` ) ].every( ( did ) => / Nothing new to add\.$|^Nothing new to add\.$/.test( did.textContent ) ), { timeout: STEP_MS }, mailDialog );
+			const third = await viewNow();
+			if ( ! /^sam@poe-law\.example \| 5 messages in this case, the newest from March \d+, 2031\. \| Mail held 6 on \w+ \d+, \d{4}, 1 more than this case holds\. Nothing new to add\.$/.test( third.rows[ 0 ] ) || ! / Nothing new to add\.$/.test( third.rows[ 1 ] ) ) {
+				return `After "Update all" the rows say: ${ third.rows.join( ' / ' ) }.`;
+			}
+			await on( 'After "Update all"', 'Update all' );
+			// A role is a property of its row: the box is named with the address, and unticking it leaves the keyboard on it.
+			await pressTo( 'Shift+Tab', () => document.activeElement.value === 'cc' && document.activeElement.closest( '.lexbunker-kept-row' )?.textContent.startsWith( 'smm@' ), '', 2 * VIEWER_PRESSES );
+			await on( 'Back on the mistyped address\'s roles', 'Cc smm@poe-law.example' );
+			await page.keyboard.press( 'Space' );
+			await noteIs( /^smm@poe-law\.example: mail where it is From or To is now kept up to date\.$/ );
+			const unticked = await on( 'With Cc unticked', 'Cc smm@poe-law.example' );
+			if ( await page.evaluate( () => document.activeElement.checked ) ) {
+				return `Space left "${ unticked.name }" ticked.`;
+			}
+			await page.keyboard.press( 'Tab' );
+			await on( 'One Tab on from the roles', 'Update smm@poe-law.example' );
+			await page.keyboard.press( 'Tab' );
+			await on( 'Two Tabs on from the roles', 'Stop keeping smm@poe-law.example' );
+			const stays = await page.evaluate( () => document.getElementById( document.activeElement.getAttribute( 'aria-describedby' ) )?.textContent || '' );
+			if ( ! /the messages already added stay in this case/.test( stays ) ) {
+				return `"Stop keeping" is described as: "${ stays }".`;
+			}
+			await page.keyboard.press( 'Enter' );
+			await noteIs( /^smm@poe-law\.example is no longer kept up to date\. Its messages already added stay in this case\.$/ );
+			await on( 'With the address no longer kept', 'Stop keeping sam@poe-law.example' );
+			if ( ( await viewNow() ).count !== '1 address.' ) {
+				return `With one of two addresses no longer kept, the list says "${ ( await viewNow() ).count }".`;
+			}
+			// The way back: what finds messages is shown again, and the keyboard is on the button that led here.
+			await pressTo( 'Tab', onText, 'Back to finding messages', VIEWER_PRESSES );
+			await page.keyboard.press( 'Enter' );
+			await on( 'Back where messages are found', 'Kept addresses' );
+			const back = await viewNow();
+			if ( back.finding !== 5 || back.kept || ! /^Find mail to or from an address/.test( back.described ) ) {
+				return `Back, the dialog shows ${ back.finding } of the five parts that find messages and ${ back.kept } of the kept addresses', and is described as: "${ back.described }".`;
+			}
+			await page.keyboard.press( 'Escape' );
+			await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, {}, mailDialog );
+			await on( 'After Escape', 'Mail' );
+			// The case is left as it was found: the messages "Update all" added are taken out again.
+			await page.evaluate( async () => {
+				const { rest, nonce } = window.lexbunker;
+				const mark = rest.includes( '?' ) ? '&' : '?';
+				const signed = { 'X-WP-Nonce': nonce };
+				const { papers } = await ( await fetch( `${ rest }/papers${ mark }case=${ document.querySelector( '.lexbunker-case' ).value }`, { headers: signed } ) ).json();
+				for ( const paper of papers.filter( ( one ) => one.mail ) ) {
+					await fetch( `${ rest }/mail/${ paper.id }`, { method: 'DELETE', headers: signed } );
+				}
+			} );
+			await page.goto( `${ site }/`, { waitUntil: 'domcontentloaded' } );
+			await page.waitForSelector( '.lexbunker-row' );
+			await pick( 'Jane Q Roe v. John Q Public', 11 );
+			return ( await countNow() ) === '11 files' ? true : `With the added messages taken out again, the list counts "${ await countNow() }".`;
 		}, 'Mail' );
 
 		/* ---- What an agent has read: the mark lit, the line beside it, and the list ---- */
@@ -2189,6 +2604,33 @@ if ( ! ( await booted() ) ) {
 			await page.keyboard.press( 'Escape' );
 			return cleared.none && cleared.said === 'The list is cleared.' && cleared.on === 'Close' && cleared.line && kept === 0 ? true : `Cleared, the list is ${ JSON.stringify( cleared ) } and the site keeps ${ kept } lines.`;
 		}, 'What an agent has read' );
+
+		/* ---- The two accessibility scripts, run by their own browsers against this same site ---- */
+
+		/** Runs one of bin/'s checks of the screen against the site and passes when no line it prints says FAIL; the lines that do are the answer otherwise. */
+		const script = ( id, name, file ) =>
+			explorer( id, name, async () => {
+				const cookies = JSON.stringify( await browser.cookies() );
+				const printed = await new Promise( ( done ) => {
+					const child = spawn( 'node', [ resolve( here, file ), `${ site }/` ], { env: { ...process.env, CHROME: chromePath(), LEXBUNKER_COOKIES: cookies }, stdio: [ 'ignore', 'pipe', 'pipe' ] } );
+					let text = '';
+					child.stdout.on( 'data', ( chunk ) => ( text += chunk ) );
+					child.stderr.on( 'data', ( chunk ) => ( text += chunk ) );
+					const late = setTimeout( () => child.kill(), SCRIPT_MS );
+					child.on( 'close', ( code ) => {
+						clearTimeout( late );
+						done( { code, text } );
+					} );
+				} );
+				const failing = printed.text.split( '\n' ).filter( ( line ) => line.startsWith( 'FAIL' ) );
+				const summary = printed.text.trim().split( '\n' ).slice( -1 )[ 0 ];
+				return printed.code === 0 && ! failing.length ? true : `${ summary }. ${ failing.slice( 0, 4 ).join( ' | ' ) || 'It did not finish: ' + printed.text.trim().slice( -200 ) }`.slice( 0, 600 );
+			}, 'Keyboard and screen reader' );
+		// The two run side by side, each in a browser of its own.
+		await Promise.all( [
+			script( 'a11y-check', 'axe finds nothing at WCAG 2.x levels A to AAA in each state of the screen (the list, a paper open, the More menu, each dialog, the words pane); a walk by keyboard reaches every control with focus showing, no trap, and focus back on the opener after each dialog; and the scripted tests of 1.3.2, 1.3.3, 1.4.1, 2.1.3, 2.4.3, 2.4.4, 2.4.9, 2.5.2, 2.5.3, 2.5.7, 3.1.1, 3.2.2 and 3.2.5 hold', 'a11y-check.mjs' ),
+			script( 'reflow-check', 'At 1000, 1280 and 320 wide, as it is, with the text spacing of WCAG 1.4.12 and with the text at 200%, the list, the Mail dialog and an open paper do not scroll sideways and cut no text off', 'reflow-check.mjs' ),
+		] );
 	} finally {
 		await browser.close();
 	}

@@ -273,7 +273,9 @@ function lexbunker_route_read( WP_REST_Request $request ) {
  * A case's papers, or with words to find, the titles and pages that use
  * them. The list holds every paper of the record, one whose file has left
  * the folder among them, marked `missing`; a search looks only in the papers
- * the folder holds.
+ * the folder holds. Asked for the list by someone who may read the folder, it
+ * also queues the papers an older reader read to be read again
+ * (lexbunker_queue_old_readers()), so they show as waiting.
  *
  * @param WP_REST_Request $request The request, with the `case` and, to search it, `q`.
  */
@@ -284,12 +286,18 @@ function lexbunker_route_papers( WP_REST_Request $request ) {
 	}
 	$words = trim( (string) $request['q'] );
 	if ( '' === $words ) {
+		// The case is open on a screen that reads what waits: papers an older reader read wait to be read again, so the screen starts it without anyone asking.
+		if ( lexbunker_can_import() ) {
+			lexbunker_queue_old_readers( $case['id'] );
+		}
 		return array( 'papers' => lexbunker_papers( $case['id'], true ) );
 	}
 	return lexbunker_tool_search(
 		array(
-			'case'  => (string) $case['id'],
-			'query' => $words,
+			'case'      => (string) $case['id'],
+			'query'     => $words,
+			// The list shows the best pages and asks for no more, so they are the best of the whole case, however many are of one paper.
+			'per_paper' => 0,
 		)
 	);
 }

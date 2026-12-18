@@ -171,13 +171,19 @@ Answered by `lexbunker_route_mail_keep()`.
 
 ## GET `/lexbunker/v1/mail/saved`
 
-The addresses kept for a case, which Update looks through again, and its two choices.
+The addresses kept for a case, which Update looks through again, and its
+two choices. Asked for `coverage`, each kept address also carries what
+lexbunker_mail_coverage_row() says of it: how many of its messages the
+case holds, the day of the newest, and what Mail held when it was last
+counted. That reads every message of the case, so it is done only when
+asked for.
 
 Permission: `lexbunker_can_mail()`. Who may look through Mail and choose from it: an administrator, signed in to this site in a browser, and nobody else.
 
 | Argument | Type | In the | Required | Default | What it is |
 | --- | --- | --- | --- | --- | --- |
 | `case` | integer | request | yes |  | The case, by id. |
+| `coverage` | boolean | request |  | `false` | Whether to say, for each kept address, what the case holds of its mail beside what Mail held. |
 
 Answered by `lexbunker_route_mail_saved()`.
 
@@ -233,7 +239,9 @@ Answered by `lexbunker_route_mail_update()`.
 A case's papers, or with words to find, the titles and pages that use
 them. The list holds every paper of the record, one whose file has left
 the folder among them, marked `missing`; a search looks only in the papers
-the folder holds.
+the folder holds. Asked for the list by someone who may read the folder, it
+also queues the papers an older reader read to be read again
+(lexbunker_queue_old_readers()), so they show as waiting.
 
 Permission: `lexbunker_can_read()`. Who may read a case: someone signed in who can edit posts, or the command line.
 

@@ -42,8 +42,11 @@ Says a message: when the screen reader is next free, or at once.
 speakProgress( text )
 ```
 
-Says a line of progress, unless one was said a moment ago: a reading that
-counts every page on screen is spoken only every so often.
+Says a line of progress, unless one of its kind was said a moment ago: a
+reading that counts every page on screen is spoken only every so often.
+The kind is the line's words before it starts counting, so "Reading the
+folder…" and "Reading the folder, 3 of 11" are one kind, and the first
+line of another kind of work is said at once.
 
 - `{string} text`: What the progress line now reads.
 

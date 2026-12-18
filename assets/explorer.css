@@ -16,6 +16,8 @@ body {
 
 .lexbunker {
 	--lexbunker-gap: 12px;
+	/* The bar down the start edge of the chosen row, so it is told apart by more than its colour (WCAG 1.4.1). */
+	--lexbunker-mark-width: 4px;
 	/* The least a separate control measures, each way (WCAG 2.5.5). */
 	--lexbunker-target: 44px;
 	--lexbunker-row-pad: 6px 12px;
@@ -59,6 +61,12 @@ body {
 	--lexbunker-folders-height: 280px;
 	--lexbunker-list-around: 22rem;
 	--lexbunker-list-tall: clamp(min(var(--lexbunker-folders-height), 50vh), 100vh - var(--lexbunker-list-around), 44rem);
+	/* Help's text has a heading and one button around it, so it is given more of the window than a list is. */
+	--lexbunker-help-around: 14rem;
+	--lexbunker-help-tall: clamp(min(var(--lexbunker-folders-height), 50vh), 100vh - var(--lexbunker-help-around), 44rem);
+	/* The kept addresses: the least width of the field that keeps another beside its choices, and the least of the list that stays in sight when the window is short: two addresses. */
+	--lexbunker-kept-field-min: 16rem;
+	--lexbunker-kept-list-min: calc(2 * var(--lexbunker-hit-height));
 	/* A day and a time of day, "2031-03-10 14:32", in a list's column. */
 	--lexbunker-when-width: 16ch;
 	--lexbunker-other-case-width: 24ch;
@@ -199,7 +207,8 @@ body {
 	font-size: var(--lexbunker-large);
 }
 
-.lexbunker-button:disabled {
+.lexbunker-button:disabled,
+.lexbunker-link:disabled {
 	opacity: 0.5;
 	cursor: default;
 }
@@ -486,7 +495,7 @@ body {
 	cursor: pointer;
 }
 
-.lexbunker-link:hover,
+.lexbunker-link:hover:enabled,
 .lexbunker-message-link:hover {
 	text-decoration: underline;
 }
@@ -660,6 +669,7 @@ body {
 
 .lexbunker-row.is-chosen {
 	background: var(--lexbunker-chosen);
+	box-shadow: inset var(--lexbunker-mark-width) 0 0 var(--lexbunker-accent);
 }
 
 /* While the list has the keyboard, the ring is on the row the arrow keys are at. */
@@ -1086,57 +1096,211 @@ body {
 /* A tick box is pressed by its label, which is as tall as a target. */
 .lexbunker-mail-roles label,
 .lexbunker-mail-update label,
-.lexbunker-kept-row label,
-.lexbunker-kept-add label,
-.lexbunker-kept-auto {
+.lexbunker-kept-roles label,
+.lexbunker-kept-choice {
 	min-height: var(--lexbunker-target);
 }
 
-/* The kept addresses: one line each, its roles after it, and a field that adds another. */
-.lexbunker-kept-row,
-.lexbunker-kept-add {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--lexbunker-gap);
-	align-items: center;
-	padding: var(--lexbunker-nudge) var(--lexbunker-gap);
+/*
+ * The kept addresses: a view of their own, shown in the place of everything
+ * that finds messages. Each part stands in the dialog itself, so the dialog
+ * is as tall as what they hold; when the window is too short for that, the
+ * list is the part that gives way and scrolls, and the field that keeps an
+ * address and the choices under the list stay in sight.
+ */
+.lexbunker-dialog .lexbunker-kept-title,
+.lexbunker-kept-list,
+.lexbunker-kept-choices {
+	margin: 0 0 var(--lexbunker-gap);
 }
 
-.lexbunker-kept-row label,
-.lexbunker-kept-add label {
+.lexbunker-dialog .lexbunker-kept-title {
+	align-self: start;
+	font-size: var(--lexbunker-large);
+}
+
+.lexbunker-dialog .lexbunker-kept-count,
+.lexbunker-dialog .lexbunker-kept-where {
+	color: var(--lexbunker-quiet);
+}
+
+/* Keeping another: its label over the field, then on one line the field, the roles, whether its mail is added now, and the button; under them, room for why an address was refused. In a narrower dialog the field has a line to itself. */
+.lexbunker-kept-add {
+	display: grid;
+	grid-template-columns: minmax(var(--lexbunker-kept-field-min), 1fr) auto auto auto;
+	gap: var(--lexbunker-nudge) calc(2 * var(--lexbunker-gap));
+	align-items: center;
+}
+
+.lexbunker-kept-add > label:first-child,
+.lexbunker-kept-add > .lexbunker-kept-refused {
+	grid-column: 1 / -1;
+}
+
+.lexbunker-dialog .lexbunker-kept-refused {
+	min-height: calc(var(--lexbunker-prose-leading) * 1em);
+	margin: 0;
+	color: var(--lexbunker-flag);
+}
+
+/* The roles, in the form and on a row: what they are a choice of, then the three boxes. */
+.lexbunker-kept-roles {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 var(--lexbunker-gap);
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.lexbunker-kept-roles legend {
+	float: left;
+	padding: 0;
+	margin-right: var(--lexbunker-gap);
+}
+
+.lexbunker-kept-roles legend,
+.lexbunker-kept-lead {
+	color: var(--lexbunker-quiet);
+}
+
+.lexbunker-kept-roles label,
+.lexbunker-kept-choice {
 	display: flex;
 	gap: var(--lexbunker-nudge);
 	align-items: center;
+	min-width: var(--lexbunker-target);
+}
+
+.lexbunker-mail > .lexbunker-kept-list {
+	flex: 0 1 auto;
+	min-height: var(--lexbunker-kept-list-min);
+	padding: 0;
+	overflow-y: auto;
+	border: 1px solid var(--lexbunker-line);
+	border-radius: var(--lexbunker-radius);
+	list-style: none;
+}
+
+/* With no address kept, the list's box says so. */
+.lexbunker-dialog .lexbunker-kept-none {
+	max-width: none;
+	margin: 0 0 var(--lexbunker-gap);
+	padding: calc(2 * var(--lexbunker-gap)) var(--lexbunker-gap);
+	border: 1px solid var(--lexbunker-line);
+	border-radius: var(--lexbunker-radius);
+}
+
+/* One address: what the case holds of it, then its roles and its two buttons, which go under it when the dialog is narrow. */
+.lexbunker-kept-row {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto auto;
+	gap: var(--lexbunker-nudge) var(--lexbunker-gap);
+	align-items: center;
+	padding: var(--lexbunker-row-pad);
+}
+
+.lexbunker-kept-row:not(:last-child) {
+	border-bottom: 1px solid var(--lexbunker-rule);
+}
+
+.lexbunker-kept-who {
+	display: grid;
+	min-width: 0;
+	line-height: var(--lexbunker-prose-leading);
 }
 
 /* An address is read whole: it breaks onto a second line before any of it is lost. */
 .lexbunker-kept-address {
-	flex: 1 1 auto;
-	min-width: 0;
+	font-weight: 600;
 	overflow-wrap: anywhere;
 }
 
-.lexbunker-kept-add .lexbunker-field {
-	flex: 1 1 auto;
-	min-width: 0;
-}
-
-.lexbunker-kept-about,
-.lexbunker-kept-auto {
-	margin: 0;
-	padding: var(--lexbunker-nudge) var(--lexbunker-gap);
+.lexbunker-kept-holds,
+.lexbunker-kept-state,
+.lexbunker-kept-did {
 	color: var(--lexbunker-quiet);
 }
 
-/* The first thing in the list's box stands off its top edge as far as a row's words do. */
-.lexbunker-kept-about {
-	padding-top: var(--lexbunker-gap);
+/* An address Mail held nothing for, and an update that failed, are said in the colour of a flag as well as in words. */
+.lexbunker-kept-state.is-flagged,
+.lexbunker-kept-did.is-failed {
+	color: var(--lexbunker-flag);
 }
 
-.lexbunker-kept-auto {
+/* What an update is doing or came to: in the ink of the address while it is the news of the row. */
+.lexbunker-kept-did:not(.is-failed) {
+	color: inherit;
+}
+
+.lexbunker-kept-choices {
 	display: flex;
-	gap: var(--lexbunker-nudge);
-	align-items: center;
+	flex-wrap: wrap;
+	gap: 0 calc(2 * var(--lexbunker-gap));
+	color: var(--lexbunker-quiet);
+}
+
+.lexbunker-dialog .lexbunker-kept-where {
+	overflow-wrap: anywhere;
+}
+
+/* In a dialog narrower than its full width, a row's roles and buttons go under what is said of the address, which then has the whole line. */
+@media (max-width: 1100px) {
+	.lexbunker-kept-add {
+		grid-template-columns: minmax(0, 1fr) auto auto;
+	}
+
+	.lexbunker-kept-add > .lexbunker-field {
+		grid-column: 1 / -1;
+	}
+
+	.lexbunker-kept-row {
+		grid-template-columns: minmax(0, 1fr) auto auto;
+	}
+
+	.lexbunker-kept-row > .lexbunker-kept-who {
+		grid-column: 1 / -1;
+	}
+}
+
+@media (max-width: 760px) {
+	.lexbunker-kept-add {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+
+	.lexbunker-kept-add > .lexbunker-kept-roles {
+		grid-column: 1 / -1;
+	}
+}
+
+@media (max-width: 480px) {
+	/* The two buttons wrap to a line of their own when text is enlarged and they no longer stand side by side. */
+	.lexbunker-kept-row {
+		display: flex;
+		flex-wrap: wrap;
+	}
+
+	.lexbunker-kept-row > .lexbunker-kept-who,
+	.lexbunker-kept-row > .lexbunker-kept-roles {
+		flex: 1 0 100%;
+	}
+
+	/* What the boxes are a choice of has a line to itself, so the three stand together under it. */
+	.lexbunker-kept-roles legend,
+	.lexbunker-kept-lead {
+		flex: none;
+		width: 100%;
+	}
+}
+
+/* In a window too short or too narrow to show more than an address or two in a box of its own, the list is as tall as it is and the dialog scrolls instead. */
+@media (max-height: 820px), (max-width: 600px) {
+	.lexbunker-mail > .lexbunker-kept-list {
+		flex: none;
+		overflow-y: visible;
+	}
 }
 
 /* A line of what Update added, one address each. */
@@ -1269,11 +1433,21 @@ body {
 	text-align: right;
 }
 
+/* The button that ticks every message listed stands over the list's left edge, and is no wider than its words. */
+.lexbunker-dialog .lexbunker-found-all {
+	align-self: flex-start;
+	max-width: 100%;
+	white-space: normal;
+	text-align: left;
+}
+
 /* What the dialog last did. It keeps its room when it is empty, so the buttons under it stay put. */
 .lexbunker-dialog .lexbunker-mail-note {
 	min-height: 1.5em;
 	margin: var(--lexbunker-gap) 0;
 	color: var(--lexbunker-quiet);
+	/* It names an address, which breaks rather than runs past a narrow dialog. */
+	overflow-wrap: anywhere;
 }
 
 .lexbunker-dialog .lexbunker-mail-note.is-failed {
@@ -1549,6 +1723,48 @@ body {
 	color: var(--lexbunker-quiet);
 }
 
+/* Help: running text in a box that scrolls between the heading and Close. A window sets the box's height, so it is the same at the start of the text and at its end. */
+.lexbunker-help-box {
+	height: var(--lexbunker-help-tall);
+	margin-bottom: var(--lexbunker-gap);
+	padding: 0 var(--lexbunker-gap);
+	border: 1px solid var(--lexbunker-line);
+	border-radius: var(--lexbunker-radius);
+	overflow-y: auto;
+	scrollbar-gutter: stable;
+	line-height: var(--lexbunker-prose-leading);
+	/* A long word in a narrow window at large text breaks where it must, as a dialog's heading does. */
+	overflow-wrap: anywhere;
+}
+
+.lexbunker-help-box h3 {
+	margin: calc(2 * var(--lexbunker-gap)) 0 var(--lexbunker-nudge);
+	font-size: var(--lexbunker-large);
+}
+
+.lexbunker-help-box h3:first-child {
+	margin-top: var(--lexbunker-gap);
+}
+
+.lexbunker-help-list {
+	margin: 0;
+}
+
+/* A word, then what it means under it, at the measure of the dialog's other text. */
+.lexbunker-help-list dt {
+	margin-top: var(--lexbunker-gap);
+	font-weight: 600;
+}
+
+.lexbunker-help-list dd {
+	max-width: var(--lexbunker-measure);
+	margin: 0;
+}
+
+.lexbunker-help-list dd:last-child {
+	margin-bottom: var(--lexbunker-gap);
+}
+
 @media (max-width: 900px) {
 	/* No room for the line beside the mark: the mark alone opens the list, and the line is still read out. */
 	.lexbunker-agent-line {
@@ -1695,6 +1911,11 @@ body {
 		border-color: ButtonText;
 		background: Highlight;
 		color: HighlightText;
+	}
+
+	.lexbunker-link:disabled {
+		color: GrayText;
+		opacity: 1;
 	}
 
 	.lexbunker-button:disabled {

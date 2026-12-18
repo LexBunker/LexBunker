@@ -115,7 +115,7 @@ $check(
 $check(
 	'mail-keep-addresses',
 	'Mail',
-	'An address kept without being searched is listed with its roles, adds no message by itself, and Update then adds its mail; a domain is kept; two addresses at once are refused; removing one forgets it',
+	'An address kept without being searched is listed with its roles, adds no message by itself, and Update then adds its mail; a domain is kept; two addresses at once are refused; removing one forgets it. Asked for, the list says what the case holds of each: nothing counted until Mail is looked through, the count and the newest day after Update, none for an address in nobody\'s mail, and a count is forgotten when the roles it was made for change',
 	static function () use ( $mail_update_press, $mail_ask ) {
 		$term = wp_insert_term( 'Mail keep case', LEXBUNKER_CASE );
 		$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
@@ -135,6 +135,33 @@ $check(
 				if ( 200 !== $sum['status'] || $sum['added'] < 1 || count( lexbunker_mail_keys( $id ) ) !== $sum['added'] ) {
 					$out = 'Update after keeping: ' . wp_json_encode( $sum ) . '.';
 				}
+				// What the dialog's list of kept addresses says of each, which is asked for apart: the plain list carries none of it.
+				$rows   = static fn (): array => array_column( $mail_ask( 'GET', '/mail/saved', array( 'case' => $id, 'coverage' => true ) )->get_data()['kept'], null, 'address' );
+				$before = $rows();
+				$first  = $before[ GENERATED_MAIL_COUNSEL ];
+				$domain = $before['@court.example'];
+				$keep( 'nobody@poe-law.example' );
+				$mail_update_press( $id, 'nobody@poe-law.example' );
+				$none = $rows()['nobody@poe-law.example'];
+				$keep( GENERATED_MAIL_COUNSEL );
+				$same = $rows()[ GENERATED_MAIL_COUNSEL ]['mailbox_matches'];
+				$keep( GENERATED_MAIL_COUNSEL, array( 'to' ) );
+				$changed = $rows()[ GENERATED_MAIL_COUNSEL ];
+				$keep( GENERATED_MAIL_COUNSEL );
+				$mail_ask( 'POST', '/mail/unkeep', array( 'case' => $id, 'address' => 'nobody@poe-law.example' ) );
+				$said = '';
+				if ( isset( $saved['kept'][0]['coverage'] ) ) {
+					$said = 'Not asked for, the kept list says what the case holds: ' . wp_json_encode( $saved['kept'][0] ) . '.';
+				} elseif ( $first['messages_added'] !== $sum['added'] || $first['mailbox_matches'] < $sum['added'] || null === $first['counted_at'] || ! preg_match( '/^\d{4}-\d{2}-\d{2}/', (string) $first['last_message_date'] ) || array( 'from', 'to', 'cc' ) !== $first['roles'] ) {
+					$said = 'After Update the address is listed as: ' . wp_json_encode( $first ) . '.';
+				} elseif ( null !== $domain['mailbox_matches'] || 'unknown' !== $domain['coverage'] || null !== $domain['counted_at'] ) {
+					$said = 'A domain kept and never looked for is listed as: ' . wp_json_encode( $domain ) . '.';
+				} elseif ( 0 !== $none['mailbox_matches'] || 0 !== $none['messages_added'] || null === $none['counted_at'] ) {
+					$said = 'An address in nobody\'s mail is listed, after Update, as: ' . wp_json_encode( $none ) . '.';
+				} elseif ( $same !== $first['mailbox_matches'] || null !== $changed['mailbox_matches'] || null !== $changed['counted_at'] || 'unknown' !== $changed['coverage'] ) {
+					$said = 'Kept again with the same roles the count is ' . wp_json_encode( $same ) . '; with other roles the address is listed as: ' . wp_json_encode( $changed ) . '.';
+				}
+				$out = true === $out && '' !== $said ? $said : $out;
 				$mail_ask( 'POST', '/mail/unkeep', array( 'case' => $id, 'address' => '@court.example' ) );
 				$after = $mail_ask( 'GET', '/mail/saved', array( 'case' => $id ) )->get_data();
 				if ( true === $out && array( GENERATED_MAIL_COUNSEL ) !== $after['addresses'] ) {
@@ -194,6 +221,37 @@ $check(
 			if ( $unreadable['due'] || lexbunker_mail_keep_settings( $id )['auto_at'] !== $before ) {
 				$out = 'An unreadable store was due.';
 			}
+		}
+		if ( $id ) {
+			lexbunker_forget_case( $id );
+		}
+		return $out;
+	}
+);
+
+$check(
+	'mail-update-command',
+	'Mail',
+	'The command\'s update goes through every kept address and adds what the case lacks, as the button does: one row per address, a second run adds nothing, one address can be named, a name not kept is refused, the case\'s choice about automated notices is used unless overridden, and the record is written again',
+	static function () use ( $mail_ask ) {
+		$term = wp_insert_term( 'Mail update command case', LEXBUNKER_CASE );
+		$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
+		$out  = true;
+		foreach ( array( GENERATED_MAIL_COUNSEL, GENERATED_MAIL_CLERK ) as $address ) {
+			$mail_ask( 'POST', '/mail/keep', array( 'case' => $id, 'address' => $address, 'roles' => array( 'from', 'to', 'cc' ) ) );
+		}
+		$first = lexbunker_mail_update_case( $id, GENERATED_MAIL_COUNSEL );
+		$all   = lexbunker_mail_update_case( $id );
+		$again = lexbunker_mail_update_case( $id );
+		$other = lexbunker_mail_update_case( $id, 'nobody@example.test' );
+		if ( is_wp_error( $first ) || is_wp_error( $all ) || is_wp_error( $again ) || ! is_wp_error( $other ) ) {
+			$out = 'An update did not answer as it should.';
+		} elseif ( 1 !== count( $first ) || 2 !== count( $all ) || $first[0]['added'] + count( $first[0]['failed'] ) !== MAIL_UPDATE_ON_DISK ) {
+			$out = 'Rows or counts: ' . wp_json_encode( array( $first, $all ) ) . '.';
+		} elseif ( array_sum( array_column( $again, 'added' ) ) || $first[0]['stalled'] || $all[0]['stalled'] ) {
+			$out = 'The second run added or stalled: ' . wp_json_encode( $again ) . '.';
+		} elseif ( count( lexbunker_mail_keys( $id ) ) < $first[0]['added'] || empty( lexbunker_mail_coverage_records( $id )[ GENERATED_MAIL_COUNSEL ]['reviewed_at'] ) ) {
+			$out = 'The case or its record after the update.';
 		}
 		if ( $id ) {
 			lexbunker_forget_case( $id );

@@ -20,12 +20,14 @@ import { readAgain } from './read-again.js';
 import { readFolder } from './folder.js';
 import { words, openWords, closeWords, finishWords, wordsOpen } from './words.js';
 import { connect, showConnect } from './connect.js';
+import { help, showHelp } from './help.js';
 import { mail, showMail, updateKept, message, showMessage, hideMessage } from './mail.js';
 import { menuButton } from './menu.js';
 import { moved } from './rove.js';
 import { tipText, watchTips } from './tip.js';
 import { voice, speak, speakProgress } from './speak.js';
 import { agentMark, reads, watchReads } from './reads.js';
+import { question } from './ask.js';
 
 const root = document.getElementById( 'lexbunker' );
 
@@ -50,6 +52,11 @@ const SPOKEN_DATE = { year: 'numeric', month: 'long', day: 'numeric' };
 const NO_PAPER = 'No paper is open';
 /** What is said when a reading that was counted aloud has finished. */
 const FOLDER_READ = 'The folder has been read.';
+const MAIL_REMOVED = 'The message was removed from this case.';
+/** The line under the list while papers an older reader read are read again, what is said when they all have been, and what a waiting one's flag says in full. */
+const READING_AGAIN = 'Rereading after an update';
+const PAPERS_READ_AGAIN = 'The papers have been read again.';
+const AGAIN_TIP = 'Read before. An update changed how papers are read, so this paper is being read again. Its words can be searched meanwhile.';
 const SCANS_READ = 'The scanned pages have been read.';
 
 /** `papers` is the open case's papers, held for as long as the case is open; `rows` is what the list shows, those papers or a search's passages; `open` is the paper in the reader, by id, and the page it was opened at. */
@@ -108,8 +115,8 @@ const mailed = el( 'span', { className: 'lexbunker-mailed' } );
 const status = el( 'div', { className: 'lexbunker-status' }, [ count, reading, tip, mailed ] );
 /** What the court's own list would add to a case that has none, by court: the line, and the whole of it for the pointer. */
 const TIPS = {
-	pacer: [ 'Add the docket sheet (PDF) to this folder for titles', 'Titles and missing dates come from the court’s docket sheet. Save it from PACER as a PDF into this case’s folder, then choose “Read this folder again”.' ],
-	nyscef: [ 'Add the Document List (PDF) to this folder for motions', 'Each paper’s motion and filer come from NYSCEF’s Document List. Save it as a PDF into this case’s folder, then choose “Read this folder again”.' ],
+	pacer: [ 'Add the docket sheet (PDF) to this folder for titles', 'Titles and missing dates come from the court’s docket sheet. Save it from PACER, the federal courts’ site, as a PDF into this case’s folder, then choose “Read this folder again”.' ],
+	nyscef: [ 'Add the Document List (PDF) to this folder for motions', 'Each paper’s motion and filer come from the Document List on NYSCEF, New York’s e-filing site. Save it as a PDF into this case’s folder, then choose “Read this folder again”.' ],
 };
 /** The case and tip last said aloud, so a tip is said once for a case and not each time the list is drawn. */
 let tipSaid = '';
@@ -189,7 +196,9 @@ slashItem.addEventListener( 'click', () => {
 	showSlash();
 	speak( slashOn() ? 'The / key now goes to search.' : 'The / key no longer goes to search.' );
 } );
-menu.append( connectItem, rule(), slashItem );
+// Help is the first thing in the site's group, and is in no other place on the screen.
+const helpItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Help…' } );
+menu.append( connectItem, rule(), helpItem, slashItem );
 if ( api.admin ) {
 	menu.append( el( 'a', { role: 'menuitem', href: api.admin, textContent: 'WordPress admin' } ) );
 }
@@ -205,7 +214,7 @@ const firstButton = el( 'button', { className: 'lexbunker-button is-primary is-l
 const first = el( 'div', { className: 'lexbunker-first', hidden: true }, [
 	logoMark( true ),
 	el( 'h1', { textContent: 'Start with the folder your case’s PDFs are in' } ),
-	el( 'p', { textContent: 'The papers you downloaded from NYSCEF or PACER. They are read where they are and never copied.' } ),
+	el( 'p', { textContent: 'The papers you downloaded from NYSCEF, New York’s e-filing site, or PACER, the federal courts’ site. They are read where they are and never copied.' } ),
 	api.canImport ? firstButton : el( 'p', { textContent: 'Ask an administrator of this site to add a case.' } ),
 ] );
 
@@ -329,13 +338,15 @@ root.append(
 	chooser,
 	connect,
 	mail,
-	reads
+	reads,
+	help,
+	question
 );
 
 watchTips( root );
 
 /** A dialog is open: the keys are its own, not the list's. */
-const dialogOpen = () => chooser.open || connect.open || mail.open || reads.open;
+const dialogOpen = () => chooser.open || connect.open || mail.open || reads.open || help.open || question.open;
 
 /* ---- Drawing ---- */
 
@@ -354,6 +365,16 @@ const gridcell = ( node ) => {
 /** Whether a paper's row says its file could not be opened: no reader got a page from it the last time it was tried, and it is not in line to be tried again. A file that is gone, or is not a PDF at all, says that instead. */
 const unopened = ( paper ) => paper.failed && ! paper.waiting && ! paper.missing && ! paper.not_pdf;
 
+/** A paper read before that waits to be read again by a newer reader, every page of it with words: it is not a paper nothing has read. */
+const waitsAgain = ( paper ) => paper.again && ! paper.unread;
+
+/** The flag on such a paper's row. Its tip says the whole of it wherever the pointer finds it, cut short or not. */
+const againFlag = () => {
+	const flag = cell( 'lexbunker-flag', 'rereading' );
+	tipText( flag, AGAIN_TIP );
+	return flag;
+};
+
 /** How a paper's pages were read, where that needs saying of its row. */
 const readingOf = ( paper ) => {
 	if ( paper.missing ) {
@@ -364,6 +385,9 @@ const readingOf = ( paper ) => {
 	}
 	if ( unopened( paper ) ) {
 		return 'could not be opened';
+	}
+	if ( waitsAgain( paper ) ) {
+		return 'read, and being read again after an update; its words can be searched meanwhile';
 	}
 	if ( paper.unread || paper.waiting ) {
 		return paper.id === state.reading ? 'being read now' : 'not read yet';
@@ -422,7 +446,8 @@ const paperRow = ( paper ) =>
 			paper.missing ? cell( 'lexbunker-flag', 'file not found' ) : '',
 			! paper.missing && paper.not_pdf ? cell( 'lexbunker-flag', 'not a PDF' ) : '',
 			unopened( paper ) ? cell( 'lexbunker-flag', 'could not be opened' ) : '',
-			! paper.missing && ! paper.not_pdf && ! unopened( paper ) && ( paper.unread || paper.waiting ) ? cell( 'lexbunker-flag is-unread', paper.id === state.reading ? 'reading' : 'not read' ) : '',
+			! paper.missing && ! unopened( paper ) && waitsAgain( paper ) ? againFlag() : '',
+			! paper.missing && ! paper.not_pdf && ! unopened( paper ) && ! waitsAgain( paper ) && ( paper.unread || paper.waiting ) ? cell( 'lexbunker-flag is-unread', paper.id === state.reading ? 'reading' : 'not read' ) : '',
 		] ) ),
 		gridcell( cell( 'lexbunker-pages', paper.pages ? `${ paper.pages } p.` : '' ) ),
 	] );
@@ -573,6 +598,7 @@ const choose = ( index, at = 1 ) => {
 		// The browser's viewer would only say it failed; the reader says why, in the paper's place.
 		closePaper();
 		hint.textContent = NOT_A_PDF;
+		speak( NOT_A_PDF );
 		state.open = { id: row.id, page: 1 };
 		return showOpen();
 	}
@@ -585,7 +611,7 @@ const choose = ( index, at = 1 ) => {
 		viewer.removeAttribute( 'src' );
 		viewer.title = NO_PAPER;
 		viewer.hidden = true;
-		showMessage( id, api.canMail, openPaper, removedMail );
+		showMessage( id, api.canMail, openPaper, removedMail, correctedPages );
 	} else {
 		hideMessage();
 		viewer.hidden = false;
@@ -610,6 +636,9 @@ const openPaper = ( id, page = 1 ) => {
 	}
 };
 
+/** How many pages of these papers a person corrected, as the list last heard it. */
+const correctedPages = ( ids ) => state.papers.filter( ( paper ) => ids.includes( paper.id ) ).reduce( ( sum, paper ) => sum + ( paper.edited || 0 ), 0 );
+
 /** A message was taken out of the case: its row and those of its PDFs leave the list, and the reader empties. */
 const removedMail = ( ids ) => {
 	state.papers = state.papers.filter( ( paper ) => ! ids.includes( paper.id ) );
@@ -622,7 +651,8 @@ const removedMail = ( ids ) => {
 		mark( -1 );
 	}
 	list.focus( { preventScroll: true } );
-	speak( 'The message was removed from this case.' );
+	// With a search open the list is asked for again, and says its own count.
+	speak( state.query ? MAIL_REMOVED : `${ MAIL_REMOVED } ${ count.textContent }` );
 };
 
 /* ---- The paper in the reader ---- */
@@ -747,6 +777,9 @@ const readCaseScans = () => startScans( state.caseId );
 
 /* ---- Reading the folder ---- */
 
+/** True while the folder's reading is only of papers read before, each waiting for the newer reader: the line then says so, not that a folder is being read for the first time. */
+let rereading = false;
+
 /** What one answer of the folder's reading brought: the line under the list says how far it has got, and the papers just read take their rows where they are. */
 const showBatch = async ( batch ) => {
 	const read = state.cases.find( ( c ) => c.id === batch.case );
@@ -763,9 +796,9 @@ const showBatch = async ( batch ) => {
 	if ( batch.case !== state.caseId ) {
 		return;
 	}
-	showProgress( batch.left ? `Reading the folder, ${ ( batch.total - batch.left ).toLocaleString() } of ${ batch.total.toLocaleString() }` : '' );
+	showProgress( batch.left ? `${ rereading ? READING_AGAIN : 'Reading the folder' }, ${ ( batch.total - batch.left ).toLocaleString() } of ${ batch.total.toLocaleString() }` : '' );
 	if ( ! batch.left ) {
-		speak( FOLDER_READ );
+		speak( rereading ? PAPERS_READ_AGAIN : FOLDER_READ );
 	}
 	if ( batch.listed && read ) {
 		read.listed = true;
@@ -804,10 +837,12 @@ const readCase = () => {
 	if ( state.papersOf !== state.caseId ) {
 		return;
 	}
-	if ( api.canImport && state.papers.some( ( paper ) => paper.waiting ) ) {
+	const waiting = state.papers.filter( ( paper ) => paper.waiting );
+	if ( api.canImport && waiting.length ) {
+		rereading = waiting.every( ( paper ) => paper.again );
 		// Another case's scanned pages are not read under this case's list.
 		startScans( 0 );
-		showProgress( 'Reading the folder…' );
+		showProgress( rereading ? `${ READING_AGAIN }…` : 'Reading the folder…' );
 		readCaseFolder( state.caseId );
 	} else {
 		readCaseScans();
@@ -892,6 +927,16 @@ const addFolder = async ( folder, note ) => {
 
 /* ---- Events ---- */
 
+/** A list that could not be fetched says why in its own place, and at once aloud: the cases, a case's papers, or what a search found. */
+const listFailed = ( error ) => {
+	const line = el( 'p', { className: 'lexbunker-empty' } );
+	// A grid holds rows: the line stands in a plain group, as the line of an empty list does.
+	list.role = 'group';
+	list.removeAttribute( 'aria-activedescendant' );
+	list.replaceChildren( line );
+	fail( line, error.message );
+};
+
 /** Shows the case the picker is on. */
 const switchCase = async () => {
 	state.caseId = Number( picker.value );
@@ -903,7 +948,7 @@ const switchCase = async () => {
 	readCase();
 	keepMailCurrent();
 };
-picker.addEventListener( 'change', switchCase );
+picker.addEventListener( 'change', () => switchCase().catch( listFailed ) );
 
 /** Opens the page a line of "What your agent has read" names, in the case it is in. A case or a paper no longer on the site opens nothing. */
 const openRead = async ( read ) => {
@@ -924,7 +969,7 @@ search.addEventListener( 'input', () => {
 	clearTimeout( pause );
 	pause = setTimeout( () => {
 		state.query = search.value.trim();
-		loadPapers();
+		loadPapers().catch( listFailed );
 	}, SEARCH_PAUSE );
 } );
 
@@ -981,6 +1026,7 @@ addItem.addEventListener( 'click', showChooser );
 firstButton.addEventListener( 'click', showChooser );
 
 connectItem.addEventListener( 'click', showConnect );
+helpItem.addEventListener( 'click', showHelp );
 
 // The messages added, and the PDFs that came with them, take their places in the list of the case they were added to.
 mailButton.addEventListener( 'click', () => {
@@ -1038,9 +1084,6 @@ rereadItem.addEventListener( 'click', async () => {
 	}
 } );
 
-loadCases( 0 ).catch( ( error ) => {
-	list.replaceChildren( el( 'p', { className: 'lexbunker-empty', textContent: error.message } ) );
-	speak( error.message, true );
-} );
+loadCases( 0 ).catch( listFailed );
 
 watchReads( openRead, () => state.caseId );

@@ -55,7 +55,7 @@ Answered by `lexbunker_tool_case_status()`.
 
 ## lexbunker-search
 
-Papers whose title uses the words, then every page that uses all of them, best first, each with its citation, page number and the passage as written around the match. Words in double quotes are an exact phrase, matched across line breaks and hyphenated line ends; without quotes, a page holding the words as one phrase ranks first, then one holding them close together, then one holding them anywhere. Mail added to the case is searched too: a message is found by its subject, by who it is from and to, and by its words, and comes with `file`, the name to open it by.
+Every page that holds the words, best first, each with its citation, page number and the passage as written around the match. Use it to find a phrase or a subject; for everything from or to a person, use the emails tool with `name` or `address`. Read the counts first: `total` pages in `total_papers` papers, and `papers`, the papers that hold the words, each with how many of its pages do (`matches`). `passages` is `limit` of the pages from `offset`; while `more` is true, ask again with a higher `offset`. One long paper has only a few passages before every other paper has had its own, so to read every page of one paper that holds the words, give its `number` or `file`. `titles` lists the papers whose title uses the words. Mail added to the case is searched too, by its subject, who it is from and to, and its words; a message comes with `file`, the name to open it by.
 
 Known to WordPress as the ability `lexbunker/search` ("Search").
 
@@ -63,23 +63,54 @@ Known to WordPress as the ability `lexbunker/search` ("Search").
 
 | Input | Type | Required | Default | What it is |
 | --- | --- | --- | --- | --- |
-| `query` | string | yes |  | Words to find. A page must contain all of them. Put words in double quotes to find them only as that exact phrase. |
+| `query` | string | yes |  | Words to find. A page must contain all of them. Words in double quotes are found only as that exact phrase, across line breaks and hyphenated line ends. Without quotes, a page holding the words as one phrase ranks first, then one holding them close together, then one holding them anywhere; and a word typed in small letters is also found in its other regular forms ("adjourned" finds adjourn, adjourns, adjourning and adjournment), after every page that has it as typed. `total_as_typed` counts the pages that have the words as typed, and `marks` shows them as the page has them. A word in double quotes, or typed with a capital, is found only as written. |
+| `limit` | integer |  |  | How many passages to answer with, at most 100. 20 when left out. |
+| `offset` | integer |  |  | How many passages to skip, for the next part of the result. |
+| `per_paper` | integer |  |  | How many passages one paper may have before the rest of its passages wait behind every other paper's. 3 when left out; 0 for every passage in order of how well it holds the words, however many are of one paper. |
+| `kind` | string |  |  | Where to look: `papers` (the PDFs of the case's folder), `mail` (the messages added to the case) or `attachments` (the PDFs that came with those messages). Several may be given with commas between them. All three when left out. `by_kind` in the answer gives the counts for each. |
+| `from` | string |  |  | First day, yyyy-mm-dd: the day a paper was filed or a message was sent. With `from` or `to`, a paper that has no day is left out, and `undated` says how many were. |
+| `to` | string |  |  | Last day, yyyy-mm-dd. |
+| `number` | integer or string |  |  | To search inside one paper: the document number the court gave it, as the document tool takes it. |
+| `file` | string |  |  | To search inside one paper that has no document number, or one mail message: its `file`, as the document tool takes it. |
+| `papers_limit` | integer |  |  | How many rows of `papers` to answer with, at most 100. 20 when left out. |
+| `papers_offset` | integer |  |  | How many rows of `papers` to skip, when `total_papers` is more than were listed. |
 | `case` | string |  |  | Which case: its name, case number or slug. Leave out when the site holds one case. |
 
 ### Answers with
 
-The answer holds `titles`, the papers whose title holds the words, each as
-lexbunker_tool_row() gives it; `passages`, the pages that hold them, at
-most LEXBUNKER_SEARCH_LIMIT, each with its `cite` pinned to the page, the
-paper's `title`, `filed` and `motion`, the `page`, the `passage` as
-written around the place the page holds them best, `marks`, the words found
-there as the passage has them, and `paper`, the paper's id; and `more`,
-true when more pages hold them than were returned. A passage on a page of
-a transcript that reads by line also has `transcript`
-(lexbunker_tool_lines()), citing the first line of what was found.
-A passage of a mail message is cited as the message is, with `file`, the
-name the document tool opens it by; one of a PDF that came with a message
-has `attached_to`, how that message is cited (lexbunker_tool_mail()).
+The search looks in every paper of the case, or only in those its filters
+leave (lexbunker_search_scope()): `kind`, `from` and `to`, and `number` or
+`file` for one paper.
+
+The answer holds `titles`, the papers looked in whose title holds the
+words, each as lexbunker_tool_row() gives it; `total`, how many pages hold
+them, and `total_papers`, how many papers those pages are in;
+`total_as_typed`, when a word of the query has other forms that were
+looked for too (lexbunker_search_forms()), how many of the pages hold the
+words as typed; `by_kind`,
+the same two counts for each kind looked in; `papers`, the papers that
+hold them, the paper with the best page first, `papers_limit` of them from
+`papers_offset`, each as lexbunker_tool_row() gives it with its `kind`,
+`matches`, how many of its pages hold the words, and `best_page`;
+`passages`, `limit` of the pages from `offset`, each with its `cite`
+pinned to the page, the paper's `title`, `filed`, `motion` and `kind`,
+the `page`, the `passage` as written around the place the page holds them
+best, `marks`, the words found there as the passage has them, and `paper`,
+the paper's id; and `more`, true when more pages hold them than the answer
+has reached. `undated` is there when days were asked for: how many papers
+of the kinds looked in have no day and so were left out.
+
+No paper has more than `per_paper` passages before every other paper has
+had its own (lexbunker_search_pages()); one paper named is searched with
+no such number, so its pages come in order of how well they hold the
+words.
+
+A passage on a page of a transcript that reads by line also has
+`transcript` (lexbunker_tool_lines()), citing the first line of what was
+found. A passage of a mail message is cited as the message is, with
+`file`, the name the document tool opens it by; one of a PDF that came
+with a message has `attached_to`, how that message is cited
+(lexbunker_tool_mail()).
 
 Answered by `lexbunker_tool_search()`.
 
@@ -198,7 +229,7 @@ Answered by `lexbunker_tool_cite()`.
 
 ## lexbunker-emails
 
-The mail messages a person added to the case, oldest first, found by who is on them, the days, whether they have a file attached, and the words in them. Each row has who it is from, to, cc and bcc (every person, a name and an address), its thread_id, whether its parent is missing from the case, whether it was answered (reply_status: replied, no_reply_on_file or unknown, with the reason), and its attachments (name, file, pages, text_readable; `stored` is false for one that is only listed, and `not_stored` says why: not a PDF, or not downloaded in Mail). The answer starts with `total`. With `text`, a message is found by its subject, its body and the words of its attachments, and each row says where (`matched_in`); `unread_attachments` counts the attachments among the messages searched that have no words in the record, which were not searched, so a phrase missing from them is not known to be missing. This is only mail added to the case: to know whether the case holds all of an address's mail, use the email-coverage tool.
+The mail messages a person added to the case, oldest first, found by who is on them (`address`, or `name` when only the name is known, each with `role`), the days, the words of the subject, whether they have a file attached, and the words in them. This is the tool for everything from or to a person; to find where a phrase is used, in mail and court papers alike, use the search tool. The answer starts with `total`, and `limit` and `offset` reach the rest. Each row has who it is from, to, cc and bcc (every person, a name and an address), its thread_id, whether its parent is missing from the case, whether it was answered (reply_status: replied, no_reply_on_file or unknown, with the reason), and its attachments (name, file, pages, text_readable; `stored` is false for one that is only listed, and `not_stored` says why: not a PDF, or not downloaded in Mail). With `text`, a message is found by its subject, its body and the words of its attachments, and each row says where (`matched_in`); `unread_attachments` counts the attachments among the messages searched that have no words in the record, which were not searched, so a phrase missing from them is not known to be missing. This is only mail added to the case: to know whether the case holds all of an address's mail, use the email-coverage tool.
 
 Known to WordPress as the ability `lexbunker/emails` ("Mail messages").
 
@@ -207,12 +238,14 @@ Known to WordPress as the ability `lexbunker/emails` ("Mail messages").
 | Input | Type | Required | Default | What it is |
 | --- | --- | --- | --- | --- |
 | `address` | string |  |  | An email address, or `*@domain` for everyone at a domain. Several may be given with commas between them. |
-| `role` | string |  |  | Where the address is on the message: from, to, cc, or any (the default, which includes bcc). |
+| `role` | string |  |  | Where the address or the name is on the message: from, to, cc, or any (the default, which includes bcc). |
+| `name` | string |  |  | A person's name or part of it, in any case of letter: the messages that have, in `role`, a person whose name and address together hold every word given. It is not looked for in the subject or the body. |
+| `subject` | string |  |  | Words to find in the subject alone: every word, in any order, or as an exact phrase when in double quotes. |
 | `since` | string |  |  | First day sent, yyyy-mm-dd. |
 | `until` | string |  |  | Last day sent, yyyy-mm-dd. |
 | `kind` | string |  |  | mail for every message (the default), or attachments for the messages that have a file attached. |
 | `exclude_automated` | boolean |  |  | Leave out what a machine sent: auto-replies, bulk and list mail, delivery failures and replies to calendar invitations. |
-| `text` | string |  |  | A phrase to find in the subject, the body or the words of the attachments, in any case of letter. |
+| `text` | string |  |  | A phrase to find in the subject, the body or the words of the attachments, in any case of letter. A person's name given here finds every message that mentions them, in a signature or a quoted reply too; for the messages they sent or were sent, use `name`. |
 | `limit` | integer |  |  | How many rows to answer with, at most 100. 25 when left out. |
 | `offset` | integer |  |  | How many matching messages to skip, for the next page. |
 | `case` | string |  |  | Which case: its name, case number or slug. Leave out when the site holds one case. |

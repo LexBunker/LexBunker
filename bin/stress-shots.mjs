@@ -8,6 +8,7 @@
  *   node bin/stress-shots.mjs http://127.0.0.1:9472/ ./shots
  *   node bin/stress-shots.mjs http://127.0.0.1:9472/ ./shots reads mail-found     # only these
  *   SHOTS_WIDTHS=1288 SHOTS_THEMES=light node bin/stress-shots.mjs …              # only this window
+ *   SHOTS_WIDTHS=320x640,1720x1300 node bin/stress-shots.mjs … kept                # windows of other sizes
  *
  * and, against a site from `node bin/try.mjs --bare`, the first visit:
  *
@@ -33,7 +34,14 @@ const parts = asked.filter( ( word ) => ! word.startsWith( '--' ) );
 
 /** The windows: a phone, the width where the bar's parts crowd, the smallest laptop the screen is built for, an ordinary laptop, and a wide desktop. */
 const WINDOWS = { 390: 844, 700: 800, 1000: 700, 1288: 900, 1720: 1000 };
-const widths = ( process.env.SHOTS_WIDTHS || Object.keys( WINDOWS ).join( ',' ) ).split( ',' ).map( Number );
+// A width may name a height of its own, "1720x1300", for a window not among these.
+const widths = ( process.env.SHOTS_WIDTHS || Object.keys( WINDOWS ).join( ',' ) ).split( ',' ).map( ( asked ) => {
+	const [ width, height ] = asked.split( 'x' ).map( Number );
+	if ( height ) {
+		WINDOWS[ width ] = height;
+	}
+	return width;
+} );
 const themes = ( process.env.SHOTS_THEMES || 'light,dark' ).split( ',' );
 const SETTLE_MS = 1200;
 const BOOT_MS = 120000;
@@ -71,6 +79,18 @@ const closeDialogs = async ( page ) => {
 	await page.evaluate( () => document.querySelectorAll( 'dialog[open]' ).forEach( ( dialog ) => dialog.close() ) );
 	await page.keyboard.press( 'Escape' );
 };
+
+/** Opens the Mail dialog, unless it is open, and in it the kept addresses. */
+const openKept = async ( page ) => {
+	if ( ! await page.$( '.lexbunker-mail[open]' ) ) {
+		await page.click( '.lexbunker-mail-open' );
+	}
+	await press( page, 'Kept addresses' );
+	await page.waitForSelector( '.lexbunker-kept-row', { timeout: BOOT_MS } );
+};
+
+/** Leaves a request to update an address unanswered, and lets every other go on. */
+const holdUpdate = ( request ) => ( /mail(\/|%2F)update/.test( request.url() ) ? null : request.continue() );
 
 /**
  * Each part: how to get to it from the list with nothing open, and what to
@@ -129,11 +149,27 @@ const PARTS = {
 	},
 	kept: {
 		go: async ( page ) => {
-			await press( page, 'Kept addresses' );
-			await page.waitForSelector( '.lexbunker-kept-row', { timeout: BOOT_MS } );
+			await openKept( page );
 		},
 		crops: { kept: '.lexbunker-mail' },
 		after: closeDialogs,
+	},
+	// One address in the middle of its update: the site's answer is held back while the picture is taken, then let go.
+	'kept-updating': {
+		go: async ( page ) => {
+			await openKept( page );
+			await page.setRequestInterception( true );
+			page.on( 'request', holdUpdate );
+			await page.evaluate( () => document.querySelectorAll( '.lexbunker-kept-row' )[ 2 ].querySelector( 'button' ).click() );
+			await page.waitForSelector( '.lexbunker-kept-row[aria-busy]', { timeout: BOOT_MS } );
+			await page.$eval( '.lexbunker-kept-row[aria-busy]', ( row ) => row.scrollIntoView( { block: 'center' } ) );
+		},
+		crops: { 'kept-updating': '.lexbunker-mail' },
+		after: async ( page ) => {
+			page.off( 'request', holdUpdate );
+			await page.setRequestInterception( false );
+			await closeDialogs( page );
+		},
 	},
 	chooser: {
 		go: async ( page ) => {

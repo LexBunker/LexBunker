@@ -74,6 +74,18 @@ The addresses a filter names, in the form lexbunker_mail_is() takes:
 - `string $said`: What was asked.
 - Returns `list<string>|WP_Error`
 
+### lexbunker_mail_row_people()
+
+```php
+function lexbunker_mail_row_people( array $row, array $roles ): array
+```
+
+The people on a message in some roles, each a name and an address.
+
+- `array $row`: The message, as lexbunker_mail_case_index() gives it.
+- `string[] $roles`: `from`, `to`, `cc`, and `bcc`.
+- Returns `list<array{name: string, address: string}>`
+
 ### lexbunker_mail_row_has()
 
 ```php
@@ -84,6 +96,21 @@ Whether one of the addresses is on a message in one of the roles.
 
 - `array $row`: The message, as lexbunker_mail_case_index() gives it.
 - `string[] $who`: The addresses and domains, as lexbunker_mail_who() gives them.
+- `string[] $roles`: `from`, `to`, `cc`, and `bcc`.
+
+### lexbunker_mail_row_names()
+
+```php
+function lexbunker_mail_row_names( array $row, array $words, array $roles ): bool
+```
+
+Whether a message has, in one of the roles, a person whose name and
+address together hold every word of a name, in any order and any case of
+letter: "Sam Poe" is found in "Samuel R. Poe, Esq." and in
+"sam.poe@example.test". The words must all be one person's.
+
+- `array $row`: The message, as lexbunker_mail_case_index() gives it.
+- `string[] $words`: The words of the name, in small letters.
 - `string[] $roles`: `from`, `to`, `cc`, and `bcc`.
 
 ### lexbunker_mail_tool_row()
@@ -119,7 +146,9 @@ follows the headers on the message's page.
 function lexbunker_mail_filtered( array $index, $input )
 ```
 
-The messages of a case that pass the filters the emails tool takes.
+The messages of a case that pass the filters the emails tool takes:
+`address` and `name`, each in `role`; `since` and `until`; `subject`;
+`kind`; and `exclude_automated`.
 
 - `list<array> $index`: The messages.
 - `mixed $input`: The tool's input.

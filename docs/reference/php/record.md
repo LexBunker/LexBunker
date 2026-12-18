@@ -253,7 +253,10 @@ with no stamp (a scan) takes the day the court's list says it was received.
 `unread`, `ocr` and `edited` count its pages by how they were read
 (lexbunker_tally_paper()); a page counted in none of them has the court's
 own text. `waiting` is a paper listed from its file's name whose file has
-not been read as it now is (includes/import.php). `gone` is a paper whose
+not been read as it now is (includes/import.php). `again` is a waiting
+paper that has been read before, by an older reader than this one
+(`LEXBUNKER_READER`): the pages it was given stay in the record, and are
+searched and quoted, until the newer reader has gone through it. `gone` is a paper whose
 file had left the folder when the folder was last read
 (lexbunker_mark_gone()); `missing` is that, or a file that cannot be read
 at this moment. `failed` is a paper whose file could not be opened the
@@ -273,7 +276,7 @@ message's paper, and 0 on any other paper.
 
 - `int $id`: The paper.
 - `string|null $court`: The court of its case, when the caller knows it; looked up otherwise.
-- Returns `array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}`
+- Returns `array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, again: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}`
 
 ### lexbunker_paper_court()
 

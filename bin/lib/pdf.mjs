@@ -141,8 +141,9 @@ const PAGE_WIDTH = 612;
 /**
  * A scan the court's system stamped: each page is a picture, as a scan's is,
  * with the stamp's lines set over it as text, which is all the text layer
- * the page has. `pages` is `[{ picture: { gray, width, height }, runs: [{ x, y, text, size? }], drawn? }]`;
- * `drawn` is the width in points the picture is set at, the page's width when left out.
+ * the page has. `pages` is `[{ picture: { gray, width, height }, runs: [{ x, y, text, size? }], drawn?, top? }]`;
+ * `drawn` is the width in points the picture is set at, the page's width when left out, and
+ * `top` how far under the top of the page it starts, 0 for a scan of the whole sheet.
  */
 export function stampedScanPdf(pages) {
 	const objects = [];
@@ -150,7 +151,7 @@ export function stampedScanPdf(pages) {
 	const font = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
 	const pageIds = [];
 	const pagesId = objects.length + 1 + pages.length * 3;
-	for (const { picture: { gray, width, height }, runs, drawn = PAGE_WIDTH } of pages) {
+	for (const { picture: { gray, width, height }, runs, drawn = PAGE_WIDTH, top = STAMPED_PICTURE_TOP } of pages) {
 		const pixels = deflateSync(gray);
 		const image = add(Buffer.concat([
 			Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${pixels.length} >>\nstream\n`, 'latin1'),
@@ -158,7 +159,7 @@ export function stampedScanPdf(pages) {
 			Buffer.from('\nendstream', 'latin1'),
 		]));
 		const drawnHeight = Math.round((drawn * height) / width);
-		const stream = `q ${drawn} 0 0 ${drawnHeight} 0 ${792 - STAMPED_PICTURE_TOP - drawnHeight} cm /Im1 Do Q\n${runStream(runs)}`;
+		const stream = `q ${drawn} 0 0 ${drawnHeight} 0 ${792 - top - drawnHeight} cm /Im1 Do Q\n${runStream(runs)}`;
 		const content = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
 		pageIds.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${font} 0 R >> /XObject << /Im1 ${image} 0 R >> >> /Contents ${content} 0 R >>`));
 	}

@@ -9,7 +9,7 @@
  * (the laptop, the desktop, and the 320px width that is 1280px at 400% zoom)
  * and for each condition (as it is; with the text-spacing overrides of
  * 1.4.12; with the text at 200%) it asserts that the page does not scroll
- * sideways and that no text is cut off, in the list, with the Mail dialog
+ * sideways and that no text is cut off, in the list, with Help and the Mail dialog
  * open, and with a paper open. A pane that scrolls inside itself is allowed;
  * text that an ellipsis shortens is not, unless it is said whole in the
  * element's tip (its data-tip). The document viewer is the court's PDF and is not measured.
@@ -57,6 +57,8 @@ const CONDITIONS = [
 	[ 'text at 200%', ZOOM ],
 ];
 
+/** A made-up address nobody writes from, kept for a moment so the list of kept addresses has a row to measure. */
+const KEPT_ADDRESS = 'nobody@kept.example';
 const wait = ( ms ) => new Promise( ( done ) => setTimeout( done, ms ) );
 
 /** Runs in the page: what sideways scroll and what cut-off text there is inside `.lexbunker`. */
@@ -113,6 +115,10 @@ const browser = await puppeteer.launch( { executablePath: chrome, headless: true
 try {
 	for ( const [ width, height ] of VIEWPORTS ) {
 		const page = await browser.newPage();
+		// The scorecard hands over the sign-in of its own page, as the cookies of its browser.
+		if ( process.env.LEXBUNKER_COOKIES ) {
+			await browser.setCookie( ...JSON.parse( process.env.LEXBUNKER_COOKIES ) );
+		}
 		await page.setViewport( { width, height } );
 		await page.goto( url, { waitUntil: 'networkidle2', timeout: BOOT_MS } );
 		await page.waitForSelector( '.lexbunker-row', { timeout: BOOT_MS } );
@@ -142,6 +148,23 @@ try {
 			} );
 			report( `${ at }, bar and panes reachable`, { sideways: '', cut: reachable.map( ( s ) => `not in view: ${ s }` ), spill: [] } );
 
+			// Help, opened from the More menu: its text wraps inside the dialog, and the dialog is within the width.
+			const more = await page.$( '.lexbunker-more' );
+			await more.evaluate( ( node ) => node.scrollIntoView() );
+			await more.click();
+			await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-menu [role="menuitem"]' ) ].find( ( item ) => item.textContent === 'Help…' )?.click() );
+			await wait( SETTLE_MS );
+			const help = await page.evaluate( () => {
+				const open = document.querySelector( 'dialog.lexbunker-help[open]' );
+				const box = open && open.getBoundingClientRect();
+				return { fits: Boolean( box && box.left >= 0 && box.right <= document.documentElement.clientWidth + 1 ) };
+			} );
+			const helpResult = await page.evaluate( measure );
+			helpResult.cut.push( ...( help.fits ? [] : [ 'dialog not open or not within the width' ] ) );
+			report( `${ at }, Help dialog`, helpResult );
+			await page.keyboard.press( 'Escape' );
+			await wait( SETTLE_MS );
+
 			const mail = await page.$( '.lexbunker-mail-open' );
 			if ( mail ) {
 				await mail.evaluate( ( node ) => node.scrollIntoView() );
@@ -155,6 +178,20 @@ try {
 				const result = await page.evaluate( measure );
 				result.cut.push( ...( dialog.fits ? [] : [ 'dialog not within the width' ] ) );
 				report( `${ at }, Mail dialog`, result );
+				// The kept addresses, in the same dialog: one made-up address is kept while they are measured, so the list holds a row, and is let go after.
+				const row = '.lexbunker-kept-row';
+				await page.$$eval( '.lexbunker-mail-update button', ( buttons ) => buttons.find( ( button ) => button.textContent === 'Kept addresses' ).click() );
+				await page.waitForSelector( '#lexbunker-kept-field', { visible: true } );
+				await page.type( '#lexbunker-kept-field', KEPT_ADDRESS );
+				await page.keyboard.press( 'Enter' );
+				// Kept, looked for at once, and done: its row says what that came to, and its buttons can be pressed again.
+				await page.waitForFunction( ( selector, address ) => [ ...document.querySelectorAll( selector ) ].some( ( one ) => one.textContent.startsWith( address ) && one.querySelector( '.lexbunker-kept-did' ).textContent && ! one.querySelector( 'button:disabled' ) ), {}, row, KEPT_ADDRESS );
+				const kept = await page.evaluate( measure );
+				kept.cut.push( ...( await page.$eval( 'dialog[open]', ( open ) => open.getBoundingClientRect().right <= document.documentElement.clientWidth + 1 ) ? [] : [ 'dialog not within the width' ] ) );
+				report( `${ at }, Mail dialog, kept addresses`, kept );
+				const rows = await page.$$eval( row, ( all ) => all.length );
+				await page.$$eval( row, ( all, address ) => all.find( ( one ) => one.textContent.startsWith( address ) ).querySelector( '.lexbunker-kept-stop' ).click(), KEPT_ADDRESS );
+				await page.waitForFunction( ( selector, before ) => document.querySelectorAll( selector ).length < before, {}, row, rows );
 				await page.keyboard.press( 'Escape' );
 				await wait( SETTLE_MS );
 			}

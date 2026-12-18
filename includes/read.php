@@ -330,6 +330,9 @@ function lexbunker_page_is_scan( string $path, int $page, string $layer ): bool 
  * @param string $words The words OCR read on the page.
  */
 function lexbunker_ocr_beyond( string $layer, string $words ): string {
+	// A byte that is not UTF-8 makes the split fail, and the page would be compared on no words at all: it is replaced by a mark that is not a word, so what is kept is valid too.
+	$layer  = mb_scrub( $layer, 'UTF-8' );
+	$words  = mb_scrub( $words, 'UTF-8' );
 	$tokens = static fn ( string $text ): array => (array) preg_split( '/[^\p{L}\p{N}]+/u', strtolower( $text ), -1, PREG_SPLIT_NO_EMPTY );
 	$own    = array_flip( $tokens( $layer ) );
 	$beyond = array();
@@ -359,6 +362,8 @@ function lexbunker_ocr_beyond( string $layer, string $words ): string {
  * @return array{0: string, 1: bool} The page's words, and whether OCR's reading is among them.
  */
 function lexbunker_ocr_over( string $layer, string $words ): array {
+	// The page keeps the layer as it is, so the layer is made valid before it is kept.
+	$layer  = mb_scrub( $layer, 'UTF-8' );
 	$beyond = lexbunker_ocr_beyond( $layer, $words );
 	if ( lexbunker_letters( $beyond ) < LEXBUNKER_OCR_GAIN ) {
 		return array( $layer, false );

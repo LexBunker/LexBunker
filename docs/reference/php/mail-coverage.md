@@ -46,6 +46,21 @@ of any of them.
 - `string $address`: What was typed in the Mail screen.
 - Returns `string`: The address in small letters, or '' when it was none or several.
 
+### lexbunker_mail_coverage_stored()
+
+```php
+function lexbunker_mail_coverage_stored( int $case_id ): array
+```
+
+The case's coverage as the database holds it now, for a change to it.
+WordPress keeps a term's meta for the rest of a request once read, and an
+update spends seconds in Mail between its first read and its write: a
+change written from that copy would undo an address kept or let go
+meanwhile by another request.
+
+- `int $case_id`: The case.
+- Returns `array<string, mixed>`: The records as stored, by address.
+
 ### lexbunker_mail_note_search()
 
 ```php

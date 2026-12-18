@@ -15,7 +15,7 @@
  * CHROME names the browser; the macOS Chrome is the default.
  */
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -45,6 +45,8 @@ const AXE_TAGS = [ 'wcag2a', 'wcag2aa', 'wcag2aaa', 'wcag21a', 'wcag21aa', 'wcag
 /** Rules left out, each for a reason. The PDF frame is the browser's, and the court's pages are not ours. */
 const AXE_OFF = {};
 
+/** A made-up address nobody writes from, kept for a moment so the list of kept addresses has a row to look at. */
+const KEPT_ADDRESS = 'nobody@kept.example';
 const wait = ( ms ) => new Promise( ( done ) => setTimeout( done, ms ) );
 const results = [];
 const report = ( name, problem ) => {
@@ -52,9 +54,87 @@ const report = ( name, problem ) => {
 	console.log( `${ problem ? 'FAIL' : 'PASS' } ${ name }${ problem ? ` -- ${ problem }` : '' }` );
 };
 
+/** Rules axe keeps out of its default sets, or that wcag tags do not cover, run for 2.5.3 (a name holds the visible words) and 2.4.9 (links of one name go to one place). */
+const AXE_CRITERION_RULES = [ 'label-content-name-mismatch', 'identical-links-same-purpose', 'link-name' ];
+/** What each state showed, for the criteria that are judged over every state: its words, links and the order of its text and of its Tab stops. */
+const samples = [];
+/** What axe found for the criteria rules, over every state. */
+const extras = [];
+/** Link names that say nothing of where the link goes. */
+const VAGUE_LINK = /^(click here|here|link|this|more|read more|learn more|go|click)\.?$/i;
+/** Words that point at a thing by where it lies, its shape or its colour (1.3.3). */
+const SENSORY = /\b(above|below|to the (left|right)|on the (left|right)|at the (top|bottom)|(red|green|blue|yellow|orange)\b|round (button|icon)|square (button|icon)|circle[ds]?\b)/i;
+/** How far, in pixels, a block may sit above the one before it in the source and still be the same line of the layout. */
+const SAME_LINE = 4;
+
+/** Runs in the page: what is on screen now, for the checks that read every state. */
+const sampleScreen = ( SAME_LINE ) => {
+	const shown = ( node ) => {
+		const box = node.getBoundingClientRect();
+		const style = getComputedStyle( node );
+		return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && ! node.closest( '[hidden], [inert], dialog:not([open])' ) && ! node.closest( '.lexbunker-tip-popup' );
+	};
+	const named = ( node ) => ( node.getAttribute( 'aria-label' ) || node.textContent || '' ).replace( /\s+/g, ' ' ).trim();
+	const all = [ ...document.querySelectorAll( 'body *' ) ].filter( shown );
+	const top = [ ...document.querySelectorAll( 'dialog[open]' ) ].pop();
+	const inScope = ( node ) => ! top || top.contains( node );
+	// A menu or panel opens beside its button and lies over the page, so where it sits is not its place in the reading order: it follows its button in the source, which is its place in the Tab order.
+	const scoped = all.filter( ( node ) => inScope( node ) && ! node.closest( '.lexbunker-menu, .lexbunker-text-panel, [popover]' ) );
+	// Words: text nodes' own text, and the names and tips the screen carries.
+	const words = scoped.flatMap( ( node ) => [
+		...[ ...node.childNodes ].filter( ( n ) => n.nodeType === 3 ).map( ( n ) => n.textContent.trim() ),
+		node.getAttribute( 'aria-label' ) || '',
+		node.getAttribute( 'data-tip' ) || '',
+	] ).filter( Boolean );
+	const links = scoped.filter( ( node ) => node.matches( 'a[href], [role="link"]' ) ).map( ( node ) => ( { name: named( node ), href: node.getAttribute( 'href' ) || '' } ) );
+	// Reading order: the blocks that hold text, in source order; each must lie after the one before it, below it or in a column further right.
+	// A block scrolled out of a box that scrolls is not where it is read: it lies beyond the box's edge until the box is scrolled to it.
+	const inView = ( node ) => {
+		const box = node.getBoundingClientRect();
+		for ( let up = node.parentElement; up && up !== document.body; up = up.parentElement ) {
+			if ( /(auto|scroll|hidden)/.test( getComputedStyle( up ).overflowY ) ) {
+				const edge = up.getBoundingClientRect();
+				if ( box.bottom <= edge.top || box.top >= edge.bottom ) {
+					return false;
+				}
+			}
+		}
+		return true;
+	};
+	const blocks = scoped.filter( ( node ) => [ ...node.childNodes ].some( ( n ) => n.nodeType === 3 && n.textContent.trim() ) && ! node.closest( 'iframe, [aria-hidden="true"]' ) && getComputedStyle( node ).position !== 'fixed' && inView( node ) );
+	const misordered = [];
+	for ( let i = 1; i < blocks.length; i++ ) {
+		const a = blocks[ i - 1 ].getBoundingClientRect();
+		const b = blocks[ i ].getBoundingClientRect();
+		if ( b.top < a.top - SAME_LINE && b.left < a.right - SAME_LINE && ! blocks[ i - 1 ].contains( blocks[ i ] ) && ! blocks[ i ].contains( blocks[ i - 1 ] ) ) {
+			misordered.push( `"${ named( blocks[ i ] ).slice( 0, 25 ) }" (${ Math.round( b.left ) },${ Math.round( b.top ) }) after "${ named( blocks[ i - 1 ] ).slice( 0, 25 ) }" (${ Math.round( a.left ) },${ Math.round( a.top ) }) in ${ top ? 'a dialog' : 'the page' }` );
+		}
+	}
+	// Tab order: no positive tabindex, and the stops in source order lie in reading order too.
+	const stops = scoped.filter( ( node ) => node.matches( 'a[href], button, input, select, textarea, [tabindex]' ) && node.tabIndex >= 0 && ! node.disabled );
+	const positive = stops.filter( ( node ) => node.tabIndex > 0 ).map( named );
+	const backwards = [];
+	for ( let i = 1; i < stops.length; i++ ) {
+		const a = stops[ i - 1 ].getBoundingClientRect();
+		const b = stops[ i ].getBoundingClientRect();
+		if ( b.top < a.top - SAME_LINE && b.left < a.right - SAME_LINE ) {
+			backwards.push( `"${ named( stops[ i ] ).slice( 0, 25 ) }" (${ Math.round( b.left ) },${ Math.round( b.top ) }) after "${ named( stops[ i - 1 ] ).slice( 0, 25 ) }" (${ Math.round( a.left ) },${ Math.round( a.top ) })` );
+		}
+	}
+	return { words, links, misordered, positive, backwards, dialog: !! top };
+};
+
 /** Runs axe on the page as it is, and says what it found in one line, or nothing. */
 const axeFinds = async ( page ) => {
 	await page.evaluate( axeSource );
+	samples.push( await page.evaluate( sampleScreen, SAME_LINE ) );
+	const extra = await page.evaluate( async ( rules ) => {
+		const { violations } = await window.axe.run( document, { runOnly: { type: 'rule', values: rules }, iframes: false } );
+		return violations.map( ( v ) => `${ v.id } on ${ v.nodes.length }: ${ v.nodes[ 0 ].target.join( ' ' ).slice( 0, 70 ) }` );
+	}, AXE_CRITERION_RULES );
+	if ( extra.length ) {
+		extras.push( ...extra );
+	}
 	const found = await page.evaluate(
 		async ( tags, off ) => {
 			const rules = Object.fromEntries( Object.keys( off ).map( ( id ) => [ id, { enabled: false } ] ) );
@@ -81,6 +161,10 @@ const focusNow = () => {
 const browser = await puppeteer.launch( { executablePath: chrome, headless: true } );
 try {
 	const page = await browser.newPage();
+	// The scorecard hands over the sign-in of its own page, as the cookies of its browser.
+	if ( process.env.LEXBUNKER_COOKIES ) {
+		await browser.setCookie( ...JSON.parse( process.env.LEXBUNKER_COOKIES ) );
+	}
 	await page.setViewport( VIEWPORT );
 	await page.goto( url, { waitUntil: 'networkidle2', timeout: BOOT_MS } );
 	await page.waitForSelector( '.lexbunker-row', { timeout: BOOT_MS } );
@@ -119,6 +203,7 @@ try {
 	for ( const [ label, words, close ] of [
 		[ 'the folder chooser', 'Add a case', true ],
 		[ 'the Connect dialog', 'Connect an agent', true ],
+		[ 'the Help dialog', 'Help…', true ],
 	] ) {
 		await openItem( words );
 		const open = await dialogOpen();
@@ -129,6 +214,22 @@ try {
 	}
 	await activate( '.lexbunker-mail-open' );
 	report( 'axe: the Mail dialog', ( await dialogOpen() ) ? await axeFinds( page ) : 'the dialog did not open' );
+	// The kept addresses are a view of their own in the same dialog. One made-up address is kept while it is looked at, so the list holds a row, and is let go after.
+	if ( await dialogOpen() ) {
+		const row = '.lexbunker-kept-row';
+		await page.$$eval( '.lexbunker-mail-update button', ( buttons ) => buttons.find( ( button ) => button.textContent === 'Kept addresses' ).click() );
+		await page.waitForSelector( '#lexbunker-kept-field', { visible: true } );
+		await page.type( '#lexbunker-kept-field', KEPT_ADDRESS );
+		await press( 'Enter' );
+		// Kept, looked for at once, and done: its row says what that came to, and its buttons can be pressed again.
+		await page.waitForFunction( ( selector, address ) => [ ...document.querySelectorAll( selector ) ].some( ( one ) => one.textContent.startsWith( address ) && one.querySelector( '.lexbunker-kept-did' ).textContent && ! one.querySelector( 'button:disabled' ) ), {}, row, KEPT_ADDRESS );
+		// What the update said aloud stays in the page for a few seconds, out of sight; it is read for what it is once it has gone.
+		await page.waitForFunction( () => ! [ ...document.querySelectorAll( 'dialog[open] [role="status"], dialog[open] [role="alert"]' ) ].some( ( voice ) => voice.textContent ), { timeout: 30000 } );
+		report( 'axe: the Mail dialog, kept addresses', await axeFinds( page ) );
+		const kept = await page.$$eval( row, ( rows ) => rows.length );
+		await page.$$eval( row, ( rows, address ) => rows.find( ( one ) => one.textContent.startsWith( address ) ).querySelector( '.lexbunker-kept-stop' ).click(), KEPT_ADDRESS );
+		await page.waitForFunction( ( selector, before ) => document.querySelectorAll( selector ).length < before, {}, row, kept );
+	}
 	await press( 'Escape' );
 
 	/** Opens the words pane on a paper that offers it, in whichever case has one; false when none does. */
@@ -233,6 +334,7 @@ try {
 	for ( const [ label, words ] of [
 		[ 'the folder chooser', 'Add a case' ],
 		[ 'the Connect dialog', 'Connect an agent' ],
+		[ 'the Help dialog', 'Help…' ],
 	] ) {
 		await openItem( words );
 		const opened = await dialogOpen();
@@ -245,12 +347,16 @@ try {
 		await press( 'Escape' );
 		const closed = ! ( await dialogOpen() );
 		const back = await page.evaluate( () => document.activeElement && document.activeElement !== document.body );
+		// 2.4.3: it is the button that opened it, the More button, that has the keyboard again.
+		const opener = await page.evaluate( () => document.activeElement.matches( '.lexbunker-more-wrap > button' ) );
+		report( `2.4.3: after ${ label } closes, focus is on the button that opened it`, opener ? '' : 'it is elsewhere' );
 		report( `keys: ${ label } opens, keeps focus, closes with Escape`, ! opened ? 'did not open' : ! inside ? 'focus left the dialog' : ! closed ? 'Escape did not close it' : ! back ? 'focus was lost on closing' : '' );
 	}
 	await activate( '.lexbunker-mail-open' );
 	{
 		const opened = await dialogOpen();
 		await press( 'Escape' );
+		report( '2.4.3: after the Mail dialog closes, focus is on the Mail button', ( await page.evaluate( () => document.activeElement.matches( '.lexbunker-mail-open' ) ) ) ? '' : 'it is elsewhere' );
 		report( 'keys: the Mail dialog opens and closes with Escape', opened && ! ( await dialogOpen() ) ? '' : 'it did not open or did not close' );
 	}
 
@@ -359,6 +465,152 @@ try {
 	await press( 'ArrowDown' );
 	const chosen = await page.$eval( '.lexbunker-list', ( list ) => list.getAttribute( 'aria-activedescendant' ) );
 	report( 'keys: the arrow keys walk the papers', chosen === 'lexbunker-row-1' ? '' : `the active row is ${ chosen }` );
+
+	// --- criteria read over every state the run reached above ---
+	const one = ( list ) => [ ...new Set( list ) ];
+	report( `3.1.1: the page's language is set to a valid tag (axe finds ${ extras.filter( ( e ) => /lang/.test( e ) ).length } faults)`, /^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test( await page.evaluate( () => document.documentElement.lang ) ) ? '' : 'the page has no valid lang' );
+	report( `2.5.3: every control's name holds its visible words, in ${ samples.length } states`, one( extras.filter( ( e ) => e.startsWith( 'label-content' ) ) ).join( '; ' ) );
+	{
+		const links = samples.flatMap( ( sample ) => sample.links );
+		const bad = one( links.filter( ( link ) => ! link.name || VAGUE_LINK.test( link.name ) ).map( ( link ) => `"${ link.name }" to ${ link.href.slice( 0, 40 ) }` ) );
+		const again = one( extras.filter( ( e ) => /^(identical-links|link-name)/.test( e ) ) );
+		report( `2.4.4 and 2.4.9: each of ${ links.length } links seen has a name that says where it goes without its context, and links of one name go to one place`, [ ...bad, ...again ].join( '; ' ) );
+	}
+	report( '1.3.3: no word on screen points at a thing by where it lies, its shape or its colour', one( samples.flatMap( ( sample ) => sample.words.filter( ( word ) => SENSORY.test( word ) ) ) ).join( '; ' ) );
+	report( '1.3.2: in every state the text blocks come in the order they are read, down the page and across its columns', one( samples.flatMap( ( sample ) => sample.misordered ) ).slice( 0, 8 ).join( '; ' ) );
+	report( '2.4.3: Tab stops follow the source, which follows the layout, and none has a tabindex above 0', one( samples.flatMap( ( sample ) => [ ...sample.positive.map( ( name ) => `tabindex above 0 on ${ name }` ), ...sample.backwards ] ) ).slice( 0, 8 ).join( '; ' ) );
+
+	// 2.1.3: whatever a pointer can press, the keyboard can reach: an element that listens for a click is a control the keys can focus, or lies in a list or menu that the arrows walk.
+	{
+		await fresh();
+		const cdp = await page.createCDPSession();
+		const { result } = await cdp.send( 'Runtime.evaluate', { expression: 'Array.from(document.querySelectorAll("body *"))' } );
+		const { result: items } = await cdp.send( 'Runtime.getProperties', { objectId: result.objectId, ownProperties: true } );
+		const stuck = [];
+		for ( const item of items.filter( ( one ) => /^\d+$/.test( one.name ) ) ) {
+			const { listeners } = await cdp.send( 'DOMDebugger.getEventListeners', { objectId: item.value.objectId } );
+			if ( listeners.some( ( l ) => /^(click|mousedown|mouseup|pointerdown|pointerup)$/.test( l.type ) ) ) {
+				const { result: verdict } = await cdp.send( 'Runtime.callFunctionOn', {
+					objectId: item.value.objectId,
+					functionDeclaration: `function () {
+						if ( this.matches( 'a[href], button, input, select, textarea, summary, label, [tabindex]:not([tabindex="-1"])' ) || this.closest( '[role="listbox"], [role="menu"], dialog, [popover]' ) && this.closest( '[role="listbox"], [role="menu"]' ) ) {
+							return '';
+						}
+						return this.closest( '.lexbunker-tip-popup' ) ? '' : this.tagName.toLowerCase() + '.' + String( this.className ).split( ' ' )[ 0 ];
+					}`,
+					returnByValue: true,
+				} );
+				if ( verdict.value ) {
+					stuck.push( verdict.value );
+				}
+			}
+		}
+		await cdp.detach();
+		report( '2.1.3: every element that listens for a pointer press can take the keyboard, or lies in a list or menu the arrows walk', one( stuck ).join( ', ' ) );
+	}
+
+	// 2.5.7: nothing here is dragged; the source holds no drag and the page offers none.
+	{
+		const SOURCE = resolve( here, '../assets' );
+		const found = readdirSync( SOURCE ).filter( ( name ) => name.endsWith( '.js' ) && ! name.startsWith( 'vendor' ) ).filter( ( name ) => /dragstart|draggable|ondrag|touchmove|pointermove|mousemove/.test( readFileSync( resolve( SOURCE, name ), 'utf8' ) ) );
+		const onPage = await page.evaluate( () => document.querySelectorAll( '[draggable="true"], input[type="range"], [role="slider"]' ).length );
+		report( '2.5.7: no script listens for a drag or a move of the pointer, and the page has no slider or draggable thing', found.length || onPage ? `${ found.join( ', ' ) } ${ onPage } on the page` : '' );
+	}
+
+	// 3.2.5: a page left alone for longer than the screen asks the site for news changes nothing about the view.
+	{
+		await fresh();
+		let windows = 0;
+		browser.on( 'targetcreated', () => windows++ );
+		const before = await page.evaluate( () => `${ location.href } ${ document.activeElement.tagName }.${ document.activeElement.className }` );
+		await wait( 4000 );
+		const after = await page.evaluate( () => `${ location.href } ${ document.activeElement.tagName }.${ document.activeElement.className } ${ [ ...document.querySelectorAll( 'dialog' ) ].filter( ( d ) => d.open ).length }` );
+		report( '3.2.5: left alone for four seconds, no dialog opens, no window opens, the address and the focus stay', windows || after !== `${ before } 0` ? `before "${ before }", after "${ after }", ${ windows } windows` : '' );
+	}
+
+	// 3.2.2: changing a field moves neither focus nor view beyond what the field says.
+	{
+		await fresh();
+		const cases = await page.$$eval( 'select.lexbunker-case option', ( options ) => options.map( ( option ) => option.value ) );
+		const from = await page.evaluate( () => location.href );
+		await page.focus( 'select.lexbunker-case' );
+		await page.select( 'select.lexbunker-case', cases[ cases.length - 1 ] );
+		await wait( SETTLE_MS * 3 );
+		const now = await page.evaluate( () => ( { href: location.href, on: document.activeElement.className, dialogs: [ ...document.querySelectorAll( 'dialog' ) ].filter( ( d ) => d.open ).length, said: document.querySelector( '[role="status"]' )?.textContent.trim() || '' } ) );
+		report( '3.2.2: choosing a case keeps focus on the picker, opens nothing, stays on the page, and says which case is shown', ! now.on.includes( 'lexbunker-case' ) || now.dialogs || now.href !== from || ! now.said ? JSON.stringify( now ) : '' );
+	}
+
+	// 2.5.2: a press on a row or a control does nothing until it is released over it; moved off, it does nothing at all.
+	{
+		await fresh();
+		const state = () => page.evaluate( () => `${ document.querySelector( '.lexbunker-list' ).getAttribute( 'aria-activedescendant' ) } ${ document.querySelector( '.lexbunker-more-wrap > button' ).getAttribute( 'aria-expanded' ) } ${ [ ...document.querySelectorAll( 'dialog' ) ].filter( ( d ) => d.open ).length }` );
+		const rest = await state();
+		const tried = [];
+		for ( const selector of [ '.lexbunker-row:nth-child(3)', '.lexbunker-more-wrap > button', '.lexbunker-mail-open' ] ) {
+			const box = await page.$eval( selector, ( node ) => {
+				const r = node.getBoundingClientRect();
+				return [ r.x + r.width / 2, r.y + r.height / 2 ];
+			} );
+			await page.mouse.move( ...box );
+			await page.mouse.down();
+			await wait( SETTLE_MS / 2 );
+			const pressed = await state();
+			await page.mouse.move( 2, 2, { steps: 4 } );
+			await page.mouse.up();
+			await wait( SETTLE_MS / 2 );
+			const released = await state();
+			tried.push( pressed !== rest ? `${ selector } acts on the press` : released !== rest ? `${ selector } acts when released elsewhere` : '' );
+			// A whole press does act, so the control is not simply dead.
+			await page.mouse.move( ...box );
+			await page.mouse.down();
+			await page.mouse.up();
+			await wait( SETTLE_MS );
+			if ( ( await state() ) === rest ) {
+				tried.push( `${ selector } does nothing when pressed and released` );
+			}
+			await press( 'Escape' );
+			await fresh();
+		}
+		// A menu item the same.
+		await activate( '.lexbunker-more-wrap > button' );
+		const item = await page.evaluate( () => {
+			const r = document.querySelector( '.lexbunker-menu [role="menuitem"]' ).getBoundingClientRect();
+			return [ r.x + r.width / 2, r.y + r.height / 2 ];
+		} );
+		await page.mouse.move( ...item );
+		await page.mouse.down();
+		await wait( SETTLE_MS / 2 );
+		const openedOnPress = await dialogOpen();
+		await page.mouse.move( 2, 2, { steps: 4 } );
+		await page.mouse.up();
+		await wait( SETTLE_MS );
+		if ( openedOnPress || ( await dialogOpen() ) ) {
+			tried.push( 'a menu item acts on the press or when released elsewhere' );
+		}
+		report( '2.5.2: rows, the Mail and More buttons and a menu item act only on release over them, and a press moved off does nothing', tried.filter( Boolean ).join( '; ' ) );
+		await fresh();
+	}
+
+	// 1.4.1: the chosen row differs from the others by something besides colour.
+	{
+		await fresh();
+		await page.evaluate( () => document.querySelector( '.lexbunker-row:nth-child(2)' ).click() );
+		await wait( SETTLE_MS * 2 );
+		const differs = await page.evaluate( () => {
+			const chosen = document.querySelector( '.lexbunker-row.is-chosen' );
+			const other = [ ...document.querySelectorAll( '.lexbunker-row' ) ].find( ( row ) => row !== chosen );
+			if ( ! chosen ) {
+				return 'no row is chosen';
+			}
+			const props = [ 'fontWeight', 'fontStyle', 'textDecorationLine', 'borderLeftWidth', 'borderTopWidth', 'borderBottomWidth', 'outlineWidth', 'boxShadow', 'backgroundImage' ];
+			const a = getComputedStyle( chosen );
+			const b = getComputedStyle( other );
+			const marks = props.filter( ( prop ) => a[ prop ] !== b[ prop ] );
+			const before = getComputedStyle( chosen, '::before' ).content !== getComputedStyle( other, '::before' ).content;
+			return marks.length || before ? '' : 'the chosen row differs from the rest only in colour';
+		} );
+		report( '1.4.1: the chosen row is marked by more than its colour', differs );
+	}
 } finally {
 	await browser.close();
 }

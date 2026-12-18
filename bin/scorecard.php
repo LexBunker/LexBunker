@@ -2882,6 +2882,66 @@ $check(
 );
 
 $check(
+	'mail-kept-meanwhile',
+	'Mail',
+	'An address kept by another request while an update of the case runs stays kept when the update writes down what it found, and one let go meanwhile is not kept again when its update ends',
+	static function () use ( $mail_case ) {
+		global $wpdb;
+		$kept   = 'meanwhile@kept.example';
+		$let_go = 'meanwhile@let-go.example';
+		$stored = static function () use ( $mail_case ): array {
+			wp_cache_delete( $mail_case, 'term_meta' );
+			return (array) get_term_meta( $mail_case, 'mail_coverage', true );
+		};
+		// Another request's write goes straight to the table, so this request's copy of the term's meta still says what it read before.
+		$elsewhere = static function ( array $records ) use ( $wpdb, $mail_case ): void {
+			$wpdb->update( $wpdb->termmeta, array( 'meta_value' => maybe_serialize( $records ) ), array( 'term_id' => $mail_case, 'meta_key' => 'mail_coverage' ) ); // phpcs:ignore
+		};
+		$before = $stored();
+		$begun  = $before + array( $let_go => array( 'roles' => LEXBUNKER_MAIL_ROLES ) );
+
+		// A search writes down what it found after another request kept an address.
+		update_term_meta( $mail_case, 'mail_coverage', wp_slash( $begun ) );
+		get_term_meta( $mail_case, 'mail_coverage', true );
+		$elsewhere( $before + array( $kept => array( 'roles' => LEXBUNKER_MAIL_ROLES ) ) );
+		lexbunker_mail_note_search(
+			$mail_case,
+			array(
+				'address' => GENERATED_MAIL_COUNSEL,
+				'roles'   => LEXBUNKER_MAIL_ROLES,
+				'since'   => '',
+				'until'   => '',
+				'keyword' => '',
+			),
+			array(
+				'messages' => array(),
+				'more'     => false,
+			)
+		);
+		$searched = $stored();
+
+		// An update begun while the address was kept ends after another request let it go.
+		update_term_meta( $mail_case, 'mail_coverage', wp_slash( $begun ) );
+		get_term_meta( $mail_case, 'mail_coverage', true );
+		$elsewhere( $before );
+		$updated = lexbunker_mail_update_batch( $mail_case, $let_go, '', false, 0 );
+		$ended   = $stored();
+
+		update_term_meta( $mail_case, 'mail_coverage', wp_slash( $before ) );
+		if ( ! isset( $searched[ $kept ] ) ) {
+			return 'An address kept while a search ran was gone once the search wrote down what it found.';
+		}
+		if ( '' === (string) ( $searched[ strtolower( GENERATED_MAIL_COUNSEL ) ]['counted_at'] ?? '' ) ) {
+			return 'The search did not write down what it found.';
+		}
+		if ( is_wp_error( $updated ) ) {
+			return 'The update of the address let go answered: ' . $updated->get_error_message();
+		}
+		return isset( $ended[ $let_go ] ) ? 'An address let go while it was updated was kept again when its update ended.' : true;
+	}
+);
+
+$check(
 	'mail-in-person',
 	'Mail',
 	'The mailbox is for a person at the screen: an application password is refused on every route that looks through or changes mail, and so is a request the screen did not sign; no tool reaches the store',
@@ -3087,7 +3147,18 @@ $check(
 			return "Added, it says {$one['mail']['absent']} not downloaded, its attachments are \"{$states}\", and its page reads: " . wp_json_encode( $page );
 		}
 		$kept = lexbunker_paper_row( (int) $one['mail']['attachments'][0]['paper'] );
-		return $one['id'] === $kept['mail_of'] && $kept['pages'] > 0 ? true : "The attachment downloaded since is kept as a paper of {$kept['pages']} pages, of message {$kept['mail_of']}.";
+		if ( $one['id'] !== $kept['mail_of'] || $kept['pages'] <= 0 ) {
+			return "The attachment downloaded since is kept as a paper of {$kept['pages']} pages, of message {$kept['mail_of']}.";
+		}
+		// A message added while its emptied part was read as the attachment is mended when it is added again.
+		$was                              = lexbunker_mail_envelope( $one['id'] )['attachments'];
+		wp_delete_post( (int) $was[0]['paper'], true );
+		$was[0]['state']                  = 'listed';
+		$was[0]['paper']                  = 0;
+		update_post_meta( $one['id'], '_lexbunker_attachments', wp_slash( $was ) );
+		lexbunker_add_mail( $mail_case, array( 1004 ) );
+		$now = lexbunker_mail_envelope( $one['id'] )['attachments'];
+		return 'kept' === $now[0]['state'] && $now[0]['paper'] > 0 && 'absent' === $now[1]['state'] ? true : 'Added again, Exhibit A is ' . wp_json_encode( $now[0] );
 	}
 );
 
@@ -3142,14 +3213,15 @@ $check(
 		if ( $again['added'] || $again['changed'] || 11 !== $again['total'] ) {
 			return "A second read added {$again['added']}, changed {$again['changed']} and found {$again['total']} files in the folder.";
 		}
-		// The reader's version is what sends every paper of the folder to be read again; mail is not of the folder.
+		// The reader's version is what sends every paper of the folder to be read again, and the PDFs that came with mail with them; a message is kept as it was written, not read.
 		foreach ( lexbunker_paper_ids( $mail_case ) as $id ) {
 			update_post_meta( $id, '_lexbunker_reader', '0' );
 		}
+		$with  = count( lexbunker_paper_ids( $mail_case, '_lexbunker_mail_of' ) );
 		$older = lexbunker_import_folder( '/cases/mailed' );
 		$gone  = lexbunker_paper_ids( $mail_case, '_lexbunker_gone' );
 		$wait  = lexbunker_paper_ids( $mail_case, '_lexbunker_waiting' );
-		if ( is_wp_error( $older ) || 11 !== $older['changed'] || $gone || $wait || count( lexbunker_papers( $mail_case, true ) ) !== $papers ) {
+		if ( is_wp_error( $older ) || 11 + $with !== $older['changed'] || $gone || $wait || count( lexbunker_papers( $mail_case, true ) ) !== $papers ) {
 			return 'Read with a newer reader, the folder changed ' . ( is_wp_error( $older ) ? $older->get_error_message() : $older['changed'] ) . ' papers, marked ' . count( $gone ) . ' as gone and left ' . count( $wait ) . ' waiting; the case holds ' . count( lexbunker_papers( $mail_case, true ) ) . " papers where it held {$papers}.";
 		}
 		return wp_json_encode( $mail_held() ) === $before ? true : 'The messages are not as they were before the folder was read again.';
@@ -3228,6 +3300,9 @@ $check(
 // The tools that read the mail a case holds.
 require __DIR__ . '/lib/mail-tools-checks.php';
 require __DIR__ . '/lib/mail-update-checks.php';
+// Papers an older reader read, read again: court papers by opening the case or a command, and the PDFs that came with mail.
+require __DIR__ . '/lib/reread-checks.php';
+require __DIR__ . '/lib/utf8-checks.php';
 require __DIR__ . '/lib/missing-checks.php';
 
 // How search finds, ranks and quotes, on mail of its own.

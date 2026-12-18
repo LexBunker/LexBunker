@@ -20,6 +20,46 @@ const LEXBUNKER_SEARCH_LIMIT = 20;
 
 Passages a search returns at most.
 
+### LEXBUNKER_SEARCH_MAX
+
+```php
+const LEXBUNKER_SEARCH_MAX = 100;
+```
+
+The most passages a search answers with at once.
+
+### LEXBUNKER_SEARCH_PER_PAPER
+
+```php
+const LEXBUNKER_SEARCH_PER_PAPER = 3;
+```
+
+How many passages of one paper a search lists before the rest of that paper's wait behind the other papers', when the search does not say.
+
+### LEXBUNKER_SEARCH_PAPERS_LIMIT
+
+```php
+const LEXBUNKER_SEARCH_PAPERS_LIMIT = 20;
+```
+
+How many of the papers that hold the words a search lists when it does not say.
+
+### LEXBUNKER_SEARCH_PAPERS_MAX
+
+```php
+const LEXBUNKER_SEARCH_PAPERS_MAX = 100;
+```
+
+The most of the papers that hold the words a search lists at once.
+
+### LEXBUNKER_SEARCH_KINDS
+
+```php
+const LEXBUNKER_SEARCH_KINDS = array( 'papers', 'mail', 'attachments' );
+```
+
+What a search may be kept to: the PDFs of the case's folder, the mail messages added to the case, and the PDFs that came attached to those messages.
+
 ### LEXBUNKER_PASSAGE_REACH
 
 ```php
@@ -180,6 +220,51 @@ only `cases`: every case on the site, each with its `name` and how many
 - `mixed $input`: The tool's input: `case`, when the site holds more than one.
 - Returns `array|WP_Error`
 
+### lexbunker_tool_paper()
+
+```php
+function lexbunker_tool_paper( array $case, $input )
+```
+
+The one paper a tool's input names, by the `number` the court gave it or,
+for a paper with none, by its `file`'s name: null when the input names
+none, and an error when the case's folder does not hold what it names,
+which for a number says what the case still knows of it
+(lexbunker_missing_facts()).
+
+- `array $case`: The case, as lexbunker_case_row() gives it.
+- `mixed $input`: The tool's input.
+- Returns `array|WP_Error|null`: The paper, as lexbunker_paper_row() gives it.
+
+### lexbunker_tool_kind()
+
+```php
+function lexbunker_tool_kind( array $paper ): string
+```
+
+Which of LEXBUNKER_SEARCH_KINDS a paper is: `mail` for a message,
+`attachments` for a PDF that came with one, `papers` for a PDF of the
+case's folder.
+
+- `array $paper`: The paper, as lexbunker_paper_row() gives it.
+
+### lexbunker_search_scope()
+
+```php
+function lexbunker_search_scope( array $case, array $papers, array $input )
+```
+
+The papers a search looks in, of all a case holds: those of the kinds
+asked for, dated within the days asked for, or the one paper named. A
+paper is dated by the day it was filed, a message by the day it was sent,
+and a PDF that came with a message by that message's day. A paper with no
+day is outside any span of days, and is counted in `undated`.
+
+- `array $case`: The case, as lexbunker_case_row() gives it.
+- `array<int, array> $papers`: The case's papers, by id.
+- `array $input`: The tool's input: `kind`, `from`, `to`, and `number` or `file`.
+- Returns `array{papers: array<int, array>, kinds: list<string>, undated: int|null, one: bool}|WP_Error`: `kinds` is the kinds looked in; `undated` is null when no days were asked for; `one` is whether one paper was named.
+
 ### lexbunker_tool_search()
 
 ```php
@@ -192,20 +277,41 @@ words outside them are each found anywhere on the page, a page that holds
 them as one phrase ranked first, then one that holds them close together,
 then one that holds them anywhere.
 
-The answer holds `titles`, the papers whose title holds the words, each as
-lexbunker_tool_row() gives it; `passages`, the pages that hold them, at
-most LEXBUNKER_SEARCH_LIMIT, each with its `cite` pinned to the page, the
-paper's `title`, `filed` and `motion`, the `page`, the `passage` as
-written around the place the page holds them best, `marks`, the words found
-there as the passage has them, and `paper`, the paper's id; and `more`,
-true when more pages hold them than were returned. A passage on a page of
-a transcript that reads by line also has `transcript`
-(lexbunker_tool_lines()), citing the first line of what was found.
-A passage of a mail message is cited as the message is, with `file`, the
-name the document tool opens it by; one of a PDF that came with a message
-has `attached_to`, how that message is cited (lexbunker_tool_mail()).
+The search looks in every paper of the case, or only in those its filters
+leave (lexbunker_search_scope()): `kind`, `from` and `to`, and `number` or
+`file` for one paper.
 
-- `mixed $input`: The tool's input: `query`, and `case` when the site holds more than one.
+The answer holds `titles`, the papers looked in whose title holds the
+words, each as lexbunker_tool_row() gives it; `total`, how many pages hold
+them, and `total_papers`, how many papers those pages are in;
+`total_as_typed`, when a word of the query has other forms that were
+looked for too (lexbunker_search_forms()), how many of the pages hold the
+words as typed; `by_kind`,
+the same two counts for each kind looked in; `papers`, the papers that
+hold them, the paper with the best page first, `papers_limit` of them from
+`papers_offset`, each as lexbunker_tool_row() gives it with its `kind`,
+`matches`, how many of its pages hold the words, and `best_page`;
+`passages`, `limit` of the pages from `offset`, each with its `cite`
+pinned to the page, the paper's `title`, `filed`, `motion` and `kind`,
+the `page`, the `passage` as written around the place the page holds them
+best, `marks`, the words found there as the passage has them, and `paper`,
+the paper's id; and `more`, true when more pages hold them than the answer
+has reached. `undated` is there when days were asked for: how many papers
+of the kinds looked in have no day and so were left out.
+
+No paper has more than `per_paper` passages before every other paper has
+had its own (lexbunker_search_pages()); one paper named is searched with
+no such number, so its pages come in order of how well they hold the
+words.
+
+A passage on a page of a transcript that reads by line also has
+`transcript` (lexbunker_tool_lines()), citing the first line of what was
+found. A passage of a mail message is cited as the message is, with
+`file`, the name the document tool opens it by; one of a PDF that came
+with a message has `attached_to`, how that message is cited
+(lexbunker_tool_mail()).
+
+- `mixed $input`: The tool's input: `query`; `limit`, `offset` and `per_paper`; `papers_limit` and `papers_offset`; `kind`, `from`, `to`, and `number` or `file`; and `case` when the site holds more than one.
 - Returns `array|WP_Error`
 
 ### lexbunker_passage()

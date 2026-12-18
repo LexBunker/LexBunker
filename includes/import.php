@@ -94,7 +94,7 @@ function lexbunker_list_folder( string $folder ) {
 	return array(
 		'case'  => $case_id,
 		'name'  => get_term( $case_id )->name,
-		'total' => count( $files ),
+		'total' => count( $files ) + count( array_filter( array_column( $waiting, 'mail' ) ) ),
 		'left'  => count( $waiting ),
 	);
 }
@@ -119,25 +119,26 @@ function lexbunker_list_folder( string $folder ) {
  *         `added`, `changed` and `unread` leave out, and `listed` whether the court's list was read.
  */
 function lexbunker_read_folder( int $case_id, float $box = 0.0, ?callable $ocr = null ) {
-	$case   = get_term( $case_id, LEXBUNKER_CASE );
-	$folder = $case instanceof WP_Term ? (string) get_term_meta( $case_id, 'folder', true ) : '';
-	if ( '' === $folder || ! is_dir( $folder ) ) {
-		return new WP_Error( 'lexbunker_no_folder', __( 'That folder is not on this computer, or WordPress may not read it.', 'lexbunker' ) );
-	}
-	$files = lexbunker_folder_pdfs( $folder );
-	if ( ! $files ) {
-		// A folder that gives up no PDF, emptied or closed to this site, does not say that its papers have been read.
-		return new WP_Error( 'lexbunker_no_papers', __( 'That folder holds no PDFs.', 'lexbunker' ) );
-	}
+	$case    = get_term( $case_id, LEXBUNKER_CASE );
+	$folder  = $case instanceof WP_Term ? (string) get_term_meta( $case_id, 'folder', true ) : '';
+	$files   = '' !== $folder && is_dir( $folder ) ? lexbunker_folder_pdfs( $folder ) : array();
 	$waiting = lexbunker_files_to_read( $case_id, $files );
-	$tally   = array(
+	// The PDFs that came with mail are kept by the site, not in the folder: they are read, and counted, even when the folder is not there.
+	$total = count( $files ) + count( array_filter( array_column( $waiting, 'mail' ) ) );
+	if ( ! $files && ! $waiting ) {
+		// A folder that gives up no PDF, emptied or closed to this site, does not say that its papers have been read.
+		return '' === $folder || ! is_dir( $folder )
+			? new WP_Error( 'lexbunker_no_folder', __( 'That folder is not on this computer, or WordPress may not read it.', 'lexbunker' ) )
+			: new WP_Error( 'lexbunker_no_papers', __( 'That folder holds no PDFs.', 'lexbunker' ) );
+	}
+	$tally = array(
 		'case'    => $case_id,
 		'name'    => $case->name,
 		'added'   => 0,
 		'changed' => 0,
-		'kept'    => count( $files ) - count( $waiting ),
+		'kept'    => $total - count( $waiting ),
 		'unread'  => 0,
-		'total'   => count( $files ),
+		'total'   => $total,
 		'left'    => count( $waiting ),
 		'read'    => array(),
 		'failed'  => array(),
@@ -147,7 +148,9 @@ function lexbunker_read_folder( int $case_id, float $box = 0.0, ?callable $ocr =
 	$began = microtime( true );
 	$until = $box > 0 ? $began + $box : 0.0;
 	// Where the party ends in each name is read from the folder as it now is, before any paper is titled; it can name the case again.
-	lexbunker_case_defendant( $case_id, $files );
+	if ( $files ) {
+		lexbunker_case_defendant( $case_id, $files );
+	}
 	$tally['name'] = get_term( $case_id, LEXBUNKER_CASE )->name;
 	wp_defer_term_counting( true );
 	foreach ( $waiting as $file ) {
@@ -191,7 +194,7 @@ function lexbunker_read_folder( int $case_id, float $box = 0.0, ?callable $ocr =
  * @param int      $case_id The case.
  * @param string[] $files   The folder's PDFs.
  * @return list<array{path: string, paper: int, mark: string, added: bool}>
- *         `paper` is 0 for a file with no paper yet; `added` tells a file never read from one that changed; `same` is a file that still holds what was read, read again because the reader is newer.
+ *         `paper` is 0 for a file with no paper yet; `added` tells a file never read from one that changed; `mail` is a PDF kept with a message, which is not in the folder; `same` is a file that still holds what was read, read again because the reader is newer.
  */
 function lexbunker_files_to_read( int $case_id, array $files ): array {
 	$ids = lexbunker_paper_ids( $case_id );
@@ -230,7 +233,91 @@ function lexbunker_files_to_read( int $case_id, array $files ): array {
 	$numbered = static fn ( array $file ): int => (int) ( null !== lexbunker_read_name( basename( $file['path'] ) ) || null !== lexbunker_named_number( basename( $file['path'] ) ) );
 	// A stable sort: within each half the folder's order stands.
 	usort( $waiting, static fn ( array $a, array $b ): int => $numbered( $a ) <=> $numbered( $b ) );
+	// The PDFs that came with mail are kept by the site, not in the folder, so no listing of the folder reaches them: they are read again here, after the folder's own files.
+	foreach ( $known as $path => $paper_id ) {
+		if ( ! (int) get_post_meta( $paper_id, '_lexbunker_mail_of', true ) || ! lexbunker_is_mail_file( $path ) || ! is_readable( $path ) || LEXBUNKER_READER === (string) get_post_meta( $paper_id, '_lexbunker_reader', true ) ) {
+			continue;
+		}
+		$mark = filesize( $path ) . ':' . filemtime( $path );
+		if ( (string) get_post_meta( $paper_id, '_lexbunker_failed', true ) === $mark ) {
+			continue;
+		}
+		$was       = (string) get_post_meta( $paper_id, '_lexbunker_mark', true );
+		$waiting[] = array(
+			'path'  => $path,
+			'paper' => $paper_id,
+			'mark'  => $mark,
+			'added' => false,
+			'same'  => '' !== $was && lexbunker_same_file( $paper_id, $path, $was === $mark ),
+			'mail'  => true,
+		);
+	}
 	return $waiting;
+}
+
+/**
+ * Puts the papers of a case that an older reader read in line to be read
+ * again, so that a person opening the case, or a command run on a schedule
+ * (lexbunker_reread_cases()), needs no one to list the folder first. Only a
+ * paper whose file is still there is queued; one that could not be opened,
+ * one already waiting, and a message itself (kept as the site wrote it, not
+ * read) are left as they are.
+ *
+ * @param int $case_id The case.
+ * @return int How many papers are now waiting for the newer reader.
+ */
+function lexbunker_queue_old_readers( int $case_id ): int {
+	$ids = lexbunker_paper_ids( $case_id );
+	update_meta_cache( 'post', $ids );
+	$queued = 0;
+	foreach ( $ids as $id ) {
+		if ( LEXBUNKER_KIND_MAIL === (string) get_post_meta( $id, '_lexbunker_kind', true ) || metadata_exists( 'post', $id, '_lexbunker_gone' ) || '' !== (string) get_post_meta( $id, '_lexbunker_failed', true ) ) {
+			continue;
+		}
+		if ( LEXBUNKER_READER === (string) get_post_meta( $id, '_lexbunker_reader', true ) || ! is_readable( (string) get_post_meta( $id, '_lexbunker_path', true ) ) ) {
+			continue;
+		}
+		update_post_meta( $id, '_lexbunker_waiting', 1 );
+		++$queued;
+	}
+	return $queued;
+}
+
+/**
+ * Reads again every paper on the site that an older reader read, case by
+ * case, for as long as the time box lasts. Run again, it takes up what is
+ * left: a paper read is not read twice, so a scheduled job can call it with
+ * a box and finish a large site over several runs.
+ *
+ * @param float $box Seconds to read for; 0 reads everything.
+ * @return array{read: int, left: int, failed: int} Papers gone through, papers still waiting, and files that could not be opened.
+ */
+function lexbunker_reread_cases( float $box = 0.0 ): array {
+	$began = microtime( true );
+	$tally = array(
+		'read'   => 0,
+		'left'   => 0,
+		'failed' => 0,
+	);
+	foreach ( lexbunker_cases() as $case ) {
+		lexbunker_queue_old_readers( $case['id'] );
+		if ( ! lexbunker_paper_ids( $case['id'], '_lexbunker_waiting' ) ) {
+			continue;
+		}
+		$spent = microtime( true ) - $began;
+		if ( $box > 0 && $spent >= $box && $tally['read'] ) {
+			$tally['left'] += count( lexbunker_paper_ids( $case['id'], '_lexbunker_waiting' ) );
+			continue;
+		}
+		$done = lexbunker_read_folder( $case['id'], $box > 0 ? max( $box - $spent, PHP_FLOAT_EPSILON ) : 0.0 );
+		if ( is_wp_error( $done ) ) {
+			continue;
+		}
+		$tally['read']   += count( $done['read'] );
+		$tally['left']   += $done['left'];
+		$tally['failed'] += count( $done['failed'] );
+	}
+	return $tally;
 }
 
 /**
@@ -599,8 +686,8 @@ function lexbunker_import_paper( string $path, int $case_id, int $paper_id, stri
 	$first = $rows[0] ?? array( '', LEXBUNKER_READ_NONE, null );
 	$stamp = LEXBUNKER_READ_EDITED === $first[1] ? (string) $first[2] : $first[0];
 	// A transcript's pages are kept as they are laid out, which can pull a stamp apart: its stamp is read from the first page as it was first read.
-	$stamp    = '' !== $stamped ? $stamped : $stamp;
-	$post     = array(
+	$stamp = '' !== $stamped ? $stamped : $stamp;
+	$post  = array(
 		'ID'          => $paper_id,
 		'post_type'   => LEXBUNKER_PAPER,
 		'post_status' => 'publish',
@@ -610,6 +697,10 @@ function lexbunker_import_paper( string $path, int $case_id, int $paper_id, stri
 			'_lexbunker_pages' => count( $rows ),
 		) + lexbunker_paper_marks( $path, $stamp ),
 	);
+	// A PDF that came with a message is titled by the name its sender gave it (lexbunker_keep_message()), which its file's name does not say: read again, it keeps that title.
+	if ( $paper_id && (int) get_post_meta( $paper_id, '_lexbunker_mail_of', true ) ) {
+		unset( $post['post_title'] );
+	}
 	$paper_id = $paper_id ? wp_update_post( wp_slash( $post ) ) : wp_insert_post( wp_slash( $post ) );
 	wp_set_object_terms( $paper_id, $case_id, LEXBUNKER_CASE );
 	// A PDF that came with a message says nothing of the case: it may be another court's paper altogether.
@@ -719,7 +810,8 @@ function lexbunker_scan_row( string $path, int $page, string $layer, ?array $was
 	if ( ! $ocr || ( ! $corrected && $until && microtime( true ) >= $until ) ) {
 		return array( $layer, LEXBUNKER_READ_NONE, null, false );
 	}
-	$words = (string) $ocr( $path, $page );
+	// What OCR read is kept as valid UTF-8, as a page given by the browser is (lexbunker_fill_page()).
+	$words = mb_scrub( (string) $ocr( $path, $page ), 'UTF-8' );
 	if ( '' === $layer ) {
 		$row = array( $words, '' === $words ? LEXBUNKER_READ_NONE : LEXBUNKER_READ_OCR, null, false );
 	} else {

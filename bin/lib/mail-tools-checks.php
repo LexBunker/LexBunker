@@ -435,6 +435,163 @@ $check(
 	}
 );
 
+/*
+ * A case of its own for finding mail by a person's name and by its subject:
+ * Robin Vale sends one message and is copied on another, under a shorter
+ * name, and is only written about in two more. The ledger is in one subject
+ * and in two bodies.
+ */
+$mail_names_term = wp_insert_term( 'Mail names case', LEXBUNKER_CASE );
+$mail_names_case = is_wp_error( $mail_names_term ) ? 0 : (int) $mail_names_term['term_id'];
+foreach ( $mail_names_case ? array(
+	array(
+		'id'      => 'names-pages',
+		'at'      => '2031-04-01',
+		'from'    => 'Robin Vale <robin@vale.example>',
+		'to'      => array( 'Jane Roe <' . MAIL_TOOLS_CLIENT . '>' ),
+		'subject' => 'Ledger pages',
+		'body'    => 'The pages you asked for are below.',
+	),
+	array(
+		'id'      => 'names-call',
+		'at'      => '2031-04-02',
+		'from'    => 'Jane Roe <' . MAIL_TOOLS_CLIENT . '>',
+		'to'      => array( 'Sam Poe <' . MAIL_TOOLS_LAWYER . '>' ),
+		'subject' => 'Call tomorrow',
+		'body'    => 'I spoke with Robin Vale about the ledger.',
+	),
+	array(
+		'id'      => 'names-answer',
+		'at'      => '2031-04-03',
+		'from'    => 'Sam Poe <' . MAIL_TOOLS_LAWYER . '>',
+		'to'      => array( MAIL_TOOLS_CLIENT ),
+		'cc'      => array( 'R. Vale <robin@vale.example>' ),
+		'subject' => 'Re: Call tomorrow',
+		'body'    => "Noted.\n\n-- \nSam Poe",
+		'parent'  => 'names-call',
+	),
+	array(
+		'id'      => 'names-notice',
+		'at'      => '2031-04-04',
+		'from'    => MAIL_TOOLS_CLERK,
+		'to'      => array( MAIL_TOOLS_CLIENT ),
+		'subject' => 'Notice of conference',
+		'body'    => 'A copy goes to Robin Vale and to Sam Poe. The ledger is due that day.',
+	),
+) : array() as $one ) {
+	lexbunker_keep_message(
+		$mail_names_case,
+		array(
+			'raw'     => $mail_tools_raw( $one ),
+			'sent'    => ( new DateTimeImmutable( $one['at'] . ' 10:00:00', new DateTimeZone( 'America/New_York' ) ) )->getTimestamp(),
+			'key'     => $one['id'] . '@example.test',
+			'partial' => false,
+			'names'   => array(),
+			'beside'  => array(),
+		)
+	);
+}
+
+/**
+ * The subjects of the messages the emails tool finds in that case, in its order.
+ *
+ * @param array $input The filters.
+ */
+$mail_names_found = static function ( array $input ) {
+	$answer = wp_get_ability( 'lexbunker/emails' )->execute( $input + array( 'case' => 'Mail names case' ) );
+	return is_wp_error( $answer ) ? $answer->get_error_message() : array_column( $answer['rows'], 'subject' );
+};
+
+$check(
+	'mail-tools-name',
+	'Mail',
+	'Mail is found by a person\'s name or part of it, among the names and addresses it is from and to and not its words: in any role or in one, every word of the name being one person\'s',
+	static function () use ( $mail_names_found ) {
+		$got  = array(
+			'the words'        => $mail_names_found( array( 'text' => 'Robin Vale' ) ),
+			'the name'         => $mail_names_found( array( 'name' => 'Robin Vale' ) ),
+			'part of the name' => $mail_names_found( array( 'name' => 'VALE' ) ),
+			'the name, from'   => $mail_names_found(
+				array(
+					'name' => 'vale',
+					'role' => 'from',
+				)
+			),
+			'the name, cc'     => $mail_names_found(
+				array(
+					'name' => 'vale',
+					'role' => 'cc',
+				)
+			),
+			'another name'     => $mail_names_found( array( 'name' => 'Poe, Sam' ) ),
+			'two people'       => $mail_names_found( array( 'name' => 'Robin Poe' ) ),
+			'with an address'  => $mail_names_found(
+				array(
+					'name'    => 'vale',
+					'address' => MAIL_TOOLS_LAWYER,
+				)
+			),
+		);
+		$want = array(
+			// The name is in the body of two messages Robin Vale is not on.
+			'the words'        => array( 'Call tomorrow', 'Notice of conference' ),
+			'the name'         => array( 'Ledger pages', 'Re: Call tomorrow' ),
+			'part of the name' => array( 'Ledger pages', 'Re: Call tomorrow' ),
+			'the name, from'   => array( 'Ledger pages' ),
+			'the name, cc'     => array( 'Re: Call tomorrow' ),
+			'another name'     => array( 'Call tomorrow', 'Re: Call tomorrow' ),
+			'two people'       => array(),
+			'with an address'  => array( 'Re: Call tomorrow' ),
+		);
+		foreach ( $want as $what => $value ) {
+			if ( $got[ $what ] !== $value ) {
+				return "Asked by {$what}, the list gave " . wp_json_encode( $got[ $what ] ) . ', not ' . wp_json_encode( $value ) . '.';
+			}
+		}
+		return true;
+	}
+);
+
+$check(
+	'mail-tools-subject',
+	'Mail',
+	'Mail is found by words of its subject alone, in any order and any case of letter, or as a phrase in double quotes, and not by the same words in its body',
+	static function () use ( $mail_names_found ) {
+		$got  = array(
+			'a word'             => $mail_names_found( array( 'subject' => 'LEDGER' ) ),
+			'the word anywhere'  => $mail_names_found( array( 'text' => 'ledger' ) ),
+			'two words'          => $mail_names_found( array( 'subject' => 'tomorrow call' ) ),
+			'a phrase'           => $mail_names_found( array( 'subject' => '"tomorrow call"' ) ),
+			'a phrase as it is'  => $mail_names_found( array( 'subject' => '"call tomorrow"' ) ),
+			'a word and a name'  => $mail_names_found(
+				array(
+					'subject' => 'call',
+					'name'    => 'vale',
+				)
+			),
+			'a word of the body' => $mail_names_found( array( 'subject' => 'noted' ) ),
+		);
+		$want = array(
+			'a word'             => array( 'Ledger pages' ),
+			'the word anywhere'  => array( 'Ledger pages', 'Call tomorrow', 'Notice of conference' ),
+			'two words'          => array( 'Call tomorrow', 'Re: Call tomorrow' ),
+			'a phrase'           => array(),
+			'a phrase as it is'  => array( 'Call tomorrow', 'Re: Call tomorrow' ),
+			'a word and a name'  => array( 'Re: Call tomorrow' ),
+			'a word of the body' => array(),
+		);
+		foreach ( $want as $what => $value ) {
+			if ( $got[ $what ] !== $value ) {
+				return "Asked by {$what} of the subject, the list gave " . wp_json_encode( $got[ $what ] ) . ', not ' . wp_json_encode( $value ) . '.';
+			}
+		}
+		return true;
+	}
+);
+
+if ( $mail_names_case ) {
+	lexbunker_forget_case( $mail_names_case );
+}
 if ( $mail_tools_case ) {
 	lexbunker_forget_case( $mail_tools_case );
 }

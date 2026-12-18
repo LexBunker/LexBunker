@@ -272,6 +272,149 @@ function lexbunker_add_mail( int $case_id, array $ids, bool $skip_automated = fa
 }
 
 /**
+ * Keeps, for a message the case already holds, the PDFs it was added
+ * without that Mail has since shown to be there: an attachment listed as
+ * not a PDF, or not downloaded, whose name Mail now has a PDF for.
+ * Messages added before a partial message's attachments were read from the
+ * file beside it are mended this way when they are added again.
+ *
+ * @param int    $paper_id The message's paper.
+ * @param int    $case_id  The case.
+ * @param string $key      The message's key.
+ * @param array  $read     The message, as lexbunker_mime_read() gives it.
+ * @param array  $got      The message, as lexbunker_mail_message() gives it.
+ */
+function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array $read, array $got ): void {
+	global $wpdb;
+	$stored = lexbunker_mail_envelope( $paper_id )['attachments'];
+	$path   = (string) get_post_meta( $paper_id, '_lexbunker_path', true );
+	if ( ! $stored || '' === $path ) {
+		return;
+	}
+	$kept   = dirname( $path );
+	$short  = substr( sha1( $key ), 0, 8 );
+	$mended = array();
+	foreach ( lexbunker_mail_files( $read, $got ) as $at => $file ) {
+		$had = $stored[ $at ] ?? null;
+		if ( ! $had || 'kept' === $had['state'] || $had['name'] !== $file['name'] || 'kept' !== lexbunker_mail_file_state( $file ) ) {
+			continue;
+		}
+		$copy = lexbunker_mail_keep_pdf( $file, $kept, $short, $at );
+		if ( '' === $copy ) {
+			continue;
+		}
+		$pdf_id = lexbunker_import_paper( $copy, $case_id, 0, filesize( $copy ) . ':' . filemtime( $copy ) );
+		update_post_meta( $pdf_id, '_lexbunker_mail_of', $paper_id );
+		wp_update_post(
+			wp_slash(
+				array(
+					'ID'         => $pdf_id,
+					'post_title' => (string) preg_replace( '/\.pdf$/i', '', $file['name'] ),
+				)
+			)
+		);
+		$stored[ $at ]['paper'] = $pdf_id;
+		$stored[ $at ]['state'] = 'kept';
+		$mended[]               = $file['name'];
+	}
+	if ( ! $mended ) {
+		return;
+	}
+	$absent = count( array_filter( $stored, static fn ( array $one ): bool => 'absent' === $one['state'] ) );
+	update_post_meta( $paper_id, '_lexbunker_attachments', wp_slash( array_values( $stored ) ) );
+	update_post_meta( $paper_id, '_lexbunker_partial', $absent );
+	// The page no longer says the attachments were not downloaded.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it.
+	$body = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT body FROM ' . lexbunker_pages_table() . ' WHERE paper_id = %d AND page = 1', $paper_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$body = str_replace( array_map( static fn ( string $name ): string => $name . ' (not downloaded in Mail)', $mended ), $mended, $body );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as above.
+	$wpdb->update(
+		lexbunker_pages_table(),
+		array( 'body' => $body ),
+		array(
+			'paper_id' => $paper_id,
+			'page'     => 1,
+		),
+		array( '%s' ),
+		array( '%d', '%d' )
+	);
+	lexbunker_tally_paper( $paper_id );
+}
+
+/**
+ * What was attached to a message: what the message itself carries, then what
+ * Mail's index names and the message lacks. Mail keeps a message it has not
+ * fully downloaded as a partial file, with each attachment's part left in
+ * place, named and empty, and the file itself beside the message; a part with
+ * no bytes is taken as the file beside the message, if Mail kept one.
+ *
+ * @param array $read The message, as lexbunker_mime_read() gives it.
+ * @param array $got  The message, as lexbunker_mail_message() gives it.
+ * @return list<array{name: string, bytes?: string, file?: string}> Each attachment with its `bytes` when the message carries them, else the `file` beside the message ('' when Mail has none).
+ */
+function lexbunker_mail_files( array $read, array $got ): array {
+	$beside = array_change_key_case( $got['beside'] ?? array() );
+	$files  = array();
+	foreach ( $read['attachments'] as $part ) {
+		$mine = strtolower( $part['name'] );
+		if ( '' !== $part['bytes'] ) {
+			$files[] = array(
+				'name'  => $part['name'],
+				'bytes' => $part['bytes'],
+			);
+			continue;
+		}
+		// Each file beside the message stands for one emptied part, so two parts of one name are not given the same file.
+		$files[] = array(
+			'name' => $part['name'],
+			'file' => $beside[ $mine ] ?? '',
+		);
+		unset( $beside[ $mine ] );
+	}
+	$carried = array_map( 'strtolower', array_column( $files, 'name' ) );
+	foreach ( $got['names'] ?? array() as $name ) {
+		if ( ! in_array( strtolower( $name ), $carried, true ) ) {
+			$files[] = array(
+				'name' => $name,
+				'file' => $beside[ strtolower( $name ) ] ?? '',
+			);
+		}
+	}
+	return $files;
+}
+
+/**
+ * Whether an attachment from lexbunker_mail_files() is to be kept as a paper.
+ *
+ * @param array $file The attachment.
+ * @return string `kept` for a PDF to keep, `absent` when Mail has no file, else `listed`.
+ */
+function lexbunker_mail_file_state( array $file ): string {
+	if ( ! isset( $file['bytes'] ) && '' === $file['file'] ) {
+		return 'absent';
+	}
+	$is_pdf = isset( $file['bytes'] ) ? false !== strpos( substr( $file['bytes'], 0, LEXBUNKER_PDF_HEADER_REACH ), '%PDF-' ) : lexbunker_is_pdf( $file['file'] );
+	return $is_pdf ? 'kept' : 'listed';
+}
+
+/**
+ * Writes a PDF attachment to the message's folder in the site.
+ *
+ * @param array  $file  The attachment.
+ * @param string $kept  The message's folder.
+ * @param string $short The mark of the message.
+ * @param int    $at    The attachment's place among the message's.
+ * @return string The copy's path; '' when it could not be written.
+ */
+function lexbunker_mail_keep_pdf( array $file, string $kept, string $short, int $at ): string {
+	// Named for the file it was, with a mark that tells it from any other attachment of that name in the case.
+	$stem = sanitize_file_name( (string) preg_replace( '/\.pdf$/i', '', $file['name'] ) );
+	$copy = "{$kept}/" . ( '' !== $stem ? $stem : 'attachment' ) . " {$short}-" . ( $at + 1 ) . '.pdf';
+	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- the attachment's own bytes, written once to the site's own folder.
+	return ( isset( $file['bytes'] ) ? false !== file_put_contents( $copy, $file['bytes'] ) : copy( $file['file'], $copy ) ) ? $copy : '';
+}
+
+/**
  * Keeps one message in a case: the message as it was sent, in the site's
  * own folder; a paper that stands for it, with who it is from and to, when
  * it was sent and what was attached; one page of words, the headers a
@@ -295,7 +438,9 @@ function lexbunker_keep_message( int $case_id, array $got ) {
 	);
 	$key  = '' !== $got['key'] ? $got['key'] : trim( (string) ( $read['headers']['message-id'] ?? '' ), " \t<>" );
 	$key  = '' !== $key ? $key : 'lexbunker-' . sha1( $got['raw'] );
-	if ( lexbunker_mail_paper( $case_id, $key ) ) {
+	$held = lexbunker_mail_paper( $case_id, $key );
+	if ( $held ) {
+		lexbunker_mail_repair( $held, $case_id, $key, $read, $got );
 		return 0;
 	}
 	$folder = lexbunker_mail_folder( true );
@@ -312,37 +457,17 @@ function lexbunker_keep_message( int $case_id, array $got ) {
 		return new WP_Error( 'lexbunker_mail_no_room', __( 'The site could not write the message to its uploads folder.', 'lexbunker' ), array( 'status' => 500 ) );
 	}
 
-	// What was attached: what the message itself carries, then what Mail's index names and the message lacks, which Mail may have downloaded since and kept beside it.
-	$files = array();
-	foreach ( $read['attachments'] as $part ) {
-		$files[] = array(
-			'name'  => $part['name'],
-			'bytes' => $part['bytes'],
-		);
-	}
-	$carried = array_map( 'strtolower', array_column( $files, 'name' ) );
-	foreach ( $got['names'] as $name ) {
-		if ( ! in_array( strtolower( $name ), $carried, true ) ) {
-			$files[] = array(
-				'name' => $name,
-				'file' => $got['beside'][ $name ] ?? '',
-			);
-		}
-	}
+	$files       = lexbunker_mail_files( $read, $got );
 	$attachments = array();
 	$pdfs        = array();
 	foreach ( $files as $at => $file ) {
-		$state = 'listed';
-		if ( ! isset( $file['bytes'] ) && '' === $file['file'] ) {
-			$state = 'absent';
-		} elseif ( isset( $file['bytes'] ) ? false !== strpos( substr( $file['bytes'], 0, LEXBUNKER_PDF_HEADER_REACH ), '%PDF-' ) : lexbunker_is_pdf( $file['file'] ) ) {
-			// Named for the file it was, with a mark that tells it from any other attachment of that name in the case.
-			$stem = sanitize_file_name( (string) preg_replace( '/\.pdf$/i', '', $file['name'] ) );
-			$copy = "{$kept}/" . ( '' !== $stem ? $stem : 'attachment' ) . " {$short}-" . ( $at + 1 ) . '.pdf';
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- the attachment's own bytes, written once to the site's own folder.
-			if ( isset( $file['bytes'] ) ? false !== file_put_contents( $copy, $file['bytes'] ) : copy( $file['file'], $copy ) ) {
-				$state       = 'kept';
+		$state = lexbunker_mail_file_state( $file );
+		if ( 'kept' === $state ) {
+			$copy = lexbunker_mail_keep_pdf( $file, $kept, $short, $at );
+			if ( '' !== $copy ) {
 				$pdfs[ $at ] = $copy;
+			} else {
+				$state = 'listed';
 			}
 		}
 		$attachments[ $at ] = array(

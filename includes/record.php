@@ -199,7 +199,7 @@ function lexbunker_paper_meta(): array {
 		),
 		'_lexbunker_waiting'     => array(
 			'type'        => 'boolean',
-			'description' => 'Present while the paper is listed from its file\'s name and its file has not been read as it now is; removed when it is read.',
+			'description' => 'Present while the paper is listed from its file\'s name and its file has not been read as it now is, or while a paper an older reader read waits for the newer one, its pages kept and searched meanwhile; removed when it is read.',
 		),
 		'_lexbunker_failed'      => array(
 			'type'        => 'string',
@@ -491,7 +491,10 @@ function lexbunker_papers( int $case_id, bool $gone = false ): array {
  * `unread`, `ocr` and `edited` count its pages by how they were read
  * (lexbunker_tally_paper()); a page counted in none of them has the court's
  * own text. `waiting` is a paper listed from its file's name whose file has
- * not been read as it now is (includes/import.php). `gone` is a paper whose
+ * not been read as it now is (includes/import.php). `again` is a waiting
+ * paper that has been read before, by an older reader than this one
+ * (`LEXBUNKER_READER`): the pages it was given stay in the record, and are
+ * searched and quoted, until the newer reader has gone through it. `gone` is a paper whose
  * file had left the folder when the folder was last read
  * (lexbunker_mark_gone()); `missing` is that, or a file that cannot be read
  * at this moment. `failed` is a paper whose file could not be opened the
@@ -511,7 +514,7 @@ function lexbunker_papers( int $case_id, bool $gone = false ): array {
  *
  * @param int         $id    The paper.
  * @param string|null $court The court of its case, when the caller knows it; looked up otherwise.
- * @return array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}
+ * @return array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, again: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}
  */
 function lexbunker_paper_row( int $id, ?string $court = null ): array {
 	$kind   = (string) get_post_meta( $id, '_lexbunker_kind', true );
@@ -544,6 +547,8 @@ function lexbunker_paper_row( int $id, ?string $court = null ): array {
 		'ocr'     => (int) get_post_meta( $id, '_lexbunker_ocr', true ),
 		'edited'  => (int) get_post_meta( $id, '_lexbunker_edited', true ),
 		'waiting' => $wait,
+		// A paper never read has no pages yet, so only one read before can be waiting with pages.
+		'again'   => $wait && $pages > 0 && LEXBUNKER_READER !== (string) get_post_meta( $id, '_lexbunker_reader', true ),
 		'file'    => basename( $path ),
 		'gone'    => $gone,
 		'missing' => $gone || ! is_readable( $path ),

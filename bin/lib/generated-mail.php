@@ -18,7 +18,7 @@
  *   1003  the clerk to the client, copied to counsel under another spelling
  *         of counsel's address; its words base64 in windows-1252, inside
  *         parts inside parts.
- *   1004  counsel to client, kept without its attachments (`.partial.emlx`);
+ *   1004  counsel to client, kept without its attachments (`.partial.emlx`): Exhibit A's part is left in the message, named and empty, and the file is beside it;
  *         one of the two was downloaded since and sits beside it.
  *   1005  someone whose address ends as counsel's does. Never counsel.
  *   1006  counsel to client, in the index and not on this Mac.
@@ -142,7 +142,7 @@ function lexbunker_generated_mail_store( string $store, array $pdfs ): array {
 			'names'   => array( 'Exhibit A.pdf', 'photo.jpg' ),
 			'partial' => true,
 			'beside'  => array( 'Exhibit A.pdf' => $pdfs[1] ),
-			'raw'     => "From: {$said( 'counsel' )}\r\nTo: {$said( 'client' )}\r\nSubject: Exhibits for the hearing\r\nDate: {$header( '2031-03-15 11:00:00' )}\r\nMessage-ID: <m1004@poe-law.example>\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=us-ascii\r\n\r\nExhibit A and a photograph of the fence are attached.\r\n",
+			'raw'     => "From: {$said( 'counsel' )}\r\nTo: {$said( 'client' )}\r\nSubject: Exhibits for the hearing\r\nDate: {$header( '2031-03-15 11:00:00' )}\r\nMessage-ID: <m1004@poe-law.example>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"p\"\r\n\r\n--p\r\nContent-Type: text/plain; charset=us-ascii\r\n\r\nExhibit A and a photograph of the fence are attached.\r\n--p\r\nContent-Type: application/pdf; name=\"Exhibit A.pdf\"\r\nContent-Disposition: attachment; filename=\"Exhibit A.pdf\"\r\nContent-Transfer-Encoding: base64\r\nX-Apple-Content-Length: 1843\r\n\r\n\r\n--p--\r\n",
 		),
 		1005  => array(
 			'box'     => 'inbox',

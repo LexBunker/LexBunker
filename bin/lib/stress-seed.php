@@ -35,6 +35,9 @@ const LEXBUNKER_STRESS_PEOPLE = array(
 	'appraiser' => array( 'robin@example-valley-appraisals.example', 'Robin Example' ),
 );
 
+/** Two addresses kept by a slip of the hand, each one letter from a real one above: Mail holds nothing for either. */
+const LEXBUNKER_STRESS_MISTYPED = array( 'morgan.poe@poe-doe-and-exmaple-llp.example', 'jordon.doe@doe-family-law.example' );
+
 /** What the messages are about; each is a conversation of a few messages. */
 const LEXBUNKER_STRESS_SUBJECTS = array(
 	'Montgomery-Roe v. Montgomery-Roe, Index No. I2099000789 - proposed stipulation adjourning the motion for pendente lite relief (Mot. Seq. 004)',
@@ -218,7 +221,7 @@ function lexbunker_stress_reads(): int {
 	return count( $lines );
 }
 
-/** Writes the store, adds most of its mail to the large case, keeps a few addresses up to date, and writes what an agent has read. */
+/** Writes the store, adds most of its mail to the large case, keeps ten addresses up to date, and writes what an agent has read. */
 function lexbunker_stress_seed(): void {
 	$case = lexbunker_find_case( LEXBUNKER_STRESS_CASE );
 	if ( ! $case ) {
@@ -228,10 +231,35 @@ function lexbunker_stress_seed(): void {
 	$pdfs = glob( $case['folder'] . '/1_*.pdf' );
 	$ids  = lexbunker_stress_mail_store( WP_CONTENT_DIR . '/stress-mail', (string) $pdfs[0] );
 	$told = lexbunker_add_mail( $case['id'], array_slice( $ids, 0, LEXBUNKER_STRESS_ADDED ) );
-	foreach ( array( 'counsel', 'paralegal', 'opposing', 'clerk' ) as $who ) {
-		lexbunker_mail_keep_address( $case['id'], LEXBUNKER_STRESS_PEOPLE[ $who ][0], 'clerk' === $who ? array( 'from' ) : array() );
+	// Ten kept addresses, in the states the Mail dialog tells apart: most counted in Mail, as a search or an Update leaves them; two that are a slip of the hand for another and so match nothing; one kept and never looked for.
+	$kept = array(
+		LEXBUNKER_STRESS_PEOPLE['counsel'][0]   => array(),
+		LEXBUNKER_STRESS_PEOPLE['paralegal'][0] => array(),
+		LEXBUNKER_STRESS_PEOPLE['opposing'][0]  => array(),
+		LEXBUNKER_STRESS_PEOPLE['clerk'][0]     => array( 'from' ),
+		'@example-valley-appraisals.example'    => array( 'from', 'to' ),
+		LEXBUNKER_STRESS_MISTYPED[0]            => array(),
+		LEXBUNKER_STRESS_PEOPLE['court'][0]     => array( 'from' ),
+		LEXBUNKER_STRESS_PEOPLE['appraiser'][0] => array(),
+		LEXBUNKER_STRESS_MISTYPED[1]            => array( 'from', 'to' ),
+	);
+	foreach ( $kept as $address => $roles ) {
+		lexbunker_mail_keep_address( $case['id'], $address, $roles );
+		$roles = $roles ? $roles : LEXBUNKER_MAIL_ROLES;
+		$found = lexbunker_mail_find( $address, $roles );
+		lexbunker_mail_note_search(
+			$case['id'],
+			array(
+				'address' => $address,
+				'roles'   => $roles,
+				'since'   => '',
+				'until'   => '',
+				'keyword' => '',
+			),
+			is_wp_error( $found ) ? null : $found
+		);
 	}
-	lexbunker_mail_keep_address( $case['id'], '@example-valley-appraisals.example', array( 'from', 'to' ) );
+	lexbunker_mail_keep_address( $case['id'], LEXBUNKER_STRESS_PEOPLE['client'][0], array() );
 	// Not by itself: the mail left unadded stays so, and the Mail dialog shows messages the case holds beside ones it does not.
 	lexbunker_mail_keep_save( $case['id'], array( 'auto' => false ) );
 	echo is_wp_error( $told ) ? $told->get_error_message() . "\n" : count( $told['added'] ) . ' messages added, ' . count( $told['failed'] ) . " failed.\n";

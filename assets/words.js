@@ -9,7 +9,10 @@
 import { call } from './rest.js';
 import { el } from './dom.js';
 import { speak } from './speak.js';
+import { ask } from './ask.js';
 import { textControl } from './text-control.js';
+import { tipText } from './tip.js';
+import { means } from './terms.js';
 
 /** Milliseconds typing must pause before the words are saved. */
 const SAVE_PAUSE = 600;
@@ -25,6 +28,8 @@ const box = el( 'textarea', { className: 'lexbunker-words-box', ariaLabel: 'The 
 // Always there, so "Saved" comes and goes without moving the buttons beside it.
 const saved = el( 'span', { className: 'lexbunker-saved' } );
 const putBack = el( 'button', { className: 'lexbunker-link', type: 'button', textContent: 'Put back what OCR read', hidden: true } );
+// The one control in the pane that names OCR says what it is, to the pointer and the keyboard, in Help's words.
+tipText( putBack, means( 'OCR' ) );
 const done = el( 'button', { className: 'lexbunker-link', type: 'button', textContent: 'Done' } );
 
 /** The pane itself, for the explorer to place. */
@@ -36,6 +41,9 @@ words.append(
 	box,
 	el( 'div', { className: 'lexbunker-status' }, [ saved, el( 'span', { className: 'lexbunker-status-side' }, [ putBack, done ] ) ] )
 );
+
+/** What the line under the box says once a page is as OCR read it again. */
+const PUT_BACK = 'Put back as OCR read it';
 
 /** The paper being corrected, its pages and which one is in the box; null while the pane is closed. */
 let open = null;
@@ -129,6 +137,8 @@ const turn = async ( by ) => {
 	if ( ( await save() ) && session === open ) {
 		open.at += by;
 		show();
+		// The keyboard stays in the box, so the page it now holds is said.
+		speak( heading.textContent );
 		box.focus( { preventScroll: true } );
 	}
 };
@@ -185,6 +195,10 @@ done.addEventListener( 'click', finishWords );
 putBack.addEventListener( 'click', async () => {
 	const session = open;
 	const page = session.pages[ session.at ];
+	// The correction is the person's own typing, and nothing else holds it: the question comes first.
+	if ( ! await ask( { title: 'Put back what OCR read on this page?', about: `The words you typed for page ${ page.page } will be lost and cannot be brought back. The page goes back to the words OCR read.`, go: 'Put it back' } ) || ! shown( session, page ) ) {
+		return;
+	}
 	try {
 		// After any save still on its way, so the page ends as OCR read it.
 		await save();
@@ -194,7 +208,7 @@ putBack.addEventListener( 'click', async () => {
 		if ( shown( session, page ) ) {
 			box.value = page.body;
 			putBack.hidden = true;
-			note( '' );
+			say( PUT_BACK );
 			box.focus( { preventScroll: true } );
 		}
 	} catch ( error ) {

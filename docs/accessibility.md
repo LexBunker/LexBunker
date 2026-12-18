@@ -2,7 +2,7 @@
 
 WCAG 2.2 at Level AAA is what every screen is built to. High contrast is the default look, not a mode.
 
-Status words: Met; Not met (to do); Not applicable; Not verified (built for it, not tested). Contrast is computed by `node bin/contrast.mjs` and run by the scorecard. Resize, reflow and text spacing are run by `node bin/reflow-check.mjs <url>` against a site from `node bin/try.mjs`. Roles, names, keyboard reach and dialogs are run by `node bin/a11y-check.mjs <url>` (axe-core at A to AAA on each state, then a walk by keyboard). Neither has been run with a screen reader, and the rest of this file is by construction or review.
+Status words: Met; Not met (to do); Not applicable; Not verified (built for it, not tested). Contrast is computed by `node bin/contrast.mjs` and run by the scorecard. The scorecard runs both scripts below. Resize, reflow and text spacing are run by `node bin/reflow-check.mjs <url>` against a site from `node bin/try.mjs`. Roles, names, keyboard reach and dialogs are run by `node bin/a11y-check.mjs <url>` (axe-core at A to AAA on each state, then a walk by keyboard). Neither has been run with a screen reader, and the rest of this file is by construction or review.
 
 ## How we build
 
@@ -27,12 +27,13 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 
 ## Known gaps
 
-- `bin/a11y-check.mjs` is run by hand (`npm run a11y -- <url>`), not by the scorecard, in Chrome, on the made-up cases, at 1000x560 (the Text control also at 320px).
-- Colours cannot be chosen in the words pane (1.4.8), and nothing explains legal terms or abbreviations, such as OCR, on first use; there is no help entry (3.1.3, 3.1.4, 3.3.5).
+- `bin/a11y-check.mjs` and `bin/reflow-check.mjs` are run by the scorecard (the checks `a11y-check` and `reflow-check`) and by hand (`npm run a11y -- <url>`). They run in Chrome, on the made-up cases, at 1000x560 (the Text control also at 320px).
+- Colours cannot be chosen in the words pane (1.4.8).
+- Help is one dialog for the whole screen, not help beside each field, and a first visit, which has no bar, has no way to it: that screen says what NYSCEF and PACER are in its own sentence. Where a row's mark, a citation or the Mail dialog shows OCR, ECF, Tr. or Cc, only Help explains it; the tip that explains OCR on "Put back what OCR read" shows for a pointer and the keyboard, not for touch (3.1.3, 3.1.4, 3.3.5).
 - Nothing was tried with a screen reader.
 - The PDF frame's own focus ring and keys are the browser's viewer's.
 - Reflow is two em-based media queries (the panes stack below 52em, and the bar goes to rows below 40em) plus three px ones for the dialogs' lists (600px and 800px) and the agent's line (900px); the check runs at 320px and 1280px at 200% text, not at every width between.
-- Live announcements cover the Mail dialog, the Mail added line, reading progress, case switching and failures; not every status line.
+- Three lines on screen are not said through the live regions: the line under an open paper (its row's name and the frame's title say the same), "Saving…" in the words pane ("Saved" or the failure is said), and how long ago an agent last read (only that it has started reading is said). A button whose words change with a count, such as "Add 3 messages", is said when the keyboard reaches it, not when it changes.
 - A reader's own colours are kept under forced colours (rules at the end of `explorer.css`), but this was not tried in a browser.
 
 ## Criteria
@@ -50,12 +51,12 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 | 1.2.8 | Media Alternative (Prerecorded) | AAA | Not applicable | No media. |
 | 1.2.9 | Audio-only (Live) | AAA | Not applicable | No media. |
 | 1.3.1 | Info and Relationships | A | Met | The papers are a grid of rows and cells with a row count and index (the list is windowed), the folders a list of items; axe finds nothing on the list, the dialogs or the words pane. |
-| 1.3.2 | Meaningful Sequence | A | Not verified | DOM order follows reading order by construction; not tested. |
-| 1.3.3 | Sensory Characteristics | A | Not verified | Copy names things by words, not shape or colour; not reviewed in full. |
+| 1.3.2 | Meaningful Sequence | A | Met | bin/a11y-check.mjs reads the text blocks of 7 states in source order and finds none above and to the left of the one before it, so the source follows the layout. Menus and panels that open over the page follow their button in the source. |
+| 1.3.3 | Sensory Characteristics | A | Met | bin/a11y-check.mjs looks in every word, name and tip on screen in 7 states for words that point by place, shape or colour (above, below, left, right, round, red and the like) and finds none. Messages that show only on an error are not in those states. |
 | 1.3.4 | Orientation | AA | Met | No orientation lock. |
 | 1.3.5 | Identify Input Purpose | AA | Not applicable | No fields that collect personal data about the reader. |
 | 1.3.6 | Identify Purpose | AAA | Not met (to do) | Landmarks are in; regions and controls carry no further purpose markup. |
-| 1.4.1 | Use of Color | A | Not verified | Status is worded; the chosen row and focus use colour plus a ring. Not audited. |
+| 1.4.1 | Use of Color | A | Met | The chosen row has a bar down its start edge as well as its colour, tried by bin/a11y-check.mjs (computed style of the chosen row against another); focus is the one solid ring; links inside text are underlined (axe link-in-text-block). Status and error lines are words, not colour, by construction; the script does not check each. |
 | 1.4.2 | Audio Control | A | Not applicable | No audio. |
 | 1.4.3 | Contrast (Minimum) | AA | Met | Superseded by 1.4.6; bin/contrast.mjs. |
 | 1.4.4 | Resize Text | AA | Met | Text sizes are rem tokens and row heights follow the text; bin/reflow-check.mjs sets the page's text to 200% at four viewports and finds nothing cut off. It sets the size by stylesheet, not by the browser's own text-size setting. |
@@ -70,10 +71,10 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 | 1.4.13 | Content on Hover or Focus | AA | Met | Tips are one popup (assets/tip.js): Escape puts it away, the pointer can move onto it and it stays, and it stays until the pointer or focus leaves or it is put away. Tried in Chrome with a real pointer and keys, on the list and in the Mail dialog (bin/a11y-check.mjs): it waits 300 ms after the pointer leaves, and a click on it goes through to the row beneath. |
 | 2.1.1 | Keyboard | A | Met | bin/a11y-check.mjs: Tab reaches every control with the list alone, with a paper open and with the words pane open; the dialogs open from the keyboard; the arrows walk the papers; the Text control and words pane work by keys. Chrome only. The PDF frame's insides are the browser's. |
 | 2.1.2 | No Keyboard Trap | A | Met | bin/a11y-check.mjs: Tab comes round to the start in those three states, and each dialog and the words pane close with Escape with focus kept on the page. Chrome only. |
-| 2.1.3 | Keyboard (No Exception) | AAA | Not verified | As 2.1.1. |
+| 2.1.3 | Keyboard (No Exception) | AAA | Met | As 2.1.1, and bin/a11y-check.mjs asks the browser for every element that listens for a pointer press and finds each is a control the keys can focus or lies in a list or menu the arrows walk. The PDF frame's insides are the browser's. |
 | 2.1.4 | Character Key Shortcuts | A | Met | / jumps to search outside a field, and More, "Turn off the / key for search" turns it off; the choice is kept in the browser. |
 | 2.2.1 | Timing Adjustable | A | Met | The only timed text, the Mail added line, is also spoken and repeats nothing essential. |
-| 2.2.2 | Pause, Stop, Hide | A | Not verified | The reading sweep animation stops under reduced motion; no pause control. |
+| 2.2.2 | Pause, Stop, Hide | A | Not verified | The reading sweep animation stops under reduced motion; no pause control. A script cannot say whether the line that refreshes on its own is essential. |
 | 2.2.3 | No Timing | AAA | Met | Nothing is timed against the reader. |
 | 2.2.4 | Interruptions | AAA | Met | Updates are polite; only failures interrupt. |
 | 2.2.5 | Re-authenticating | AAA | Not applicable | No sessions of its own. |
@@ -83,49 +84,49 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 | 2.3.3 | Animation from Interactions | AAA | Met | Motion is off under prefers-reduced-motion. |
 | 2.4.1 | Bypass Blocks | A | Met | A 'Skip to the papers' link comes first; landmarks header, main, search. |
 | 2.4.2 | Page Titled | A | Met | The page has a title. |
-| 2.4.3 | Focus Order | A | Not verified | Source order; after dialogs focus returns to where it was. Not tested end to end. |
-| 2.4.4 | Link Purpose (In Context) | A | Not verified | Few links; not audited. |
+| 2.4.3 | Focus Order | A | Met | bin/a11y-check.mjs: in 7 states no Tab stop has a tabindex above 0 and the stops in source order never go back up and to the left, and after the folder chooser, the Connect dialog and the Mail dialog close, focus is on the button that opened them. The words pane's close is not checked for where focus returns. |
+| 2.4.4 | Link Purpose (In Context) | A | Met | bin/a11y-check.mjs: every link seen in 7 states has a name (axe link-name), none is a bare "here" or "more", and links of one name go to one place. |
 | 2.4.5 | Multiple Ways | AA | Not applicable | One screen, not a set of pages. |
 | 2.4.6 | Headings and Labels | AA | Met | One h1 (the case), h2 on every dialog, labelled controls. |
 | 2.4.7 | Focus Visible | AA | Met | One solid ring on every focus (explorer.css). |
 | 2.4.8 | Location | AAA | Met | The case, folder path and open paper are always shown. |
-| 2.4.9 | Link Purpose (Link Only) | AAA | Not verified | Not audited. |
+| 2.4.9 | Link Purpose (Link Only) | AAA | Met | As 2.4.4, which tests the link's name by itself. |
 | 2.4.10 | Section Headings | AAA | Not met (to do) | Panes are labelled regions; the list has no headings. |
 | 2.4.11 | Focus Not Obscured (Minimum) | AA | Met | The page does not scroll as a whole and has no sticky bars; the list keeps the focused row in view. |
 | 2.4.12 | Focus Not Obscured (Enhanced) | AAA | Met | As 2.4.11. |
 | 2.4.13 | Focus Appearance | AAA | Met | 3px solid ring, offset or inset, 3:1 or more, on every focusable element including the document box. |
 | 2.5.1 | Pointer Gestures | A | Met | No multipoint or path gestures. |
-| 2.5.2 | Pointer Cancellation | A | Not verified | Native buttons; custom rows not tested. |
-| 2.5.3 | Label in Name | A | Not verified | Not audited. |
+| 2.5.2 | Pointer Cancellation | A | Met | bin/a11y-check.mjs with a real pointer: on a row, the More button, the Mail button and a menu item, a press changes nothing, a press moved off and released elsewhere changes nothing, and a press and release on it acts. |
+| 2.5.3 | Label in Name | A | Met | bin/a11y-check.mjs runs axe's label-content-name-mismatch in each of 7 states and finds every control's name holds its visible words. |
 | 2.5.4 | Motion Actuation | A | Not applicable | No motion input. |
 | 2.5.5 | Target Size (Enhanced) | AAA | Met | Controls, list rows, a menu's items, the folders, the parts of a path and a button that reads as words are 44px tall (--lexbunker-target). A tick box is pressed by its label, which is that tall. Links among a message's words and the PDF viewer are not. |
 | 2.5.6 | Concurrent Input Mechanisms | AAA | Met | Pointer and keys both work. |
-| 2.5.7 | Dragging Movements | AA | Not verified | No dragging known; not audited. |
+| 2.5.7 | Dragging Movements | AA | Met | bin/a11y-check.mjs finds no script in assets/ that listens for a drag or a move of the pointer, and no slider or draggable thing on the page. The PDF viewer's own panning is the browser's. |
 | 2.5.8 | Target Size (Minimum) | AA | Met | As 2.5.5. |
-| 3.1.1 | Language of Page | A | Not verified | Set by the host page; not checked. |
+| 3.1.1 | Language of Page | A | Met | bin/a11y-check.mjs: the page's lang is set to a valid tag and axe's html-has-lang and html-lang-valid find nothing. The host page sets it; a site that leaves it out fails the check. |
 | 3.1.2 | Language of Parts | AA | Not applicable | Court text has no language marked; English only. |
-| 3.1.3 | Unusual Words | AAA | Not met (to do) | Legal terms are not explained. |
-| 3.1.4 | Abbreviations | AAA | Not met (to do) | Not expanded. |
+| 3.1.3 | Unusual Words | AAA | Met | "Help…" in the More menu lists each unusual word the screen's own copy uses with what it means here (`assets/terms.js`); the scorecard's `keys-help` reaches one by keys. The court's text is not explained (see Exceptions). |
+| 3.1.4 | Abbreviations | AAA | Met | The same list in Help spells out each abbreviation the screen's own copy uses: Cc, ECF, MCP, NYSCEF, OCR, PACER, PDF, Tr. In place, NYSCEF and PACER are said in words on a first visit and in the line about the court's list, MCP is spelled out in the Connect dialog, and OCR in a tip on "Put back what OCR read". Elsewhere only Help gives it. |
 | 3.1.5 | Reading Level | AAA | Not met (to do) | Our copy is plain; legal text from the court is an exception. |
 | 3.1.6 | Pronunciation | AAA | Not applicable | No ambiguous pronunciation of ours. |
 | 3.2.1 | On Focus | A | Met | Focus changes nothing. |
-| 3.2.2 | On Input | A | Not verified | Changing the case in the picker switches case and says so; it is the control's stated purpose. |
+| 3.2.2 | On Input | A | Met | bin/a11y-check.mjs: choosing another case in the picker keeps focus on the picker, opens no dialog, does not leave the page and says in the status line that the case changed. Ticking fields in the dialogs is not run. |
 | 3.2.3 | Consistent Navigation | AA | Met | One screen. |
 | 3.2.4 | Consistent Identification | AA | Met | One screen. |
-| 3.2.5 | Change on Request | AAA | Not verified | Nothing opens on its own; not audited. |
-| 3.2.6 | Consistent Help | A | Not applicable | No help mechanism on the page. |
+| 3.2.5 | Change on Request | AAA | Met | bin/a11y-check.mjs: the screen left alone for four seconds opens no dialog or window and does not move the address or the focus. A paper an agent is reading is not in that state. |
+| 3.2.6 | Consistent Help | A | Met | Help is in one place, the More menu, wherever the screen has its bar. A first visit has no bar and no Help. |
 | 3.3.1 | Error Identification | A | Met | Errors are written in the dialog and spoken at once. |
 | 3.3.2 | Labels or Instructions | A | Met | Fields are labelled. |
-| 3.3.3 | Error Suggestion | AA | Not verified | Most errors say what to do; not audited. |
-| 3.3.4 | Error Prevention (Legal, Financial, Data) | AA | Not verified | Clearing the list asks first; removing a message does not. |
-| 3.3.5 | Help | AAA | Not met (to do) | No context help. |
-| 3.3.6 | Error Prevention (All) | AAA | Not met (to do) | Not every action can be undone or confirmed. |
+| 3.3.3 | Error Suggestion | AA | Not verified | Most errors say what to do. A script can find an error shown, not judge whether its words suggest the fix. |
+| 3.3.4 | Error Prevention (Legal, Financial, Data) | AA | Met | Each action on the screen that deletes a person's work or the site's record, and cannot be reversed there, asks first, in the page's own words and never the browser's, with the keyboard on "Keep it" and Escape keeping it: clearing the list of what an agent read, removing a message from a case (the question counts the PDFs that go with it and names any page of them a person corrected) and putting back what OCR read over a correction. The scorecard's reads-screen, mail-screen and words-put-back checks ask each question, and the last two answer it once with Escape and once by going ahead. Reversible without a question: a correction (it can be put back) and an address no longer kept up to date (it can be typed again). No check reaches the sentence about a corrected page of an attached PDF. |
+| 3.3.5 | Help | AAA | Met | "Help…" in the More menu opens a dialog that says what the screen is, how to do each main thing and what its words mean. It is one help for the screen, not help for each field, and is not offered on a first visit. |
+| 3.3.6 | Error Prevention (All) | AAA | Not met (to do) | What deletes and cannot be reversed asks first (3.3.4), and mail added by mistake can be removed. Three things neither ask nor can be undone on the screen: making new settings for an agent ends the settings made before, which the dialog does not say; a folder added as a case is taken out again only from the command line (`wp lexbunker forget`); and reading a folder again drops a correction when the PDF was replaced and OCR now reads that page differently. |
 | 3.3.7 | Redundant Entry | A | Met | Nothing is asked twice. |
 | 3.3.8 | Accessible Authentication (Minimum) | AA | Not applicable | No sign-in of its own. |
 | 3.3.9 | Accessible Authentication (Enhanced) | AAA | Not applicable | No sign-in of its own. |
 | 4.1.1 | Parsing | A | Met | Obsolete in 2.2; always met. |
 | 4.1.2 | Name, Role, Value | A | Met | axe finds no missing names or roles on the list, a paper, the menu, each dialog and the words pane; the chosen row is aria-selected, the menu button aria-expanded. |
-| 4.1.3 | Status Messages | AA | Met | One polite role=status and one role=alert in the page and each dialog (speak.js). |
+| 4.1.3 | Status Messages | AA | Met | One polite role=status and one role=alert in the page and each dialog (speak.js). Results, counts and completions are said politely once they have settled, and failures as alerts. A reading's progress (the folder, scanned pages, one paper read again) is said at its start and then at most every 10 seconds; the Mail dialog says its progress once for each batch of messages and each address. The scorecard asserts what was said (`keys-said`, `keys-search`, `keys-words`, `keys-add`, `keys-failure`, `reread-waiting`). |
 
 ## Exceptions
 

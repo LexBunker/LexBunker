@@ -13,13 +13,16 @@ import { el } from './dom.js';
 
 /** Milliseconds a message stays in the page after it is said, so the page does not fill with them. */
 const KEPT_MS = 10000;
-/** Milliseconds between two spoken lines of progress: often enough to know the work goes on, not so often it talks over the reader. */
+/** Milliseconds between two spoken lines of progress of one kind: often enough to know the work goes on, not so often it talks over the reader. */
 const PROGRESS_MS = 10000;
+/** Where a line of progress stops naming its kind and starts counting: its first number, comma or ellipsis. */
+const COUNTING = /[\d,…]/;
 
 /** Every place made, each with its two parts. */
 const voices = [];
-/** When progress was last spoken. */
+/** When progress was last spoken, and of what kind. */
 let progressAt = 0;
+let progressOf = '';
 
 /**
  * Makes a place messages are said from, for the explorer to put in the page
@@ -57,14 +60,19 @@ export function speak( text, urgent = false ) {
 }
 
 /**
- * Says a line of progress, unless one was said a moment ago: a reading that
- * counts every page on screen is spoken only every so often.
+ * Says a line of progress, unless one of its kind was said a moment ago: a
+ * reading that counts every page on screen is spoken only every so often.
+ * The kind is the line's words before it starts counting, so "Reading the
+ * folder…" and "Reading the folder, 3 of 11" are one kind, and the first
+ * line of another kind of work is said at once.
  *
  * @param {string} text What the progress line now reads.
  */
 export function speakProgress( text ) {
-	if ( text && Date.now() - progressAt >= PROGRESS_MS ) {
+	const kind = text.split( COUNTING )[ 0 ].trim();
+	if ( text && ( kind !== progressOf || Date.now() - progressAt >= PROGRESS_MS ) ) {
 		progressAt = Date.now();
+		progressOf = kind;
 		speak( text );
 	}
 }

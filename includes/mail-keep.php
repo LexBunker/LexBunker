@@ -105,6 +105,7 @@ function lexbunker_mail_keep_settings( int $case_id ): array {
  * @param array<string, mixed> $change  Any of `auto`, `skip_automated` and `auto_at`.
  */
 function lexbunker_mail_keep_save( int $case_id, array $change ): void {
+	wp_cache_delete( $case_id, 'term_meta' );
 	update_term_meta( $case_id, 'mail_keep', array_merge( lexbunker_mail_keep_settings( $case_id ), $change ) );
 }
 
@@ -127,7 +128,9 @@ function lexbunker_mail_kept_addresses( int $case_id ): array {
 
 /**
  * Keeps one address, or changes the roles of one already kept. What was
- * counted for it is left alone.
+ * counted for it stays while the roles do; a count made for other roles
+ * says nothing of these, so with the roles it is forgotten, and the address
+ * is not counted until Mail is next looked through for it.
  *
  * @param int    $case_id The case.
  * @param string $typed   What was typed: one address, or `@example.test`.
@@ -139,12 +142,15 @@ function lexbunker_mail_keep_address( int $case_id, string $typed, array $roles 
 	if ( '' === $address ) {
 		return new WP_Error( 'lexbunker_mail_keep_one', __( 'Give one address, or @ and a domain for everyone there.', 'lexbunker' ), array( 'status' => 400 ) );
 	}
-	$roles               = array_values( array_intersect( LEXBUNKER_MAIL_ROLES, $roles ) );
-	$records             = (array) get_term_meta( $case_id, 'mail_coverage', true );
-	$records[ $address ] = array_merge(
-		(array) ( $records[ $address ] ?? array() ),
-		array( 'roles' => $roles ? $roles : LEXBUNKER_MAIL_ROLES )
-	);
+	$roles   = array_values( array_intersect( LEXBUNKER_MAIL_ROLES, $roles ) );
+	$roles   = $roles ? $roles : LEXBUNKER_MAIL_ROLES;
+	$records = lexbunker_mail_coverage_stored( $case_id );
+	$record  = (array) ( $records[ $address ] ?? array() );
+	$counted = array_values( array_intersect( LEXBUNKER_MAIL_ROLES, (array) ( $record['roles'] ?? LEXBUNKER_MAIL_ROLES ) ) );
+	if ( $counted !== $roles ) {
+		unset( $record['matches'], $record['exact'], $record['counted_at'] );
+	}
+	$records[ $address ] = array_merge( $record, array( 'roles' => $roles ) );
 	update_term_meta( $case_id, 'mail_coverage', wp_slash( $records ) );
 	return $address;
 }
@@ -158,7 +164,7 @@ function lexbunker_mail_keep_address( int $case_id, string $typed, array $roles 
  */
 function lexbunker_mail_unkeep_address( int $case_id, string $typed ): void {
 	$address = strtolower( trim( $typed ) );
-	$records = (array) get_term_meta( $case_id, 'mail_coverage', true );
+	$records = lexbunker_mail_coverage_stored( $case_id );
 	unset( $records[ $address ] );
 	update_term_meta( $case_id, 'mail_coverage', wp_slash( $records ) );
 }

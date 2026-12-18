@@ -6,15 +6,18 @@
  *
  * The messages found are one stop for Tab and are walked with the arrow
  * keys; Space ticks the one the keyboard is on. A conversation of several
- * messages has one button that ticks all of it. What the dialog writes
- * under the list is also said aloud.
+ * messages has one button that ticks all of it, and a button above the list
+ * ticks every message listed that can be added, or unticks them when all
+ * are ticked. A message already in the case, or not on this Mac, is left as
+ * it is by both. What the dialog writes under the list is also said aloud.
  *
  * This file also makes the reader's view of a message already in the case
  * (`message`), which the explorer shows in the PDF's place.
  */
 import { call } from './rest.js';
 import { el } from './dom.js';
-import { voice, speak } from './speak.js';
+import { voice, speak, speakProgress } from './speak.js';
+import { ask } from './ask.js';
 import { moved } from './rove.js';
 import { tipText } from './tip.js';
 
@@ -40,6 +43,8 @@ const since = el( 'input', { className: 'lexbunker-field', type: 'date', id: 'le
 const until = el( 'input', { className: 'lexbunker-field', type: 'date', id: 'lexbunker-mail-until' } );
 const find = el( 'button', { className: 'lexbunker-button', type: 'submit', textContent: 'Find messages' } );
 const found = el( 'div', { className: 'lexbunker-found', role: 'group', ariaLabel: 'Messages found' } );
+// Always there, so the list under it stays put; it can be pressed once a search lists a message that can be added.
+const all = el( 'button', { className: 'lexbunker-link lexbunker-found-all', type: 'button', textContent: 'Tick all messages', disabled: true } );
 // Always there, so a count and a refusal come and go without moving the buttons under them.
 const note = el( 'p', { className: 'lexbunker-mail-note' } );
 // Said beside the button that does it: a message added is one an agent can read.
@@ -77,6 +82,7 @@ export const mail = el( 'dialog', { className: 'lexbunker-dialog lexbunker-mail'
 	title,
 	about,
 	asking,
+	all,
 	found,
 	note,
 	reads,
@@ -96,15 +102,21 @@ const say = ( text, failed = false ) => {
 	speak( text, failed );
 };
 
-/** The tick boxes of the messages that can be added. */
+/** The boxes in the list that the arrow keys walk: those of the messages that can be added. */
 const boxes = () => [ ...found.querySelectorAll( 'input[type="checkbox"]:not(:disabled)' ) ];
-const ticked = () => boxes().filter( ( box ) => box.checked );
+/** The tick boxes of the messages that can be added. */
+const canAdd = () => boxes().filter( ( box ) => box.closest( '.lexbunker-found-row' ) );
+const ticked = () => canAdd().filter( ( box ) => box.checked );
 
-/** Says on the button how many messages it would add, and lets it be pressed only when there are some. */
+/** Says on the button how many messages it would add, and lets it be pressed only when there are some; says on the button above the list what it would do to the messages listed that can be added. */
 const count = () => {
+	const can = canAdd().length;
 	const n = ticked().length;
 	add.textContent = n ? `Add ${ plural( n, 'message', 'messages' ) }` : 'Add messages';
 	add.disabled = ! n;
+	const some = `${ can === 1 ? 'the' : 'all' } ${ plural( can, 'message', 'messages' ) }`;
+	all.textContent = can ? ( n === can ? `Untick ${ some }` : `Tick ${ some } listed that can be added` ) : 'Tick all messages';
+	all.disabled = ! can;
 };
 
 /** Puts the keyboard's one stop in the list on a box. */
@@ -143,8 +155,8 @@ const row = ( message, thread ) => {
 	const line = el( 'label', { className: 'lexbunker-found-row' }, parts );
 	// A conversation's first row offers the rest of it.
 	if ( thread > 1 ) {
-		const all = el( 'button', { className: 'lexbunker-link', type: 'button', textContent: `Tick all ${ thread }`, ariaLabel: `Tick all ${ thread } messages of this conversation` } );
-		all.addEventListener( 'click', ( event ) => {
+		const rest = el( 'button', { className: 'lexbunker-link', type: 'button', textContent: `Tick all ${ thread }`, ariaLabel: `Tick all ${ thread } messages of this conversation` } );
+		rest.addEventListener( 'click', ( event ) => {
 			event.preventDefault();
 			const same = boxes().filter( ( other ) => other.dataset.thread === box.dataset.thread );
 			const every = same.every( ( other ) => other.checked );
@@ -152,7 +164,7 @@ const row = ( message, thread ) => {
 			count();
 			speak( `${ plural( ticked().length, 'message', 'messages' ) } ticked` );
 		} );
-		return el( 'div', { className: 'lexbunker-found-thread' }, [ line, all ] );
+		return el( 'div', { className: 'lexbunker-found-thread' }, [ line, rest ] );
 	}
 	return line;
 };
@@ -214,6 +226,13 @@ asking.addEventListener( 'submit', async ( event ) => {
 } );
 
 found.addEventListener( 'change', count );
+// Ticks every message listed that can be added, or unticks them when all are ticked, and says how many are ticked.
+all.addEventListener( 'click', () => {
+	const every = ticked().length === canAdd().length;
+	canAdd().forEach( ( box ) => ( box.checked = ! every ) );
+	count();
+	speak( `${ plural( ticked().length, 'message', 'messages' ) } ticked` );
+} );
 found.addEventListener( 'focusin', ( event ) => event.target.matches( 'input[type="checkbox"]' ) && stopAt( event.target ) );
 // The arrows, Home and End walk the boxes; a letter is not a way to a message, so only those keys move.
 found.addEventListener( 'keydown', ( event ) => {
@@ -295,7 +314,8 @@ const addFor = async ( caseId, one, mailbox, skip, onBatch ) => {
 
 update.addEventListener( 'click', async () => {
 	const tally = { added: 0, held: 0, left: 0, failed: [], papers: [], perAddress: [] };
-	for ( const button of [ update, add, find ] ) {
+	// The kept addresses have an Update of their own, which waits for this one.
+	for ( const button of [ update, kept, add, find ] ) {
 		button.disabled = true;
 	}
 	try {
@@ -332,87 +352,422 @@ update.addEventListener( 'click', async () => {
 	}
 	find.disabled = false;
 	update.disabled = false;
+	kept.disabled = false;
 	count();
 } );
 
-/* ---- The addresses kept up to date ---- */
+/* ---- The addresses kept up to date: a view of their own, in the place of everything that finds messages ---- */
 
 const post = ( path, body ) => call( path, { method: 'POST', body: JSON.stringify( { case: open.caseId, ...body } ) } );
 /** Writes one of the case's two choices. A refusal is said under the list. */
 const saveChoice = ( choice ) => post( '/mail/settings', choice ).catch( ( error ) => say( error.message, true ) );
 
-const autoBox = el( 'input', { type: 'checkbox', checked: true } );
-autoBox.addEventListener( 'change', () => saveChoice( { auto: autoBox.checked } ) );
-const keepField = el( 'input', { className: 'lexbunker-field', type: 'text', inputMode: 'email', autocomplete: 'off', spellcheck: false, placeholder: 'name@example.com, or @example.com for everyone there', ariaLabel: 'Address to keep up to date' } );
-const keepBoxes = ROLES.map( ( [ value, label ] ) => el( 'label', {}, [ el( 'input', { type: 'checkbox', value, checked: true } ), label ] ) );
-const keepAdd = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Keep' } );
+/** A day as the view writes it: "2026-03-04", or a time that begins so, as 4 March 2026 is written where the reader is. */
+const DAY = { year: 'numeric', month: 'long', day: 'numeric' };
+const dayOf = ( when ) => {
+	const [ , year, month, day ] = /^(\d{4})-(\d{2})-(\d{2})/.exec( when || '' ) || [];
+	return year ? new Date( year, month - 1, day ).toLocaleDateString( document.documentElement.lang || undefined, DAY ) : '';
+};
 
-/** One kept address: its roles, each a box that changes them, and a button that stops keeping it. */
-const keptRow = ( { address: one, roles } ) => el( 'div', { className: 'lexbunker-kept-row' }, [
-	el( 'span', { className: 'lexbunker-kept-address', textContent: one } ),
-	...ROLES.map( ( [ value, label ] ) => el( 'label', {}, [
-		el( 'input', {
-			type: 'checkbox',
-			value,
-			checked: roles.includes( value ),
-			onchange: ( event ) => {
-				const now = ROLES.map( ( [ r ] ) => r ).filter( ( r ) => ( r === value ? event.target.checked : roles.includes( r ) ) );
-				roles = now;
-				post( '/mail/keep', { address: one, roles: now } ).catch( ( error ) => say( error.message, true ) );
-			},
-		} ),
-		label,
-	] ) ),
-	el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Remove', ariaLabel: `Remove ${ one }, stop keeping it up to date`, onclick: async () => {
-		try {
-			await post( '/mail/unkeep', { address: one } );
-			showKept();
-		} catch ( error ) {
-			say( error.message, true );
-		}
-	} } ),
+const keptTitle = el( 'h3', { className: 'lexbunker-kept-title', id: 'lexbunker-kept-title', tabIndex: -1, textContent: 'Kept addresses' } );
+// Read out with each "Stop keeping", which it is about.
+const keptStay = el( 'span', { id: 'lexbunker-kept-stay', textContent: 'When you stop keeping an address, the messages already added stay in this case.' } );
+const keptAbout = el( 'p', { id: 'lexbunker-kept-about' }, [ 'Update adds the mail of these addresses to this case without your ticking each message. If you have connected an agent, it can read every message added. ', keptStay ] );
+
+const keepField = el( 'input', { className: 'lexbunker-field', type: 'text', inputMode: 'email', autocomplete: 'off', spellcheck: false, placeholder: 'name@example.com, or @example.com for everyone there', id: 'lexbunker-kept-field' } );
+const keepBoxes = ROLES.map( ( [ value, label ] ) => el( 'label', {}, [ el( 'input', { type: 'checkbox', value, checked: true } ), label ] ) );
+const keepNow = el( 'input', { type: 'checkbox', checked: true } );
+const keepAdd = el( 'button', { className: 'lexbunker-button', type: 'submit', textContent: 'Keep' } );
+// Always there, so a refusal comes and goes without moving the list under it.
+const keepRefused = el( 'p', { className: 'lexbunker-kept-refused', id: 'lexbunker-kept-refused' } );
+const keeping = el( 'form', { className: 'lexbunker-kept-add' }, [
+	el( 'label', { htmlFor: keepField.id, textContent: 'Address to keep up to date' } ),
+	keepField,
+	el( 'fieldset', { className: 'lexbunker-kept-roles' }, [ el( 'legend', { textContent: 'Mail where it is' } ), ...keepBoxes ] ),
+	el( 'label', { className: 'lexbunker-kept-choice' }, [ keepNow, 'Add its mail now' ] ),
+	keepAdd,
+	keepRefused,
 ] );
 
-/** Shows the kept addresses in the list's place, with the one field that adds another and the switch for doing it by itself. */
-const showKept = async () => {
+const keptCount = el( 'p', { className: 'lexbunker-kept-count' } );
+// Last in the dialog's row of buttons, where "Add messages" is when messages are found.
+const updateAll = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Update all', hidden: true } );
+add.after( updateAll );
+const keptList = el( 'ul', { className: 'lexbunker-kept-list', role: 'list' } );
+keptList.setAttribute( 'aria-labelledby', keptTitle.id );
+const keptNone = el( 'p', { className: 'lexbunker-kept-none lexbunker-empty', textContent: 'No address is kept up to date for this case yet.' } );
+const autoBox = el( 'input', { type: 'checkbox', checked: true } );
+autoBox.addEventListener( 'change', () => saveChoice( { auto: autoBox.checked } ) );
+// The same choice as the box beside Update where messages are found: each follows the other.
+const keptQuiet = el( 'input', { type: 'checkbox' } );
+keptQuiet.addEventListener( 'change', () => {
+	quiet.checked = keptQuiet.checked;
+	saveChoice( { skip_automated: keptQuiet.checked } );
+} );
+quiet.addEventListener( 'change', () => ( keptQuiet.checked = quiet.checked ) );
+// Shown only when "In" names a mailbox file, since Update then looks there and not in Apple Mail.
+const keptWhere = el( 'p', { className: 'lexbunker-kept-where' } );
+const keptChoices = el( 'div', { className: 'lexbunker-kept-choices' }, [
+	el( 'label', { className: 'lexbunker-kept-choice' }, [ autoBox, 'Keep these addresses up to date automatically' ] ),
+	el( 'label', { className: 'lexbunker-kept-choice' }, [ keptQuiet, 'Leave out automated notices' ] ),
+] );
+/** The view's parts that are always shown with it, and those shown by what the list holds. Each stands in the dialog itself, as the parts that find messages do, so the list alone gives way in a short window. */
+const keptAlways = [ keptTitle, keptAbout, keeping, keptChoices ];
+const keptSometimes = [ keptCount, keptList, keptNone, keptWhere ];
+[ ...keptAlways, ...keptSometimes ].forEach( ( part ) => ( part.hidden = true ) );
+asking.before( keptTitle, keptAbout, keeping, keptCount, keptList, keptNone, keptChoices, keptWhere );
+const back = el( 'button', { className: 'lexbunker-button lexbunker-dialog-aside', type: 'button', textContent: 'Back to finding messages', hidden: true } );
+updating.before( back );
+
+/** Everything that finds and adds messages, which the kept addresses stand in place of. */
+const finding = [ about, asking, all, found, reads, updating, add ];
+
+/** Whether the kept addresses are shown, in the place of what finds messages. */
+let keptShown = false;
+
+/** Shows the kept addresses, or what finds messages; the dialog is described by what it then shows. */
+const showView = ( isKept ) => {
+	keptShown = isKept;
+	finding.forEach( ( part ) => ( part.hidden = isKept ) );
+	keptAlways.forEach( ( part ) => ( part.hidden = ! isKept ) );
+	back.hidden = updateAll.hidden = ! isKept;
+	mail.setAttribute( 'aria-describedby', isKept ? keptAbout.id : about.id );
+	countKept();
+};
+
+/** The rows of the list, by address: what the site last said of each, and the parts that change. */
+const keptRows = new Map();
+/** Rows made since the page was loaded, so each has ids of its own. */
+let keptMade = 0;
+
+/** How much of an address's mail the case holds, and the day of the newest. */
+const holdsOf = ( one ) => ( one.messages_added
+	? `${ plural( one.messages_added, 'message', 'messages' ) } in this case, the newest from ${ dayOf( one.last_message_date ) }.`
+	: 'No message in this case.' );
+
+/** Whether Mail has ever been looked through for an address and held nothing: most likely it is mistyped. */
+const noneFound = ( one ) => one.mailbox_matches === 0 && ! one.messages_added;
+
+/** What is known of whether the case is up to date for an address: only what was counted when Mail was last looked through for it, and the day that was. */
+const stateOf = ( one ) => {
+	const held = one.mailbox_matches;
+	const when = dayOf( one.counted_at );
+	if ( held === null ) {
+		return 'Mail has not been looked through for it yet.';
+	}
+	if ( noneFound( one ) ) {
+		return `Mail held nothing for it on ${ when }. Check the spelling.`;
+	}
+	if ( one.coverage === 'gap' ) {
+		return `Mail held ${ one.mailbox_matches_exact ? '' : 'at least ' }${ held.toLocaleString() } on ${ when }, ${ one.gap.toLocaleString() } more than this case holds.`;
+	}
+	if ( one.coverage === 'covered' ) {
+		return `Up to date on ${ when }, when Mail held ${ held.toLocaleString() }.`;
+	}
+	return `Mail held more than one search lists on ${ when }, so there may be mail this case lacks.`;
+};
+
+/** Writes on a row what the site says of its address. */
+const fillRow = ( row, one ) => {
+	row.one = one;
+	row.holds.textContent = holdsOf( one );
+	row.state.textContent = stateOf( one );
+	row.state.classList.toggle( 'is-flagged', noneFound( one ) );
+	row.boxes.forEach( ( box ) => ( box.checked = one.roles.includes( box.value ) ) );
+};
+
+/** Says how many addresses are kept, and of how many Mail held nothing; with none, says so in the list's place. Nothing of it shows while messages are found. */
+const countKept = () => {
+	const rows = [ ...keptRows.values() ];
+	const none = rows.filter( ( row ) => noneFound( row.one ) ).length;
+	keptCount.textContent = [
+		plural( rows.length, 'address', 'addresses' ),
+		none ? `Mail held nothing for ${ none.toLocaleString() } of them when it was last looked through` : '',
+	].filter( Boolean ).join( '. ' ) + '.';
+	keptCount.hidden = keptList.hidden = ! keptShown || ! rows.length;
+	keptNone.hidden = ! keptShown || !! rows.length;
+	keptWhere.hidden = ! keptShown || ! keptWhere.textContent;
+};
+
+/** Whether an update the view began is running. */
+let keptLocked = false;
+/** Lets the view's buttons be pressed, or not while an update runs; Update where messages are found waits with them. */
+const lockKept = ( locked ) => {
+	keptLocked = locked;
+	keptRows.forEach( ( row ) => ( row.update.disabled = row.stop.disabled = locked ) );
+	keepAdd.disabled = update.disabled = locked;
+	updateAll.disabled = locked || ! keptRows.size;
+};
+
+/** Counts the changes made to the kept addresses (kept, let go, their roles), so that an answer asked for before one was made is not written over it. */
+let keptChanged = 0;
+
+/** Asks the site for the kept addresses and what the case holds of each, and brings the rows in line: a row that stays is written on where it stands, so the keyboard stays on it. */
+const readOnce = async () => {
+	const before = keptChanged;
+	const saved = await call( '/mail/saved', {}, `case=${ open.caseId }&coverage=1` );
+	if ( before !== keptChanged ) {
+		return readOnce();
+	}
+	autoBox.checked = saved.auto;
+	quiet.checked = keptQuiet.checked = saved.skip_automated;
+	const now = new Set( saved.kept.map( ( one ) => one.address ) );
+	keptRows.forEach( ( row, one ) => {
+		if ( ! now.has( one ) ) {
+			row.item.remove();
+			keptRows.delete( one );
+		}
+	} );
+	saved.kept.forEach( ( one ) => {
+		if ( keptRows.has( one.address ) ) {
+			fillRow( keptRows.get( one.address ), one );
+		} else {
+			keptRows.set( one.address, keptRow( one ) );
+			keptList.append( keptRows.get( one.address ).item );
+		}
+	} );
+	countKept();
+	lockKept( keptLocked );
+};
+
+/** The last reading begun. A reading waits for the one before it, so answers are written in the order they were asked for and a slow, older one never overwrites a newer. */
+let keptChain = Promise.resolve();
+const readKept = () => ( keptChain = keptChain.then( readOnce, readOnce ) );
+
+/** What one address's update came to, as its row says it. */
+const updatedSaid = ( did ) => [
+	did.added ? `${ plural( did.added, 'message', 'messages' ) } added.` : 'Nothing new to add.',
+	did.left ? `${ plural( did.left, 'automated notice', 'automated notices' ) } left out.` : '',
+	did.failed.length ? `${ plural( did.failed.length, 'message', 'messages' ) } could not be added: ${ did.failed[ 0 ].why }` : '',
+].filter( Boolean ).join( ' ' );
+
+/**
+ * Adds the mail of one kept address and writes on its row how far it has got and what it came to.
+ *
+ * @param {string} one The address.
+ * @return {Promise<Object>} What was done: `added`, `held`, `left`, `failed` and, when the site refused, `refused`.
+ */
+const updateRow = async ( one ) => {
+	const row = keptRows.get( one );
+	const did = { added: 0, held: 0, left: 0, failed: [], papers: [], refused: '' };
+	const mailbox = source.value.trim();
+	row.did.classList.remove( 'is-failed' );
+	row.did.textContent = mailbox ? 'Looking through the mailbox…' : 'Looking through Mail…';
+	// What was known is being found out again, so the row says only that.
+	row.state.hidden = true;
+	row.item.setAttribute( 'aria-busy', 'true' );
 	try {
-		const saved = await call( '/mail/saved', {}, `case=${ open.caseId }` );
-		autoBox.checked = saved.auto;
-		quiet.checked = saved.skip_automated;
-		found.replaceChildren(
-			el( 'p', { className: 'lexbunker-kept-about', textContent: 'These are the only addresses whose mail is added to this case automatically. Adding one here does not add its mail until the next update.' } ),
-			...( saved.kept.length ? saved.kept.map( keptRow ) : [ el( 'p', { className: 'lexbunker-empty', textContent: 'No address is kept up to date yet.' } ) ] ),
-			el( 'div', { className: 'lexbunker-kept-add' }, [ keepField, ...keepBoxes, keepAdd ] ),
-			el( 'label', { className: 'lexbunker-kept-auto' }, [ autoBox, 'Keep these addresses up to date automatically' ] )
-		);
+		await addFor( open.caseId, one, mailbox, keptQuiet.checked, ( batch ) => {
+			did.added += batch.added;
+			did.held += batch.held + batch.kept;
+			did.left += batch.left_out;
+			did.failed.push( ...batch.failed );
+			did.papers.push( ...batch.papers );
+			row.did.textContent = `Adding, ${ did.added.toLocaleString() } so far…`;
+			speakProgress( `${ one }: ${ row.did.textContent }` );
+		} );
+		row.did.textContent = updatedSaid( did );
 	} catch ( error ) {
-		say( error.message, true );
+		did.refused = error.message;
+		row.did.textContent = error.message;
+	}
+	row.did.classList.toggle( 'is-failed', !! did.refused || did.failed.length > 0 );
+	row.state.hidden = false;
+	row.item.removeAttribute( 'aria-busy' );
+	if ( did.papers.length ) {
+		open.onAdded?.( did.papers );
+	}
+	return did;
+};
+
+/** Updates the addresses given, one after another, with the view's buttons waiting, then reads the rows again; says each address's result and, for several, what they came to together. */
+const updateKeptRows = async ( addresses, before = '' ) => {
+	const sum = { added: 0, held: 0, left: 0, failed: [] };
+	// The buttons wait while it runs, and a disabled button gives up the keyboard; it is given back to the one that had it.
+	const starter = document.activeElement;
+	lockKept( true );
+	if ( automatic.running ) {
+		say( 'Waiting for the automatic update to end…' );
+		await automatic.turn;
+	}
+	for ( const [ at, one ] of addresses.entries() ) {
+		if ( addresses.length > 1 ) {
+			say( `Updating ${ at + 1 } of ${ plural( addresses.length, 'address', 'addresses' ) }…` );
+		}
+		const did = await updateRow( one );
+		sum.added += did.added;
+		sum.held += did.held;
+		sum.left += did.left;
+		sum.failed.push( ...did.failed, ...( did.refused ? [ { why: did.refused } ] : [] ) );
+		const said = keptRows.get( one ).did.textContent;
+		if ( addresses.length === 1 ) {
+			say( before ? before + said : `${ one }: ${ said }`, !! did.refused || did.failed.length > 0 );
+		} else {
+			speak( `${ one }: ${ said }` );
+		}
+	}
+	if ( addresses.length > 1 ) {
+		say(
+			[
+				`Added ${ sum.added.toLocaleString() } new from ${ plural( addresses.length, 'address', 'addresses' ) }. Already in the case: ${ sum.held.toLocaleString() }.`,
+				sum.left ? `${ plural( sum.left, 'automated notice', 'automated notices' ) } left out.` : '',
+				sum.failed.length ? `${ plural( sum.failed.length, 'message', 'messages' ) } could not be added: ${ sum.failed[ 0 ].why }` : '',
+			].filter( Boolean ).join( ' ' ),
+			sum.failed.length > 0
+		);
+	}
+	lockKept( false );
+	if ( starter && starter.isConnected && ( document.activeElement === document.body || ! mail.contains( document.activeElement ) ) ) {
+		starter.focus( { preventScroll: true } );
+	}
+	await readKept().catch( ( error ) => say( error.message, true ) );
+};
+
+/** The roles as a sentence says them: "From", "From or To", "From, To or Cc". */
+const rolesSaid = ( roles ) => {
+	const words = ROLES.filter( ( [ value ] ) => roles.includes( value ) ).map( ( [ , label ] ) => label );
+	return words.length > 1 ? `${ words.slice( 0, -1 ).join( ', ' ) } or ${ words.at( -1 ) }` : words[ 0 ];
+};
+
+/** One kept address: what the case holds of its mail, the roles it counts in, each a box named with the address, a button that updates it alone and one that stops keeping it. */
+const keptRow = ( one ) => {
+	const id = `lexbunker-kept-${ ++keptMade }`;
+	const name = one.address;
+	const row = { one };
+	const lead = el( 'span', { className: 'lexbunker-kept-lead', id: `${ id }-lead`, textContent: 'Mail where it is' } );
+	row.boxes = ROLES.map( ( [ value ] ) => el( 'input', { type: 'checkbox', value } ) );
+	row.boxes.forEach( ( box, i ) => {
+		box.setAttribute( 'aria-labelledby', `${ id }-${ box.value } ${ id }-address` );
+		box.addEventListener( 'change', async () => {
+			const now = row.boxes.filter( ( other ) => other.checked ).map( ( other ) => other.value );
+			if ( ! now.length ) {
+				box.checked = true;
+				say( `${ name } has to be at least one of ${ rolesSaid( ROLES.map( ( [ value ] ) => value ) ) }.`, true );
+				return;
+			}
+			try {
+				await post( '/mail/keep', { address: name, roles: now } );
+				// A reading asked for before this is out of date, and one that came back while this was sent may have ticked the boxes as they were.
+				keptChanged++;
+				row.one = { ...row.one, roles: now };
+				row.boxes.forEach( ( other ) => ( other.checked = now.includes( other.value ) ) );
+				say( `${ name }: mail where it is ${ rolesSaid( now ) } is now kept up to date.` );
+				await readKept();
+			} catch ( error ) {
+				box.checked = row.one.roles.includes( ROLES[ i ][ 0 ] );
+				say( error.message, true );
+			}
+		} );
+	} );
+	row.holds = el( 'span', { className: 'lexbunker-kept-holds' } );
+	row.state = el( 'span', { className: 'lexbunker-kept-state' } );
+	row.did = el( 'span', { className: 'lexbunker-kept-did' } );
+	row.update = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Update', ariaLabel: `Update ${ name }`, onclick: () => updateKeptRows( [ name ] ) } );
+	row.stop = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Stop keeping', ariaLabel: `Stop keeping ${ name }`, onclick: async () => {
+		try {
+			await post( '/mail/unkeep', { address: name } );
+		} catch ( error ) {
+			say( error.message, true );
+			return;
+		}
+		// A reading asked for before this is out of date.
+		keptChanged++;
+		// The keyboard goes to the address that takes this one's place, or the one before it, or to the field that keeps another.
+		const next = row.item.nextElementSibling || row.item.previousElementSibling;
+		row.item.remove();
+		keptRows.delete( name );
+		countKept();
+		lockKept( keptLocked );
+		( next ? next.querySelector( '.lexbunker-kept-stop' ) : keepField ).focus( { preventScroll: ! next } );
+		say( `${ name } is no longer kept up to date. Its messages already added stay in this case.` );
+	} } );
+	row.stop.classList.add( 'lexbunker-kept-stop' );
+	row.stop.setAttribute( 'aria-describedby', keptStay.id );
+	const roles = el( 'div', { className: 'lexbunker-kept-roles', role: 'group' }, [
+		lead,
+		...ROLES.map( ( [ value, label ], i ) => el( 'label', {}, [ row.boxes[ i ], el( 'span', { id: `${ id }-${ value }`, textContent: label } ) ] ) ),
+	] );
+	roles.setAttribute( 'aria-labelledby', `${ lead.id } ${ id }-address` );
+	row.item = el( 'li', { className: 'lexbunker-kept-row' }, [
+		el( 'div', { className: 'lexbunker-kept-who' }, [
+			el( 'span', { className: 'lexbunker-kept-address', id: `${ id }-address`, textContent: name } ),
+			row.holds,
+			// One line for what is known and what an update is doing or came to, so a row is as tall updating as not.
+			el( 'span', {}, [ row.state, ' ', row.did ] ),
+		] ),
+		roles,
+		row.update,
+		row.stop,
+	] );
+	fillRow( row, one );
+	return row;
+};
+
+/** Writes under the field why the site refused an address, and marks the field; '' clears both. */
+const keepRefuse = ( why ) => {
+	keepRefused.textContent = why;
+	keepField.ariaInvalid = why ? 'true' : null;
+	if ( why ) {
+		keepField.setAttribute( 'aria-describedby', keepRefused.id );
+		speak( why, true );
+	} else {
+		keepField.removeAttribute( 'aria-describedby' );
 	}
 };
 
-// What the last search came to is about the messages, which the addresses now stand in place of.
-kept.addEventListener( 'click', () => {
+// What the last search came to is about the messages, which the addresses now stand in place of. The heading takes the keyboard, so the view is read from its start.
+kept.addEventListener( 'click', async () => {
 	say( '' );
-	showKept();
+	keepRefuse( '' );
+	const mailbox = source.value.trim();
+	keptWhere.textContent = mailbox ? `Update looks in the mailbox file given under “In” where messages are found: ${ mailbox }` : '';
+	showView( true );
+	keptTitle.focus( { preventScroll: true } );
+	await readKept().catch( ( error ) => say( error.message, true ) );
 } );
-keepAdd.addEventListener( 'click', async () => {
+// Back where messages are found, as it was left, with the keyboard on the button that led here.
+back.addEventListener( 'click', () => {
+	say( '' );
+	showView( false );
+	kept.focus( { preventScroll: true } );
+} );
+updateAll.addEventListener( 'click', () => updateKeptRows( [ ...keptRows.keys() ] ) );
+
+// Keeps the address typed, which the site alone judges (lexbunker_mail_keep_address()), and adds its mail at once when that is asked for.
+keeping.addEventListener( 'submit', async ( event ) => {
+	event.preventDefault();
+	if ( keepAdd.disabled ) {
+		return;
+	}
 	const roles = keepBoxes.map( ( box ) => box.firstChild ).filter( ( box ) => box.checked ).map( ( box ) => box.value );
+	let name;
 	try {
-		await post( '/mail/keep', { address: keepField.value, roles } );
-		keepField.value = '';
-		say( '' );
-		await showKept();
-		keepField.focus( { preventScroll: true } );
+		( { address: name } = await post( '/mail/keep', { address: keepField.value, roles } ) );
+		// A reading asked for before this is out of date.
+		keptChanged++;
 	} catch ( error ) {
-		say( error.message, true );
+		keepRefuse( error.message );
+		keepField.focus( { preventScroll: true } );
+		return;
+	}
+	const already = keptRows.has( name );
+	keepField.value = '';
+	keepRefuse( '' );
+	await readKept().catch( ( error ) => say( error.message, true ) );
+	keptRows.get( name )?.item.scrollIntoView( { block: 'nearest' } );
+	const said = already ? `${ name } was already kept; mail where it is ${ rolesSaid( roles.length ? roles : ROLES.map( ( [ value ] ) => value ) ) } is now kept up to date. ` : `${ name } is kept. `;
+	if ( keepNow.checked && keptRows.has( name ) ) {
+		await updateKeptRows( [ name ], said );
+	} else {
+		say( `${ said }None of its mail is added until it is updated.` );
 	}
 } );
-keepField.addEventListener( 'keydown', ( event ) => {
-	if ( event.key === 'Enter' ) {
-		event.preventDefault();
-		keepAdd.click();
-	}
-} );
+
+// Closed and opened again, the dialog finds messages.
+mail.addEventListener( 'close', () => showView( false ) );
+
+/** The automatic update while it runs: an Update asked for meanwhile waits for it, so the two never add the same message at once. */
+const automatic = { turn: Promise.resolve(), running: false };
 
 /**
  * Adds, without being asked, the mail of the kept addresses, when the site
@@ -423,7 +778,26 @@ keepField.addEventListener( 'keydown', ( event ) => {
  * @param {Function} onAdded Called with the papers made, once any were.
  * @param {Function} onDone  Called with how many messages were added, when more than none.
  */
-export const updateKept = async ( current, onAdded, onDone ) => {
+export const updateKept = ( current, onAdded, onDone ) => {
+	// A case chosen while another's update runs begins its own; only the latest says when it has ended.
+	const turn = runKept( current, onAdded, onDone ).finally( () => {
+		if ( automatic.turn === turn ) {
+			automatic.running = false;
+		}
+	} );
+	automatic.turn = turn;
+	automatic.running = true;
+	return turn;
+};
+
+/**
+ * The automatic update itself (see updateKept()).
+ *
+ * @param {Object}   current The open case.
+ * @param {Function} onAdded Called with the papers made, once any were.
+ * @param {Function} onDone  Called with how many messages were added, when more than none.
+ */
+const runKept = async ( current, onAdded, onDone ) => {
 	try {
 		const turn = await call( '/mail/auto', { method: 'POST', body: JSON.stringify( { case: current.id } ) } );
 		if ( ! turn.due ) {
@@ -456,6 +830,20 @@ mail.addEventListener( 'close', () => {
 	count();
 } );
 
+/** Reads the case's choice for Update, and says in the list's place, until a search fills it, how many addresses are kept. */
+const readChoices = async () => {
+	try {
+		const saved = await call( '/mail/saved', {}, `case=${ open.caseId }` );
+		quiet.checked = keptQuiet.checked = saved.skip_automated;
+		autoBox.checked = saved.auto;
+		if ( ! found.firstChild ) {
+			found.replaceChildren( el( 'p', { className: 'lexbunker-empty', textContent: saved.kept.length ? `${ plural( saved.kept.length, 'address is', 'addresses are' ) } kept up to date for this case. “Kept addresses” lists them.` : 'No address is kept up to date for this case yet. Add one under Kept addresses.' } ) );
+		}
+	} catch ( error ) {
+		say( error.message, true );
+	}
+};
+
 /**
  * Opens the dialog for a case, with the keyboard in the address and the
  * address and choices the case was last searched with, when the site kept
@@ -474,7 +862,7 @@ export const showMail = ( current, onAdded ) => {
 	title.textContent = `Mail for ${ current.name }`;
 	mail.showModal();
 	address.focus( { preventScroll: true } );
-	showKept();
+	readChoices();
 };
 
 /* ---- A message in the reader ---- */
@@ -495,7 +883,10 @@ export const message = el( 'article', { className: 'lexbunker-message', tabIndex
 ] );
 
 /** The message the view holds, and what the explorer asked to be told. */
-const shown = { id: 0, onPdf: null, onRemoved: null };
+const shown = { id: 0, onPdf: null, onRemoved: null, corrected: null, pdfs: null };
+
+/** The PDFs that came with a message and are papers of the case, by id: what leaves with it. */
+const attachedPapers = ( read ) => read.attachments.map( ( one ) => one.paper ).filter( Boolean );
 
 /** One attachment as the view lists it: a PDF the case holds opens as a paper; anything else is named, with why it is not here. */
 const attachment = ( one ) => {
@@ -512,9 +903,11 @@ const attachment = ( one ) => {
  * @param {boolean}  canRemove Whether the person may take it out of the case.
  * @param {Function} onPdf     Called with a paper's id when one of its PDFs is pressed.
  * @param {Function} onRemoved Called with the ids of the papers removed, once the message is taken out.
+ * @param {Function} corrected Given the ids of papers, answers how many of their pages a person corrected.
  */
-export const showMessage = async ( id, canRemove, onPdf, onRemoved ) => {
-	Object.assign( shown, { id, onPdf, onRemoved } );
+export const showMessage = async ( id, canRemove, onPdf, onRemoved, corrected ) => {
+	// The message's PDFs are not known until it is read: null, which is not the same as none.
+	Object.assign( shown, { id, onPdf, onRemoved, corrected, pdfs: null } );
 	message.hidden = false;
 	message.ariaLabel = 'Message';
 	heading.textContent = '';
@@ -543,6 +936,7 @@ export const showMessage = async ( id, canRemove, onPdf, onRemoved ) => {
 	words.textContent = read.text;
 	attached.replaceChildren( ...read.attachments.map( attachment ) );
 	attached.hidden = ! read.attachments.length;
+	shown.pdfs = attachedPapers( read );
 	message.scrollTop = 0;
 };
 
@@ -552,15 +946,46 @@ export const hideMessage = () => {
 	message.hidden = true;
 };
 
+/**
+ * What removing the message takes and what it leaves, for the question asked first. Only a PDF the case holds as a paper goes with it; a page of one that a person corrected is named, since that is work Mail cannot give back.
+ *
+ * @param {number} pdfs      How many PDFs that came with the message are papers of the case.
+ * @param {number} corrected How many pages of those a person corrected.
+ */
+const whatGoes = ( pdfs, corrected ) => [
+	pdfs
+		? `The message and the ${ pdfs === 1 ? 'PDF' : `${ pdfs.toLocaleString() } PDFs` } that came with it leave this case, and this site deletes its copies of them.`
+		: 'The message leaves this case, and this site deletes its copy of it.',
+	corrected ? `${ corrected === 1 ? 'The correction you made to 1 page' : `The corrections you made to ${ corrected.toLocaleString() } pages` } of ${ pdfs === 1 ? 'that PDF' : 'those PDFs' } will be lost and cannot be brought back.` : '',
+	'Nothing in Apple Mail changes, so the message can be added again while it is still there.',
+].filter( Boolean ).join( ' ' );
+
+/** True from the press of "Remove from this case" until it is answered and done, so a second press asks nothing. */
+let removing = false;
+
 remove.addEventListener( 'click', async () => {
 	const id = shown.id;
-	remove.disabled = true;
+	if ( removing ) {
+		return;
+	}
+	removing = true;
 	try {
-		const { removed } = await call( `/mail/${ id }`, { method: 'DELETE' } );
-		shown.onRemoved?.( removed );
+		// The question counts what goes, so a message still being read, or one whose reading failed, is read first; if it cannot be, nothing is asked and nothing removed.
+		const pdfs = shown.pdfs || attachedPapers( await call( `/mail/${ id }` ) );
+		const yes = shown.id === id && await ask( { title: 'Remove this message from the case?', about: whatGoes( pdfs.length, pdfs.length ? shown.corrected?.( pdfs ) || 0 : 0 ), go: 'Remove it' } );
+		// The answer is for the message that was asked about.
+		if ( yes && shown.id === id ) {
+			remove.disabled = true;
+			const { removed } = await call( `/mail/${ id }`, { method: 'DELETE' } );
+			shown.onRemoved?.( removed );
+		}
 	} catch ( error ) {
-		remove.disabled = false;
-		messageSaid.textContent = error.message;
+		if ( shown.id === id ) {
+			remove.disabled = false;
+			remove.focus( { preventScroll: true } );
+			messageSaid.textContent = error.message;
+		}
 		speak( error.message, true );
 	}
+	removing = false;
 } );

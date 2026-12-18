@@ -70,7 +70,9 @@ function lexbunker_mail_keep_address( int $case_id, string $typed, array $roles 
 ```
 
 Keeps one address, or changes the roles of one already kept. What was
-counted for it is left alone.
+counted for it stays while the roles do; a count made for other roles
+says nothing of these, so with the roles it is forgotten, and the address
+is not counted until Mail is next looked through for it.
 
 - `int $case_id`: The case.
 - `string $typed`: What was typed: one address, or `@example.test`.

@@ -172,7 +172,9 @@ function lexbunker_route_papers( WP_REST_Request $request )
 A case's papers, or with words to find, the titles and pages that use
 them. The list holds every paper of the record, one whose file has left
 the folder among them, marked `missing`; a search looks only in the papers
-the folder holds.
+the folder holds. Asked for the list by someone who may read the folder, it
+also queues the papers an older reader read to be read again
+(lexbunker_queue_old_readers()), so they show as waiting.
 
 - `WP_REST_Request $request`: The request, with the `case` and, to search it, `q`.
 

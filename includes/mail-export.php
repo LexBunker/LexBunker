@@ -161,8 +161,9 @@ function lexbunker_mail_extract( int $case_id, string $folder, array $who = arra
 			$rows[] = array( 'error' => __( 'The copy of this message the site kept can no longer be read.', 'lexbunker' ) ) + $base;
 			continue;
 		}
-		$read  = lexbunker_mime_read( $raw );
-		$parts = array_map( static fn ( array $part ): array => $part + array( 'inline' => 'no' ), $read['attachments'] );
+		$read = lexbunker_mime_read( $raw );
+		// A part Mail emptied is no file: the attachment is a paper of the case, or listed below as not downloaded.
+		$parts = array_map( static fn ( array $part ): array => $part + array( 'inline' => 'no' ), array_values( array_filter( $read['attachments'], static fn ( array $part ): bool => '' !== $part['bytes'] ) ) );
 		foreach ( $inline ? $read['inline'] : array() as $part ) {
 			$parts[] = $part + array( 'inline' => 'yes' );
 		}
@@ -198,7 +199,7 @@ function lexbunker_mail_extract( int $case_id, string $folder, array $who = arra
 			if ( 'absent' === $one['state'] ) {
 				$rows[] = array(
 					'name'  => $one['name'],
-					'error' => __( 'Mail had not downloaded this attachment when the message was added. Open the message in Mail, remove it from the case and add it again.', 'lexbunker' ),
+					'error' => __( 'Mail had not downloaded this attachment when the message was added. Open the message in Mail so it downloads, then add the message again.', 'lexbunker' ),
 				) + $base;
 			}
 		}

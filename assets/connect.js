@@ -40,7 +40,7 @@ const said = el( 'span', { className: 'lexbunker-said' } );
 const copy = el( 'button', { className: 'lexbunker-button is-primary is-away', type: 'button', textContent: 'Copy' } );
 const close = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Close', onclick: () => connect.close() } );
 const title = el( 'h2', { id: 'lexbunker-connect-title', textContent: 'Connect an agent' } );
-const about = el( 'p', { id: 'lexbunker-connect-about', textContent: 'An agent reads this site’s cases through these settings. It can only read.' } );
+const about = el( 'p', { id: 'lexbunker-connect-about', textContent: 'An agent reads this site’s cases through these settings, over MCP (Model Context Protocol). It can only read.' } );
 
 /** The dialog itself, for the explorer to place. */
 export const connect = el( 'dialog', { className: 'lexbunker-dialog lexbunker-connect' }, [

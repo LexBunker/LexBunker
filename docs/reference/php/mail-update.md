@@ -25,10 +25,15 @@ Registers the routes behind the dialog's Update button.
 function lexbunker_route_mail_saved( WP_REST_Request $request ): array
 ```
 
-The addresses kept for a case, which Update looks through again, and its two choices.
+The addresses kept for a case, which Update looks through again, and its
+two choices. Asked for `coverage`, each kept address also carries what
+lexbunker_mail_coverage_row() says of it: how many of its messages the
+case holds, the day of the newest, and what Mail held when it was last
+counted. That reads every message of the case, so it is done only when
+asked for.
 
-- `WP_REST_Request $request`: The request, with the `case`.
-- Returns `array{addresses: list<string>, kept: list<array{address: string, roles: list<string>}>, auto: bool, skip_automated: bool}`
+- `WP_REST_Request $request`: The request, with the `case` and `coverage`.
+- Returns `array{addresses: list<string>, kept: list<array<string, mixed>>, auto: bool, skip_automated: bool}`
 
 ### lexbunker_route_mail_update()
 
@@ -43,4 +48,39 @@ only), `next` (where the following request starts) and `more`. When the
 last batch is done the address's record is written again.
 
 - `WP_REST_Request $request`: The request, with the `case`, `address`, `mailbox`, `skip_automated` and `offset`.
+
+### lexbunker_mail_update_batch()
+
+```php
+function lexbunker_mail_update_batch( int $case_id, string $address, string $mailbox, bool $skip, int $offset )
+```
+
+Adds one batch of the messages a case lacks for one saved address; the
+route and `wp lexbunker mail --update` both do it here, and the answer is
+the route's (see lexbunker_route_mail_update()).
+
+- `int $case_id`: The case.
+- `string $address`: One of the addresses kept for the case.
+- `string $mailbox`: The exported mailbox to look in, or '' for Apple Mail.
+- `bool $skip`: Whether to leave out messages a machine sent.
+- `int $offset`: How many of the messages the case lacks were left out or failed in earlier batches.
+- Returns `array|WP_Error`
+
+### lexbunker_mail_update_case()
+
+```php
+function lexbunker_mail_update_case( int $case_id, string $only = '', string $mailbox = '', ?bool $skip = null )
+```
+
+Updates a case from the addresses kept for it, as Update does for each in
+turn: batch after batch until the address has nothing more to add. An
+address whose batch adds nothing and moves the offset not at all is
+stopped (`stalled`), so a message that can be neither added nor passed
+over cannot hold the loop.
+
+- `int $case_id`: The case.
+- `string $only`: One kept address to update, or '' for all of them.
+- `string $mailbox`: The exported mailbox to look in, or '' for Apple Mail.
+- `bool|null $skip`: Whether to leave out messages a machine sent; null for the case's saved choice.
+- Returns `list<array{address: string, added: int, held: int, left_out: int, failed: list<array{id: string, why: string}>, stalled: bool}>|WP_Error`
 

@@ -100,7 +100,37 @@ rest.
 
 - `int $case_id`: The case.
 - `string[] $files`: The folder's PDFs.
-- Returns `list<array{path: string, paper: int, mark: string, added: bool}>`: `paper` is 0 for a file with no paper yet; `added` tells a file never read from one that changed; `same` is a file that still holds what was read, read again because the reader is newer.
+- Returns `list<array{path: string, paper: int, mark: string, added: bool}>`: `paper` is 0 for a file with no paper yet; `added` tells a file never read from one that changed; `mail` is a PDF kept with a message, which is not in the folder; `same` is a file that still holds what was read, read again because the reader is newer.
+
+### lexbunker_queue_old_readers()
+
+```php
+function lexbunker_queue_old_readers( int $case_id ): int
+```
+
+Puts the papers of a case that an older reader read in line to be read
+again, so that a person opening the case, or a command run on a schedule
+(lexbunker_reread_cases()), needs no one to list the folder first. Only a
+paper whose file is still there is queued; one that could not be opened,
+one already waiting, and a message itself (kept as the site wrote it, not
+read) are left as they are.
+
+- `int $case_id`: The case.
+- Returns `int`: How many papers are now waiting for the newer reader.
+
+### lexbunker_reread_cases()
+
+```php
+function lexbunker_reread_cases( float $box = 0.0 ): array
+```
+
+Reads again every paper on the site that an older reader read, case by
+case, for as long as the time box lasts. Run again, it takes up what is
+left: a paper read is not read twice, so a scheduled job can call it with
+a box and finish a large site over several runs.
+
+- `float $box`: Seconds to read for; 0 reads everything.
+- Returns `array{read: int, left: int, failed: int}`: Papers gone through, papers still waiting, and files that could not be opened.
 
 ### lexbunker_mark_gone()
 

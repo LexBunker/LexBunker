@@ -13,7 +13,7 @@
 import { el } from './dom.js';
 import { api } from './rest.js';
 import { pagesToRead, readPaperPages } from './ocr.js';
-import { speak } from './speak.js';
+import { speak, speakProgress } from './speak.js';
 
 const READ_AGAIN = 'Read again';
 const NOTHING_TO_READ = 'All pages have words';
@@ -68,7 +68,7 @@ export function readAgain( onPaper ) {
 		const progress = ( at ) => {
 			if ( at ) {
 				reason.textContent = `Reading page ${ at.at.toLocaleString() } of ${ at.of.toLocaleString() }`;
-				speak( reason.textContent );
+				speakProgress( reason.textContent );
 			}
 		};
 		try {
