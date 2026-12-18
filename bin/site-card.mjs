@@ -3,7 +3,7 @@
  * Composes the share images from the site's own screenshot (site/img/case.webp,
  * the real screen over the made-up case that bin/site-shots.mjs takes):
  *
- *   node bin/site-card.mjs
+ *   node bin/site-card.mjs ../site     # the website's folder; build/site when none is given
  *
  * Writes site/og.png (1200 by 630, the link-preview card), site/img/github-social.png
  * (1280 by 640, the repository's social preview), and site/img/wporg/banner.png
@@ -19,7 +19,8 @@ import puppeteer from 'puppeteer-core';
 import { chromePath } from './lib/playground-browser.mjs';
 
 const here = dirname( fileURLToPath( import.meta.url ) );
-const site = resolve( here, '../../../site' );
+// The website's folder: the one given, or build/site where site-shots.mjs writes by default.
+const site = resolve( process.argv[ 2 ] || resolve( here, '../build/site' ) );
 const shot = readFileSync( resolve( site, 'img/case.webp' ) ).toString( 'base64' );
 
 /* The site's own tokens (site/site.css, DESIGN.md): its face, its greys and its ink-indigo. */
