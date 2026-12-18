@@ -4,3 +4,5 @@ assets/vendor/
 build/
 .scorecard/
 .DS_Store
+.claude/
+CLAUDE.local.md

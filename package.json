@@ -10,7 +10,9 @@
 		"zip": "node bin/build-zip.mjs",
 		"scorecard": "node bin/scorecard.mjs",
 		"a11y": "node bin/a11y-check.mjs",
-		"reflow": "node bin/reflow-check.mjs"
+		"reflow": "node bin/reflow-check.mjs",
+		"prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+		"scan": "node bin/pii-scan.mjs"
 	},
 	"dependencies": {
 		"@tesseract.js-data/eng": "1.0.0",

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Before a commit, the checks that take seconds: the privacy scan and its
+# tests, and the coding standard on the PHP being committed. `npm ci` or
+# `npm install` turns this hook on for a clone (core.hooksPath).
+set -e
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+node --test bin/*.test.mjs >/dev/null
+node bin/pii-scan.mjs --quiet
+
+staged=$(git diff --cached --name-only --diff-filter=ACM -- 'lexbunker.php' 'includes/*.php')
+if [ -n "$staged" ] && [ -x vendor/bin/phpcs ]; then
+	# shellcheck disable=SC2086
+	php vendor/bin/phpcs -q $staged
+fi
