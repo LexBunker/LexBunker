@@ -325,7 +325,7 @@ function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array 
 	update_post_meta( $paper_id, '_lexbunker_partial', $absent );
 	// The page no longer says the attachments were not downloaded.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it.
-	$body = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT body FROM ' . lexbunker_pages_table() . ' WHERE paper_id = %d AND page = 1', $paper_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$body = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT body FROM %i WHERE paper_id = %d AND page = 1', lexbunker_pages_table(), $paper_id ) );
 	$body = str_replace( array_map( static fn ( string $name ): string => $name . ' (not downloaded in Mail)', $mended ), $mended, $body );
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as above.
 	$wpdb->update(
