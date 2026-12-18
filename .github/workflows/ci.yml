@@ -1,5 +1,5 @@
-# Coding standard, the update check's tests, and a full build of the zip, so a
-# release never fails for a reason a push could have shown.
+# The privacy scan, the coding standard, the update check's tests, and a full
+# build of the zip, so a release never fails for a reason a push could have shown.
 name: CI
 
 on:
@@ -11,6 +11,17 @@ permissions:
   contents: read
 
 jobs:
+  privacy:
+    name: Privacy scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+      - run: node --test bin/*.test.mjs
+      - run: node bin/pii-scan.mjs
+
   php:
     name: PHP ${{ matrix.php }}
     runs-on: ubuntu-latest
