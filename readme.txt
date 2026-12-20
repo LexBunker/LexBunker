@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.1.1
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.2.0 =
+Mail attachments are kept, the Kept addresses view, search with counts and filters, finding mail by a person's name, Help, and accessibility work.
+
 = 0.1.1 =
 Exact-phrase search, transcripts with doubled text read properly, and a screen finished for large cases. Papers are read again once after updating.
 
@@ -98,6 +101,13 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.2.0 =
+* Attachments that came with mail are kept with their message.
+* Kept addresses has a view of its own. `wp lexbunker mail --update` brings a case's mail up to date.
+* Search gives counts, pages through results, lists the papers and filters by kind, dates or paper.
+* The emails tool finds mail by a person's name and subject.
+* Papers read by an older version are read again; Help in the More menu; accessibility work throughout.
 
 = 0.1.1 =
 * Search finds quoted words as an exact phrase, ranks by closeness and shows the passage around the match.

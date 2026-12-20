@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.0
+
+- Attachments that came with mail are kept with their message, including a PDF Mail left beside a message it had not fully downloaded.
+- Kept addresses is a view of its own in the Mail dialog: each address says how many of its messages the case holds, has its own From, To and Cc boxes, Update and Stop keeping, and an address Mail found nothing for says to check its spelling.
+- An address kept or let go while an update runs stays as it was left, and Update waits for the automatic update instead of adding the same messages beside it.
+- `wp lexbunker mail --update` brings a case's mail up to date from its kept addresses.
+- One button in the Mail dialog ticks every message listed that can be added, and removing a message asks first and says what goes and what stays.
+- Search says how many pages and papers hold the words, pages through them, lists the papers, and can be kept to a kind of paper, a span of days or one paper. A word outside quotes is also found in its other regular forms.
+- The emails tool finds mail by a person's name and by the words of its subject.
+- Papers read by an older version, the PDFs that came with mail too, are read again. A text layer that is not valid UTF-8 is kept as valid text, and putting back what OCR read asks first.
+- Help in the More menu explains the screen and its words.
+- Accessibility: the chosen row carries a bar as well as a colour, progress and changes are said aloud, and the accessibility check tests thirteen more WCAG criteria.
+
 ## 0.1.1
 
 - Search finds words in double quotes as an exact phrase, ranks pages by how close the words are, and shows each passage around its match.
