@@ -917,7 +917,7 @@ class Lexbunker_CLI {
 		}
 		WP_CLI::success( sprintf( '%s: never adding mail naming %s.', $case['name'], implode( ', ', $list ) ) );
 		if ( $held ) {
-			WP_CLI::warning( sprintf( '%d %s already in the case name%s an address on the list and stay. Take one out with --remove=<file>: %s', count( $held ), 1 === count( $held ) ? 'message' : 'messages', 1 === count( $held ) ? 's' : '', implode( ', ', $held ) ) );
+			WP_CLI::warning( sprintf( '%s already in the case %s an address on the list and %s. Take one out with --remove=<file>: %s', 1 === count( $held ) ? '1 message' : count( $held ) . ' messages', 1 === count( $held ) ? 'names' : 'name', 1 === count( $held ) ? 'stays' : 'stay', implode( ', ', $held ) ) );
 		}
 	}
 
