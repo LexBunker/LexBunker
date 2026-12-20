@@ -1,7 +1,8 @@
 <?php
 /**
- * The scorecard's check of a message Mail's index gives no Message-ID,
- * required by bin/scorecard.php after the Update checks: `$check`, `$mail_ask` and the
+ * The scorecard's checks of how found mail is named and counted: a message
+ * Mail's index gives no Message-ID, and mail counted by address. Required
+ * by bin/scorecard.php after the Update checks: `$check`, `$mail_ask` and the
  * made-up Apple Mail store are that file's. The case is its own, made here and
  * forgotten after, and the index is put back as it was.
  *
@@ -56,3 +57,28 @@ $check(
 	}
 );
 
+$check(
+	'mail-by-address',
+	'Mail',
+	'Mail found for a domain is counted by each address at it the mail names, the same count a search of that address alone gives, with how many the case holds and how many Mail has not downloaded',
+	static function () {
+		$term = wp_insert_term( 'Mail by address', LEXBUNKER_CASE );
+		if ( is_wp_error( $term ) ) {
+			return 'The case could not be made: ' . $term->get_error_message();
+		}
+		$case = (int) $term['term_id'];
+		try {
+			lexbunker_add_mail( $case, array( 1001 ) );
+			$all  = array( 'from', 'to', 'cc' );
+			$rows = lexbunker_mail_by_address( lexbunker_mail_find( '@poe-law.example', $all )['messages'], lexbunker_mail_who( '@poe-law.example' ), lexbunker_mail_keys( $case ) );
+			$said = implode( ' | ', array_map( static fn ( array $row ): string => implode( ' ', $row ), $rows ) );
+			if ( GENERATED_MAIL_COUNSEL . ' 6 1 1 2030-11-02 2031-03-17 | ' . GENERATED_MAIL_OTHER . ' 1 0 0 2031-03-16 2031-03-16' !== $said ) {
+				return "Counted by address: {$said}.";
+			}
+			$alone = count( lexbunker_mail_find( GENERATED_MAIL_COUNSEL, $all )['messages'] );
+			return 6 === $alone ? true : "A search of counsel's address alone finds {$alone} messages, not the 6 counted.";
+		} finally {
+			lexbunker_forget_case( $case );
+		}
+	}
+);

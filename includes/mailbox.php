@@ -72,6 +72,47 @@ function lexbunker_mail_is( string $address, array $who ): bool {
 }
 
 /**
+ * Messages found, counted by each address asked for that is on them: how
+ * many there are, how many the case already holds, how many Mail has not
+ * downloaded to this Mac, and the first and last day among them. A message
+ * on which two of the addresses appear counts once for each; for one address
+ * the count is what a search of that address alone finds. The busiest
+ * address comes first.
+ *
+ * @param array    $messages The messages, as lexbunker_mail_find() or lexbunker_mailbox_find() gives them.
+ * @param string[] $who      What was asked for, as lexbunker_mail_who() gives it.
+ * @param array    $held     The messages the case holds, as lexbunker_mail_keys() gives them.
+ * @return list<array{address: string, messages: int, in_case: int, absent: int, first: string, last: string}>
+ */
+function lexbunker_mail_by_address( array $messages, array $who, array $held ): array {
+	$rows = array();
+	foreach ( $messages as $message ) {
+		foreach ( $message['people'] ?? array() as $address ) {
+			if ( ! lexbunker_mail_is( $address, $who ) ) {
+				continue;
+			}
+			$day              = substr( (string) $message['sent'], 0, 10 );
+			$row              = $rows[ $address ] ?? array(
+				'address'  => $address,
+				'messages' => 0,
+				'in_case'  => 0,
+				'absent'   => 0,
+				'first'    => $day,
+				'last'     => $day,
+			);
+			$row['messages'] += 1;
+			$row['in_case']  += '' !== $message['key'] && isset( $held[ $message['key'] ] ) ? 1 : 0;
+			$row['absent']   += 'absent' === $message['on_disk'] ? 1 : 0;
+			$row['first']     = min( $row['first'], $day );
+			$row['last']      = max( $row['last'], $day );
+			$rows[ $address ] = $row;
+		}
+	}
+	usort( $rows, static fn ( array $a, array $b ): int => array( $b['messages'], $a['address'] ) <=> array( $a['messages'], $b['address'] ) );
+	return $rows;
+}
+
+/**
  * The files of an export that hold mail, in an order that is the same each
  * time: a `.eml` file is one message; a `.mbox` file, or a file named
  * `mbox` (which is how Apple Mail exports a mailbox, inside a folder named
@@ -316,6 +357,7 @@ function lexbunker_mailbox_find( string $path, array $who, array $roles, string 
 			'as'          => $as,
 			'key'         => $said['key'],
 			'on_disk'     => 'whole',
+			'people'      => array_values( array_unique( array_filter( array_column( array_merge( array( $said['from'] ), $said['to'], $said['cc'] ), 'address' ) ) ) ),
 		);
 	}
 	// Each conversation: its earliest message, which names it, and the last moment one of the addresses asked for wrote in it.

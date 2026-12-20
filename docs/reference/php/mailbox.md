@@ -70,6 +70,24 @@ is not "@mail.example.com".
 - `string $address`: The address, in small letters.
 - `string[] $who`: What was asked for, as lexbunker_mail_who() gives it.
 
+### lexbunker_mail_by_address()
+
+```php
+function lexbunker_mail_by_address( array $messages, array $who, array $held ): array
+```
+
+Messages found, counted by each address asked for that is on them: how
+many there are, how many the case already holds, how many Mail has not
+downloaded to this Mac, and the first and last day among them. A message
+on which two of the addresses appear counts once for each; for one address
+the count is what a search of that address alone finds. The busiest
+address comes first.
+
+- `array $messages`: The messages, as lexbunker_mail_find() or lexbunker_mailbox_find() gives them.
+- `string[] $who`: What was asked for, as lexbunker_mail_who() gives it.
+- `array $held`: The messages the case holds, as lexbunker_mail_keys() gives them.
+- Returns `list<array{address: string, messages: int, in_case: int, absent: int, first: string, last: string}>`
+
 ### lexbunker_mailbox_files()
 
 ```php

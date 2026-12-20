@@ -148,9 +148,10 @@ as yyyy-mm-dd hh:mm on the mail clock, `from` and the first person it is
 `to` (each a `name` and `address`), how many `others` it is to besides,
 its `subject`, the mailbox it is in (`box`), its `thread`, how many
 `attachments` Mail's index counts on it, as which of `from`, `to` and
-`cc` the address is on it (`as`), its Message-ID (`key`), and whether Mail
+`cc` the address is on it (`as`), its Message-ID (`key`), whether Mail
 has it on this Mac whole (`whole`), without its attachments (`partial`) or
-not at all (`absent`).
+not at all (`absent`), and the address of everyone it is from, to or
+copied to (`people`), in small letters.
 
 - `string $address`: The addresses and domains, as typed: with commas or spaces between them.
 - `string[] $roles`: Which of `from`, `to` and `cc` count.
@@ -165,8 +166,9 @@ not at all (`absent`).
 function lexbunker_mail_recipients( PDO $index, array &$messages ): void
 ```
 
-Fills in, on messages found, the first person each is to and how many
-others it is to besides, in one question of the index.
+Fills in, on messages found, the first person each is to, how many
+others it is to besides, and everyone it is from, to or copied to, in one
+question of the index.
 
 - `PDO $index`: Mail's index.
 - `array $messages`: The messages, as lexbunker_mail_find() makes them; changed in place.

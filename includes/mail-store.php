@@ -159,9 +159,10 @@ function lexbunker_mail_zone(): DateTimeZone {
  * `to` (each a `name` and `address`), how many `others` it is to besides,
  * its `subject`, the mailbox it is in (`box`), its `thread`, how many
  * `attachments` Mail's index counts on it, as which of `from`, `to` and
- * `cc` the address is on it (`as`), its Message-ID (`key`), and whether Mail
+ * `cc` the address is on it (`as`), its Message-ID (`key`), whether Mail
  * has it on this Mac whole (`whole`), without its attachments (`partial`) or
- * not at all (`absent`).
+ * not at all (`absent`), and the address of everyone it is from, to or
+ * copied to (`people`), in small letters.
  *
  * @param string   $address The addresses and domains, as typed: with commas or spaces between them.
  * @param string[] $roles   Which of `from`, `to` and `cc` count.
@@ -312,8 +313,9 @@ function lexbunker_mail_find( string $address, array $roles, string $since = '',
 }
 
 /**
- * Fills in, on messages found, the first person each is to and how many
- * others it is to besides, in one question of the index.
+ * Fills in, on messages found, the first person each is to, how many
+ * others it is to besides, and everyone it is from, to or copied to, in one
+ * question of the index.
  *
  * @param PDO   $index    Mail's index.
  * @param array $messages The messages, as lexbunker_mail_find() makes them; changed in place.
@@ -324,17 +326,24 @@ function lexbunker_mail_recipients( PDO $index, array &$messages ): void { // ph
 		return;
 	}
 	$to = array();
+	$cc = array();
 	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the numbers are Mail's own row numbers, each made a number above.
-	foreach ( $index->query( "SELECT r.message AS message, a.address AS address, a.comment AS name FROM recipients r JOIN addresses a ON a.ROWID = r.address WHERE r.message IN ( {$ids} ) AND r.type = " . LEXBUNKER_MAIL_TO . ' ORDER BY r.message, r.position' ) as $row ) {
-		$to[ (int) $row['message'] ][] = array(
+	foreach ( $index->query( "SELECT r.message AS message, r.type AS type, a.address AS address, a.comment AS name FROM recipients r JOIN addresses a ON a.ROWID = r.address WHERE r.message IN ( {$ids} ) AND r.type IN ( " . LEXBUNKER_MAIL_TO . ', ' . LEXBUNKER_MAIL_CC . ' ) ORDER BY r.message, r.position' ) as $row ) {
+		$one = array(
 			'name'    => (string) $row['name'],
 			'address' => strtolower( (string) $row['address'] ),
 		);
+		if ( LEXBUNKER_MAIL_TO === (int) $row['type'] ) {
+			$to[ (int) $row['message'] ][] = $one;
+		} else {
+			$cc[ (int) $row['message'] ][] = $one['address'];
+		}
 	}
 	foreach ( $messages as &$message ) {
 		$people            = $to[ $message['id'] ] ?? array();
 		$message['to']     = $people[0] ?? null;
 		$message['others'] = max( 0, count( $people ) - 1 );
+		$message['people'] = array_values( array_unique( array_filter( array_merge( array( $message['from']['address'] ), array_column( $people, 'address' ), $cc[ $message['id'] ] ?? array() ) ) ) );
 	}
 }
 

@@ -589,6 +589,9 @@ class Lexbunker_CLI {
 	 * [--unanswered]
 	 * : With --mailbox: only your own messages that no later message in the same conversation, from an address asked for, answers.
 	 *
+	 * [--by-address]
+	 * : Instead of the messages, one line for each address found: how many messages it is on, how many of them the case holds, how many Mail has not downloaded, and its first and last day. With a domain, every address at it that the mail names. Leave out --add.
+	 *
 	 * [--oldest-first]
 	 * : List the oldest message first, as an exhibit runs, and not the newest.
 	 *
@@ -635,6 +638,15 @@ class Lexbunker_CLI {
 	 *
 	 *     # Everything in an exported mailbox to or from one firm that speaks of the hearing.
 	 *     $ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=@example-firm.com --keyword=hearing
+	 *
+	 *     # Who at one firm the mail names, and how much of each the case holds.
+	 *     $ wp lexbunker mail I2099000123 --address=@poe-law.example --by-address
+	 *     +----------------------+----------+---------+--------+------------+------------+
+	 *     | address              | messages | in_case | absent | first      | last       |
+	 *     +----------------------+----------+---------+--------+------------+------------+
+	 *     | sam@poe-law.example  | 6        | 2       | 1      | 2030-11-02 | 2031-03-17 |
+	 *     | isam@poe-law.example | 1        | 0       | 0      | 2031-03-16 | 2031-03-16 |
+	 *     +----------------------+----------+---------+--------+------------+------------+
 	 *
 	 *     # What you wrote to one address that was never answered.
 	 *     $ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=counsel@example.com --mine=jane@example.com --unanswered
@@ -693,6 +705,13 @@ class Lexbunker_CLI {
 				WP_CLI::error( 'To list what was never answered, name an exported mailbox with --mailbox and your own addresses with --mine.' );
 			}
 			$found['messages'] = array_values( array_filter( $found['messages'], static fn ( array $message ): bool => false === $message['answered'] ) );
+		}
+		if ( ! empty( $assoc_args['by-address'] ) ) {
+			WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', lexbunker_mail_by_address( $found['messages'], self::answer( lexbunker_mail_who( (string) ( $assoc_args['address'] ?? '' ) ) ), $held ), array( 'address', 'messages', 'in_case', 'absent', 'first', 'last' ) );
+			if ( $found['more'] ) {
+				WP_CLI::warning( sprintf( 'Mail holds more than the %d newest counted. Narrow the days with --since and --until to count the rest.', LEXBUNKER_MAIL_LIMIT ) );
+			}
+			return;
 		}
 		if ( ! empty( $assoc_args['oldest-first'] ) ) {
 			$found['messages'] = array_reverse( $found['messages'] );

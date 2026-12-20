@@ -56,6 +56,21 @@ with it.
 - `string $raw`: The message as it was sent.
 - Returns `array{headers: array<string, string>, text: string, from_html: bool, attachments: list<array{name: string, type: string, bytes: string}>, inline: list<array{name: string, type: string, bytes: string}>}`
 
+### lexbunker_mime_key()
+
+```php
+function lexbunker_mime_key( string $raw, string $known = '' ): string
+```
+
+The one name a message goes by in a case, wherever it came from: the
+Message-ID a mail program already read from it, else the one in its own
+headers, else, for a message that carries none, a name made from its bytes.
+Finding mail, adding it and telling whether a case holds it all ask this,
+so a message without a Message-ID is known to be held as surely as one with.
+
+- `string $raw`: The message as it was sent.
+- `string $known`: The Message-ID a mail program's index gave it, when it gave one.
+
 ### lexbunker_mime_split()
 
 ```php

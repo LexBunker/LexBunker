@@ -265,7 +265,7 @@ macOS lets a program read Mail's folder only with Full Disk Access
 runs in.
 
 ```
-wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since=<day>] [--until=<day>] [--mailbox=<path>] [--keyword=<words>] [--mine=<addresses>] [--unanswered] [--oldest-first] [--add=<ids>] [--update] [--skip-automated] [--remove=<file>] [--format=<format>]
+wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since=<day>] [--until=<day>] [--mailbox=<path>] [--keyword=<words>] [--mine=<addresses>] [--unanswered] [--by-address] [--oldest-first] [--add=<ids>] [--update] [--skip-automated] [--remove=<file>] [--format=<format>]
 ```
 
 | Option | What it is | Default | One of |
@@ -281,6 +281,7 @@ wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since
 | `[--keyword=<words>]` | Only the messages whose subject or own words hold these words, in any case of letter. |  |  |
 | `[--mine=<addresses>]` | Your own addresses in this case, with commas between them. They are kept for the case, and with them a list from --mailbox says of each message of yours whether it was answered. |  |  |
 | `[--unanswered]` | With --mailbox: only your own messages that no later message in the same conversation, from an address asked for, answers. |  |  |
+| `[--by-address]` | Instead of the messages, one line for each address found: how many messages it is on, how many of them the case holds, how many Mail has not downloaded, and its first and last day. With a domain, every address at it that the mail names. Leave out --add. |  |  |
 | `[--oldest-first]` | List the oldest message first, as an exhibit runs, and not the newest. |  |  |
 | `[--add=<ids>]` | Add these messages to the case: the ids the list gives, with commas between them. |  |  |
 | `[--update]` | Go through every address kept for the case and add the messages it lacks, as Update in the Mail dialog does, in batches, then write each address's coverage record again. Prints a line for each address. Name the case when the site holds several; `--address` narrows it to one kept address, and `--mailbox` reads an exported mailbox instead of Apple Mail. |  |  |
@@ -306,6 +307,15 @@ Success: Jane Q Roe v. John Q Public: 3 messages added, 1 left out, 0 failed, fr
 
 # Everything in an exported mailbox to or from one firm that speaks of the hearing.
 $ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=@example-firm.com --keyword=hearing
+
+# Who at one firm the mail names, and how much of each the case holds.
+$ wp lexbunker mail I2099000123 --address=@poe-law.example --by-address
++----------------------+----------+---------+--------+------------+------------+
+| address              | messages | in_case | absent | first      | last       |
++----------------------+----------+---------+--------+------------+------------+
+| sam@poe-law.example  | 6        | 2       | 1      | 2030-11-02 | 2031-03-17 |
+| isam@poe-law.example | 1        | 0       | 0      | 2031-03-16 | 2031-03-16 |
++----------------------+----------+---------+--------+------------+------------+
 
 # What you wrote to one address that was never answered.
 $ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=counsel@example.com --mine=jane@example.com --unanswered
