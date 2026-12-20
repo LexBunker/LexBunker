@@ -163,7 +163,7 @@ function lexbunker_case_meta(): array {
 		),
 		'mail_keep'     => array(
 			'type'        => 'object',
-			'description' => 'The choices for keeping a case\'s mail up to date: `auto`, whether the explorer adds mail for the kept addresses by itself when it opens the case (on unless turned off); `skip_automated`, whether that and Update leave out messages a machine sent; and `auto_at`, when the last automatic update began, as a Unix time. The kept addresses are the entries of `mail_coverage`.',
+			'description' => 'The choices for keeping a case\'s mail up to date: `auto`, whether the explorer adds mail for the kept addresses by itself when it opens the case (on unless turned off); `skip_automated`, whether that and Update leave out messages a machine sent; and `auto_at`, when the last automatic update began, as a Unix time; the option `lexbunker_mail_auto_<case id>` holds the same time as the turn itself, so two askers at once get one turn, and goes with the case. The kept addresses are the entries of `mail_coverage`.',
 		),
 		'mine'          => array(
 			'type'        => 'array',
@@ -714,5 +714,6 @@ function lexbunker_forget_case( int $case_id ) {
 	}
 	wp_defer_term_counting( false );
 	wp_delete_term( $case_id, LEXBUNKER_CASE );
+	delete_option( LEXBUNKER_MAIL_AUTO_TURN . $case_id );
 	return $gone;
 }

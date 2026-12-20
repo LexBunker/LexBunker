@@ -20,6 +20,14 @@ const LEXBUNKER_MAIL_AUTO_MINUTES = 10;
 
 Minutes between one automatic update of a case and the next.
 
+### LEXBUNKER_MAIL_AUTO_TURN
+
+```php
+const LEXBUNKER_MAIL_AUTO_TURN = 'lexbunker_mail_auto_';
+```
+
+The option, ended by a case's id, that holds when its last automatic update was given out, so only one asker gets each turn.
+
 ## Functions
 
 ### lexbunker_register_mail_keep_routes()
@@ -99,7 +107,9 @@ function lexbunker_mail_auto_claim( int $case_id ): array
 
 Whether the explorer should update a case now, and if so, takes the turn:
 the time is written before the answer, so a second call inside the
-interval, from another tab or a reload, is told not yet. Nothing is due
+interval, from another tab or a reload, is told not yet. Two calls that
+arrive together get one turn between them (lexbunker_mail_auto_turn()),
+or both would add the same messages. Nothing is due
 when the switch is off, no address is kept, or Apple Mail cannot be read
 (which is not worth saying, so nothing is written either).
 
@@ -149,4 +159,21 @@ Whether to update the case now, as lexbunker_mail_auto_claim() says.
 
 - `WP_REST_Request $request`: The request, with the `case`.
 - Returns `array{due: bool, addresses: list<string>, skip_automated: bool}`
+
+### lexbunker_mail_auto_turn()
+
+```php
+function lexbunker_mail_auto_turn( int $case_id, int $now ): bool
+```
+
+Takes a case's turn to update by itself, for one asker only. The turn is a
+row of its own in the options table, whose name the database keeps unique:
+the first asker inserts it, and after that an asker takes it only by
+changing the time it holds from the one it read, so of two that read the
+same time one changes it and the other changes nothing. Reading and then
+writing, as lexbunker_mail_keep_save() does, cannot promise that.
+
+- `int $case_id`: The case.
+- `int $now`: The time of asking, as a Unix time.
+- Returns `bool`: Whether this asker has the turn.
 

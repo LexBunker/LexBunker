@@ -20,6 +20,9 @@ add_action( 'rest_api_init', 'lexbunker_register_mail_keep_routes' );
 /** Minutes between one automatic update of a case and the next. */
 const LEXBUNKER_MAIL_AUTO_MINUTES = 10;
 
+/** The option, ended by a case's id, that holds when its last automatic update was given out, so only one asker gets each turn. */
+const LEXBUNKER_MAIL_AUTO_TURN = 'lexbunker_mail_auto_';
+
 /** Registers the routes behind the dialog's list of kept addresses. */
 function lexbunker_register_mail_keep_routes(): void {
 	$case    = array(
@@ -172,7 +175,9 @@ function lexbunker_mail_unkeep_address( int $case_id, string $typed ): void {
 /**
  * Whether the explorer should update a case now, and if so, takes the turn:
  * the time is written before the answer, so a second call inside the
- * interval, from another tab or a reload, is told not yet. Nothing is due
+ * interval, from another tab or a reload, is told not yet. Two calls that
+ * arrive together get one turn between them (lexbunker_mail_auto_turn()),
+ * or both would add the same messages. Nothing is due
  * when the switch is off, no address is kept, or Apple Mail cannot be read
  * (which is not worth saying, so nothing is written either).
  *
@@ -188,7 +193,7 @@ function lexbunker_mail_auto_claim( int $case_id ): array {
 		'skip_automated' => $settings['skip_automated'],
 	);
 	$now       = time();
-	if ( ! $settings['auto'] || ! $addresses || $now - $settings['auto_at'] < LEXBUNKER_MAIL_AUTO_MINUTES * MINUTE_IN_SECONDS || is_wp_error( lexbunker_mail_store() ) ) {
+	if ( ! $settings['auto'] || ! $addresses || $now - $settings['auto_at'] < LEXBUNKER_MAIL_AUTO_MINUTES * MINUTE_IN_SECONDS || is_wp_error( lexbunker_mail_store() ) || ! lexbunker_mail_auto_turn( $case_id, $now ) ) {
 		return $none;
 	}
 	lexbunker_mail_keep_save( $case_id, array( 'auto_at' => $now ) );
@@ -255,4 +260,32 @@ function lexbunker_route_mail_settings( WP_REST_Request $request ): array {
  */
 function lexbunker_route_mail_auto( WP_REST_Request $request ): array {
 	return lexbunker_mail_auto_claim( (int) $request['case'] );
+}
+
+/**
+ * Takes a case's turn to update by itself, for one asker only. The turn is a
+ * row of its own in the options table, whose name the database keeps unique:
+ * the first asker inserts it, and after that an asker takes it only by
+ * changing the time it holds from the one it read, so of two that read the
+ * same time one changes it and the other changes nothing. Reading and then
+ * writing, as lexbunker_mail_keep_save() does, cannot promise that.
+ *
+ * @param int $case_id The case.
+ * @param int $now     The time of asking, as a Unix time.
+ * @return bool Whether this asker has the turn.
+ */
+function lexbunker_mail_auto_turn( int $case_id, int $now ): bool {
+	global $wpdb;
+	$name = LEXBUNKER_MAIL_AUTO_TURN . $case_id;
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery -- the options API reads, then writes; the turn needs one statement that either changes the row or does not.
+	if ( $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'off' )", $name, (string) $now ) ) ) {
+		return true;
+	}
+	$was = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name ) );
+	if ( null === $was || $now - (int) $was < LEXBUNKER_MAIL_AUTO_MINUTES * MINUTE_IN_SECONDS ) {
+		return false;
+	}
+	$took = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", (string) $now, $name, $was ) );
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery
+	return 1 === (int) $took;
 }

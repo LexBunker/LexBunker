@@ -844,8 +844,8 @@ keeping.addEventListener( 'submit', async ( event ) => {
 // Closed and opened again, the dialog finds messages.
 mail.addEventListener( 'close', () => showView( false ) );
 
-/** The automatic update while it runs: an Update asked for meanwhile waits for it, so the two never add the same message at once. */
-const automatic = { turn: Promise.resolve(), running: false };
+/** The automatic update while it runs, and the case it is for: an Update asked for meanwhile waits for it, so the two never add the same message at once. */
+const automatic = { turn: Promise.resolve(), running: false, caseId: 0 };
 
 /**
  * Adds, without being asked, the mail of the kept addresses, when the site
@@ -857,6 +857,10 @@ const automatic = { turn: Promise.resolve(), running: false };
  * @param {Function} onDone  Called with how many messages were added, when more than none.
  */
 export const updateKept = ( current, onAdded, onDone ) => {
+	// The same case asked for again while its update runs (opened, then chosen) is that update, not a second one beside it.
+	if ( automatic.running && automatic.caseId === current.id ) {
+		return automatic.turn;
+	}
 	// A case chosen while another's update runs begins its own; only the latest says when it has ended.
 	const turn = runKept( current, onAdded, onDone ).finally( () => {
 		if ( automatic.turn === turn ) {
@@ -865,6 +869,7 @@ export const updateKept = ( current, onAdded, onDone ) => {
 	} );
 	automatic.turn = turn;
 	automatic.running = true;
+	automatic.caseId = current.id;
 	return turn;
 };
 

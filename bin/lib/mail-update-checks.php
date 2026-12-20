@@ -191,7 +191,12 @@ $check(
 			}
 			return array( $claim['due'], $added );
 		};
-		$wait = static fn () => lexbunker_mail_keep_save( $id, array( 'auto_at' => time() - ( LEXBUNKER_MAIL_AUTO_MINUTES + 1 ) * MINUTE_IN_SECONDS ) );
+		$wait = static function () use ( $id ): void {
+			global $wpdb;
+			$then = time() - ( LEXBUNKER_MAIL_AUTO_MINUTES + 1 ) * MINUTE_IN_SECONDS;
+			lexbunker_mail_keep_save( $id, array( 'auto_at' => $then ) );
+			$wpdb->update( $wpdb->options, array( 'option_value' => (string) $then ), array( 'option_name' => LEXBUNKER_MAIL_AUTO_TURN . $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the turn's row, as lexbunker_mail_auto_turn() writes it.
+		};
 		$out  = true;
 		if ( array( false, 0 ) !== $turn() ) {
 			$out = 'An update was due with no address kept.';
@@ -226,6 +231,31 @@ $check(
 			lexbunker_forget_case( $id );
 		}
 		return $out;
+	}
+);
+
+$check(
+	'mail-auto-one-turn',
+	'Mail',
+	'Two that ask for a case\'s automatic update at the same moment get one turn between them, the first time and after the interval, and forgetting the case takes its turn away',
+	static function () {
+		global $wpdb;
+		$term = wp_insert_term( 'Mail one turn', LEXBUNKER_CASE );
+		if ( is_wp_error( $term ) ) {
+			return 'The case could not be made: ' . $term->get_error_message();
+		}
+		$id    = (int) $term['term_id'];
+		$now   = time();
+		$first = array( lexbunker_mail_auto_turn( $id, $now ), lexbunker_mail_auto_turn( $id, $now ) );
+		$then  = $now - ( LEXBUNKER_MAIL_AUTO_MINUTES + 1 ) * MINUTE_IN_SECONDS;
+		$wpdb->update( $wpdb->options, array( 'option_value' => (string) $then ), array( 'option_name' => LEXBUNKER_MAIL_AUTO_TURN . $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the turn's row, as lexbunker_mail_auto_turn() writes it.
+		$later = array( lexbunker_mail_auto_turn( $id, $now ), lexbunker_mail_auto_turn( $id, $now ) );
+		lexbunker_forget_case( $id );
+		$left = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name = %s", LEXBUNKER_MAIL_AUTO_TURN . $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as above.
+		if ( array( true, false ) !== $first || array( true, false ) !== $later ) {
+			return 'Asked twice at once, the turns given were ' . wp_json_encode( $first ) . ' and, after the interval, ' . wp_json_encode( $later ) . '.';
+		}
+		return '0' === (string) $left ? true : 'The forgotten case still has its turn.';
 	}
 );
 
