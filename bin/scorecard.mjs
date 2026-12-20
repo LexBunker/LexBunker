@@ -2311,8 +2311,9 @@ if ( ! ( await booted() ) ) {
 			await page.waitForSelector( '.lexbunker-row' );
 			await pick( 'Jane Q Roe v. John Q Public', 11 );
 			// The address the search before this one was for is kept, and chosen, the case is updated by the page itself: what it added is what the view then says.
-			const auto = await page.waitForFunction( () => /^Mail: 5 added$/.test( document.querySelector( '.lexbunker-mailed' )?.textContent || '' ), { timeout: STEP_MS } ).then( () => '', async () => page.$eval( '.lexbunker-mailed', ( line ) => line.textContent ) );
-			if ( auto !== '' ) {
+			// Null when the status bar said it; otherwise what it says, which may be nothing at all, and that is a failure too.
+			const auto = await page.waitForFunction( () => /^Mail: 5 added$/.test( document.querySelector( '.lexbunker-mailed' )?.textContent || '' ), { timeout: STEP_MS } ).then( () => null, async () => page.$eval( '.lexbunker-mailed', ( line ) => line.textContent ) );
+			if ( null !== auto ) {
 				return `Chosen, the case was not updated by itself: the status bar says "${ auto }", not "Mail: 5 added".`;
 			}
 			const noteIs = ( pattern ) => page.waitForFunction( ( selector, source ) => new RegExp( source ).test( document.querySelector( `${ selector } .lexbunker-mail-note` ).textContent ), { timeout: STEP_MS }, mailDialog, pattern.source ).catch( async () => {
