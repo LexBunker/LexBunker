@@ -135,7 +135,10 @@ Answered by `lexbunker_route_mail_auto()`.
 
 The messages in Mail from, to or copied to an address, the newest first,
 for a person to tick: `messages`, each as lexbunker_mail_find() gives it
-with `paper`, its paper when the case already holds it and 0 otherwise;
+with `paper`, its paper when the case already holds it and 0 otherwise,
+and `refused`, true when it names an address the case never takes mail
+from (it stays in the list, marked, so a person sees why it cannot be
+added);
 `more`, true when Mail holds more than were shown; and `asked`, what the
 case was last searched with. Nothing of what is found is kept.
 
@@ -168,6 +171,36 @@ Permission: `lexbunker_can_mail()`. Who may look through Mail and choose from it
 | `roles` | array | request |  | `["from","to","cc"]` | Which of from, to and cc the address counts in. |
 
 Answered by `lexbunker_route_mail_keep()`.
+
+## GET `/lexbunker/v1/mail/never`
+
+The list a case never takes mail from, as a GET; changed first, as a POST.
+Answers with `never`, the list now kept, and `held`, how many messages the
+case already holds that name any address on it. Those are not removed.
+
+Permission: `lexbunker_can_mail()`. Who may look through Mail and choose from it: an administrator, signed in to this site in a browser, and nobody else.
+
+| Argument | Type | In the | Required | Default | What it is |
+| --- | --- | --- | --- | --- | --- |
+| `case` | integer | request | yes |  | The case, by id. |
+
+Answered by `lexbunker_route_mail_never()`.
+
+## POST `/lexbunker/v1/mail/never`
+
+The list a case never takes mail from, as a GET; changed first, as a POST.
+Answers with `never`, the list now kept, and `held`, how many messages the
+case already holds that name any address on it. Those are not removed.
+
+Permission: `lexbunker_can_mail()`. Who may look through Mail and choose from it: an administrator, signed in to this site in a browser, and nobody else.
+
+| Argument | Type | In the | Required | Default | What it is |
+| --- | --- | --- | --- | --- | --- |
+| `case` | integer | request | yes |  | The case, by id. |
+| `add` | string | request |  |  | Addresses to refuse mail naming, with commas between them; a whole domain as `@example.com`. |
+| `remove` | string | request |  |  | Addresses to take off the list, as typed when they were added. |
+
+Answered by `lexbunker_route_mail_never()`.
 
 ## GET `/lexbunker/v1/mail/saved`
 
@@ -217,7 +250,7 @@ Answered by `lexbunker_route_mail_unkeep()`.
 ## POST `/lexbunker/v1/mail/update`
 
 Adds one batch of the messages a case lacks for one saved address, and
-answers with `added`, `kept`, `left_out` and `failed` counts, `held` (the
+answers with `added`, `kept`, `left_out`, `refused` and `failed` counts, `held` (the
 messages of the address the case already held, told on the first batch
 only), `next` (where the following request starts) and `more`. When the
 last batch is done the address's record is written again.

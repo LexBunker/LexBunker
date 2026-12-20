@@ -73,7 +73,7 @@ counts only part of what Mail holds.
 
 - `int $case_id`: The case.
 - `array $asked`: What was asked: `address`, `roles`, `since`, `until` and `keyword`.
-- `array|null $found`: What the search found, with `messages` and `more`; null when the search failed.
+- `array|null $found`: What the search found, with `messages` and `more`; null when the search failed. A message marked `refused` is not counted: the case will never hold it.
 
 ### lexbunker_mail_note_review()
 

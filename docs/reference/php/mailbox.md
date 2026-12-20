@@ -146,7 +146,7 @@ read, and in every file of it that holds a copy.
 ### lexbunker_mailbox_find()
 
 ```php
-function lexbunker_mailbox_find( string $path, array $who, array $roles, string $since = '', string $until = '', string $keyword = '', array $mine = array() )
+function lexbunker_mailbox_find( string $path, array $who, array $roles, string $since = '', string $until = '', string $keyword = '', array $mine = array(), array $refuse = array() )
 ```
 
 The messages in an export from, to or copied to the addresses asked for,
@@ -180,12 +180,13 @@ among the messages found. On any other message `answered` is null.
 - `string $until`: The last day, yyyy-mm-dd; '' for none.
 - `string $keyword`: Words the subject or the message's own words must hold, in any case of letter; '' for any message.
 - `string[] $mine`: The person's own addresses, in small letters; none, and no message says whether it was answered.
+- `string[] $refuse`: The addresses a case never takes mail from (lexbunker_mail_never()); a message that names one of them in its From, To or Cc is marked `refused`, and is still listed.
 - Returns `array{messages: list<array>, more: bool, unread: list<string>}|WP_Error`: `unread` names where in the export something stood that is not a message; the rest is read all the same.
 
 ### lexbunker_add_mailbox()
 
 ```php
-function lexbunker_add_mailbox( int $case_id, string $path, array $ids, bool $skip_automated = false )
+function lexbunker_add_mailbox( int $case_id, string $path, array $ids, bool $skip_automated = false, array $except = array() )
 ```
 
 Adds messages from an export to a case, by the short names a search of it
@@ -196,7 +197,8 @@ holds is left as it is. The export is not changed.
 - `string $path`: The export: a file, or a folder.
 - `string[] $ids`: The messages, by the short name of each.
 - `bool $skip_automated`: Whether to leave out a message a machine sent.
-- Returns `array{added: list<int>, kept: int, left_out: int, failed: list<array{id: string, why: string}>}|WP_Error`: As lexbunker_add_mail() answers.
+- `array $except`: Addresses and domains to refuse for this call besides the case's own list.
+- Returns `array{added: list<int>, kept: int, left_out: int, refused: int, failed: list<array{id: string, why: string}>}|WP_Error`: As lexbunker_add_mail() answers.
 
 ### lexbunker_mail_mine()
 

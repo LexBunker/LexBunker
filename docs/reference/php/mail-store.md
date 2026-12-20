@@ -128,7 +128,7 @@ message's day by.
 ### lexbunker_mail_find()
 
 ```php
-function lexbunker_mail_find( string $address, array $roles, string $since = '', string $until = '', string $keyword = '' )
+function lexbunker_mail_find( string $address, array $roles, string $since = '', string $until = '', string $keyword = '', array $refuse = array() )
 ```
 
 The messages in Mail from, to or copied to the addresses asked for, the
@@ -158,6 +158,7 @@ copied to (`people`), in small letters.
 - `string $since`: The first day to look in, yyyy-mm-dd; '' for no first day.
 - `string $until`: The last day, yyyy-mm-dd; '' for none.
 - `string $keyword`: Words the subject or the message's own words must hold; '' for any message.
+- `string[] $refuse`: The addresses a case never takes mail from (lexbunker_mail_never()); a message that names one of them in its From, To or Cc is marked `refused`, and is still listed.
 - Returns `array{messages: list<array>, more: bool}|WP_Error`
 
 ### lexbunker_mail_recipients()

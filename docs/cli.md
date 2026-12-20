@@ -265,7 +265,7 @@ macOS lets a program read Mail's folder only with Full Disk Access
 runs in.
 
 ```
-wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since=<day>] [--until=<day>] [--mailbox=<path>] [--keyword=<words>] [--mine=<addresses>] [--unanswered] [--by-address] [--oldest-first] [--add=<ids>] [--update] [--skip-automated] [--remove=<file>] [--format=<format>]
+wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since=<day>] [--until=<day>] [--mailbox=<path>] [--keyword=<words>] [--mine=<addresses>] [--never=<addresses>] [--allow=<addresses>] [--never-list] [--except=<addresses>] [--unanswered] [--by-address] [--oldest-first] [--add=<ids>] [--update] [--skip-automated] [--remove=<file>] [--format=<format>]
 ```
 
 | Option | What it is | Default | One of |
@@ -280,6 +280,10 @@ wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since
 | `[--mailbox=<path>]` | Look in a mailbox exported from any mail program instead of in Apple Mail: a `.mbox` file, a `.eml` file, or a folder of them. |  |  |
 | `[--keyword=<words>]` | Only the messages whose subject or own words hold these words, in any case of letter. |  |  |
 | `[--mine=<addresses>]` | Your own addresses in this case, with commas between them. They are kept for the case, and with them a list from --mailbox says of each message of yours whether it was answered. |  |  |
+| `[--never=<addresses>]` | Never add mail naming these addresses to this case, with commas between them; a whole domain as `@example.com`. They are kept for the case and added to what was kept. A message is refused when any of its own From, To, Cc or Bcc names one, whichever way it comes in: `--add`, `--update`, the Mail dialog, the automatic update. A message the case already holds is not removed; the messages that name the address are counted and listed so each can be taken out with `--remove`. In a list, a message that names one is marked in `refused` and stays listed. |  |  |
+| `[--allow=<addresses>]` | Take these addresses off the case's never-add list. |  |  |
+| `[--never-list]` | Print the case's never-add list, and how many messages the case holds that name an address on it. |  |  |
+| `[--except=<addresses>]` | For this command only: leave out of the list, and out of an `--add`, every message that names one of these addresses (From, To, Cc or Bcc for an add; From, To or Cc for a list). Nothing is kept. |  |  |
 | `[--unanswered]` | With --mailbox: only your own messages that no later message in the same conversation, from an address asked for, answers. |  |  |
 | `[--by-address]` | Instead of the messages, one line for each address found: how many messages it is on, how many of them the case holds, how many Mail has not downloaded, and its first and last day. With a domain, every address at it that the mail names. Leave out --add. |  |  |
 | `[--oldest-first]` | List the oldest message first, as an exhibit runs, and not the newest. |  |  |
@@ -297,13 +301,21 @@ id,sent,from,to,subject,attachments,on_disk,in_case
 
 # Add two of them.
 $ wp lexbunker mail I2099000123 --address=counsel@example.com --add=4127,4093
-Success: Jane Q Roe v. John Q Public: 2 messages added, 0 already in the case.
+Success: Jane Q Roe v. John Q Public: 2 messages added, 0 already in the case, 0 refused for naming an address never added.
 
 # Bring the case up to date from every address kept for it, as a scheduled job could.
 $ wp lexbunker mail I2099000123 --update
-counsel@example.com: 3 added, 5 already in the case, 1 left out, 0 failed.
-clerk@example.com: 0 added, 2 already in the case, 0 left out, 0 failed.
-Success: Jane Q Roe v. John Q Public: 3 messages added, 1 left out, 0 failed, from 2 addresses.
+counsel@example.com: 3 added, 5 already in the case, 1 left out, 0 refused, 0 failed.
+clerk@example.com: 0 added, 2 already in the case, 0 left out, 1 refused, 0 failed.
+Success: Jane Q Roe v. John Q Public: 3 messages added, 1 left out, 1 refused, 0 failed, from 2 addresses.
+
+# Never take mail naming one address or a whole domain; what the case holds already stays.
+$ wp lexbunker mail I2099000123 --never=privileged@example.com,@example-firm.com
+Success: Jane Q Roe v. John Q Public: never adding mail naming privileged@example.com, @example-firm.com.
+Warning: 2 messages already in the case name them and stay. Take one out with --remove=<file>: Email 2031-03-10 1432 3f2a9c1b.eml, Email 2031-03-12 0905 77d0e1aa.eml
+
+# Add some messages but not any that name one address, this once.
+$ wp lexbunker mail I2099000123 --address=counsel@example.com --except=cocounsel@example.com --add=4127,4093
 
 # Everything in an exported mailbox to or from one firm that speaks of the hearing.
 $ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=@example-firm.com --keyword=hearing

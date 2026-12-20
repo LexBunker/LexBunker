@@ -42,7 +42,7 @@ function lexbunker_route_mail_update( WP_REST_Request $request )
 ```
 
 Adds one batch of the messages a case lacks for one saved address, and
-answers with `added`, `kept`, `left_out` and `failed` counts, `held` (the
+answers with `added`, `kept`, `left_out`, `refused` and `failed` counts, `held` (the
 messages of the address the case already held, told on the first batch
 only), `next` (where the following request starts) and `more`. When the
 last batch is done the address's record is written again.
@@ -82,5 +82,5 @@ over cannot hold the loop.
 - `string $only`: One kept address to update, or '' for all of them.
 - `string $mailbox`: The exported mailbox to look in, or '' for Apple Mail.
 - `bool|null $skip`: Whether to leave out messages a machine sent; null for the case's saved choice.
-- Returns `list<array{address: string, added: int, held: int, left_out: int, failed: list<array{id: string, why: string}>, stalled: bool}>|WP_Error`
+- Returns `list<array{address: string, added: int, held: int, left_out: int, refused: int, failed: list<array{id: string, why: string}>, stalled: bool}>|WP_Error`
 

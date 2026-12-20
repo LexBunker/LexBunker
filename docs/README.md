@@ -50,6 +50,7 @@ feature that serves none of these does not belong here.
 | [includes/mail-headers.php](reference/php/mail-headers.md) | What a message's headers say that the envelope does not: who it was blind-copied to, which messages it answers, and whether a machine sent it. |
 | [includes/mail-index.php](reference/php/mail-index.md) | The mail a case holds, as one list the mail tools read: each message with everyone on it, what was attached and whether the words of each attachment can be searched. |
 | [includes/mail-keep.php](reference/php/mail-keep.md) | The addresses a case's mail is kept up to date for, and the two choices that go with them. |
+| [includes/mail-never.php](reference/php/mail-never.md) | The addresses a case never takes mail from. |
 | [includes/mail-store.php](reference/php/mail-store.md) | Apple Mail's own store on this Mac, read where it is. |
 | [includes/mail-threads.php](reference/php/mail-threads.md) | Which messages of a case belong to one conversation, which of them name an earlier message the case does not hold, and which were answered. |
 | [includes/mail-tools.php](reference/php/mail-tools.md) | The mail tools an agent reads a case's messages with: a filtered list, one conversation, and how much of a mailbox the case holds. |

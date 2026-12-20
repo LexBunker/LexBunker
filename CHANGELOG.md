@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A case can refuse mail that names chosen addresses or whole domains in its From, To, Cc or Bcc, whichever way the mail comes in: the Mail dialog, `wp lexbunker mail --add` and `--update`, the automatic update and an exported mailbox. Set it in Kept addresses or with `wp lexbunker mail --never`, `--allow` and `--never-list`; `--except` leaves such messages out of one list or add. Messages already in the case stay until removed, and the refused are counted.
+
 ## 0.2.0
 
 - Attachments that came with mail are kept with their message, including a PDF Mail left beside a message it had not fully downloaded.

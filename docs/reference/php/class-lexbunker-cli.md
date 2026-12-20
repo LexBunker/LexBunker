@@ -260,6 +260,17 @@ unread pages the record holds.
 - `array $args`: Unused.
 - `array $assoc_args`: The format.
 
+### Lexbunker_CLI::mail_never()
+
+```php
+private function mail_never( array $case, array $assoc_args ): void
+```
+
+Changes or prints the case's never-add list, and says how many messages already in the case name an address on it.
+
+- `array $case`: The case.
+- `array $assoc_args`: The `never`, `allow` and `never-list` given.
+
 ### Lexbunker_CLI::mail_update()
 
 ```php

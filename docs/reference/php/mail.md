@@ -179,7 +179,7 @@ store to mark what is in the case.
 ### lexbunker_add_mail()
 
 ```php
-function lexbunker_add_mail( int $case_id, array $ids, bool $skip_automated = false )
+function lexbunker_add_mail( int $case_id, array $ids, bool $skip_automated = false, array $except = array() )
 ```
 
 Adds messages from Mail to a case, by the numbers a search of the store
@@ -189,7 +189,8 @@ is left as it is.
 - `int $case_id`: The case.
 - `int[] $ids`: The messages, by Mail's own number for each.
 - `bool $skip_automated`: Whether to leave out a message a machine sent (lexbunker_mail_is_automated()).
-- Returns `array{added: list<int>, kept: int, left_out: int, failed: list<array{id: int, why: string}>}|WP_Error`: `added` is the papers made for the messages, `kept` how many the case already held, `left_out` how many were not added for being automated, and `failed` the messages that could not be read, each with why.
+- `array $except`: Addresses and domains, as lexbunker_mail_who() gives them, to refuse for this call besides the case's own list (lexbunker_mail_never()).
+- Returns `array{added: list<int>, kept: int, left_out: int, refused: int, failed: list<array{id: int, why: string}>}|WP_Error`: `added` is the papers made for the messages, `kept` how many the case already held, `left_out` how many were not added for being automated, `refused` how many were not added for naming an address the case never takes mail from, and `failed` the messages that could not be read, each with why.
 
 ### lexbunker_mail_repair()
 
@@ -253,7 +254,7 @@ Writes a PDF attachment to the message's folder in the site.
 ### lexbunker_keep_message()
 
 ```php
-function lexbunker_keep_message( int $case_id, array $got )
+function lexbunker_keep_message( int $case_id, array $got, array $except = array() )
 ```
 
 Keeps one message in a case: the message as it was sent, in the site's
@@ -267,7 +268,8 @@ downloaded is named and counted, so the message says what it lacks.
 
 - `int $case_id`: The case.
 - `array $got`: The message, as lexbunker_mail_message() gives it.
-- Returns `int|WP_Error`: The paper made; 0 when the case already holds the message.
+- `array $except`: Addresses and domains to refuse for this call besides the case's own list (lexbunker_mail_never()).
+- Returns `int|WP_Error`: The paper made; 0 when the case already holds the message; the error `lexbunker_mail_refused` when the message names an address the case never takes mail from, and nothing is kept.
 
 ### lexbunker_remove_mail()
 
@@ -325,7 +327,10 @@ function lexbunker_route_mail_find( WP_REST_Request $request )
 
 The messages in Mail from, to or copied to an address, the newest first,
 for a person to tick: `messages`, each as lexbunker_mail_find() gives it
-with `paper`, its paper when the case already holds it and 0 otherwise;
+with `paper`, its paper when the case already holds it and 0 otherwise,
+and `refused`, true when it names an address the case never takes mail
+from (it stays in the list, marked, so a person sees why it cannot be
+added);
 `more`, true when Mail holds more than were shown; and `asked`, what the
 case was last searched with. Nothing of what is found is kept.
 
