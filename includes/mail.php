@@ -230,10 +230,11 @@ function lexbunker_mail_keys( int $case_id ): array {
  * @param int   $case_id         The case.
  * @param int[] $ids             The messages, by Mail's own number for each.
  * @param bool  $skip_automated  Whether to leave out a message a machine sent (lexbunker_mail_is_automated()).
- * @return array{added: list<int>, kept: int, left_out: int, failed: list<array{id: int, why: string}>}|WP_Error
- *         `added` is the papers made for the messages, `kept` how many the case already held, `left_out` how many were not added for being automated, and `failed` the messages that could not be read, each with why.
+ * @param array $except          Addresses and domains, as lexbunker_mail_who() gives them, to refuse for this call besides the case's own list (lexbunker_mail_never()).
+ * @return array{added: list<int>, kept: int, left_out: int, refused: int, failed: list<array{id: int, why: string}>}|WP_Error
+ *         `added` is the papers made for the messages, `kept` how many the case already held, `left_out` how many were not added for being automated, `refused` how many were not added for naming an address the case never takes mail from, and `failed` the messages that could not be read, each with why.
  */
-function lexbunker_add_mail( int $case_id, array $ids, bool $skip_automated = false ) {
+function lexbunker_add_mail( int $case_id, array $ids, bool $skip_automated = false, array $except = array() ) {
 	if ( ! get_term( $case_id, LEXBUNKER_CASE ) instanceof WP_Term ) {
 		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
@@ -241,6 +242,7 @@ function lexbunker_add_mail( int $case_id, array $ids, bool $skip_automated = fa
 		'added'    => array(),
 		'kept'     => 0,
 		'left_out' => 0,
+		'refused'  => 0,
 		'failed'   => array(),
 	);
 	wp_defer_term_counting( true );
@@ -250,8 +252,10 @@ function lexbunker_add_mail( int $case_id, array $ids, bool $skip_automated = fa
 			++$tally['left_out'];
 			continue;
 		}
-		$paper = is_wp_error( $got ) ? $got : lexbunker_keep_message( $case_id, $got );
-		if ( is_wp_error( $paper ) ) {
+		$paper = is_wp_error( $got ) ? $got : lexbunker_keep_message( $case_id, $got, $except );
+		if ( is_wp_error( $paper ) && 'lexbunker_mail_refused' === $paper->get_error_code() ) {
+			++$tally['refused'];
+		} elseif ( is_wp_error( $paper ) ) {
 			// A store that cannot be read at all fails every message the same way: said once, as the error it is.
 			if ( in_array( $paper->get_error_code(), array( 'lexbunker_mail_shut', 'lexbunker_mail_none', 'lexbunker_mail_not_mac' ), true ) ) {
 				wp_defer_term_counting( false );
@@ -426,9 +430,10 @@ function lexbunker_mail_keep_pdf( array $file, string $kept, string $short, int 
  *
  * @param int   $case_id The case.
  * @param array $got     The message, as lexbunker_mail_message() gives it.
- * @return int|WP_Error The paper made; 0 when the case already holds the message.
+ * @param array $except  Addresses and domains to refuse for this call besides the case's own list (lexbunker_mail_never()).
+ * @return int|WP_Error The paper made; 0 when the case already holds the message; the error `lexbunker_mail_refused` when the message names an address the case never takes mail from, and nothing is kept.
  */
-function lexbunker_keep_message( int $case_id, array $got ) {
+function lexbunker_keep_message( int $case_id, array $got, array $except = array() ) {
 	global $wpdb;
 	$read = lexbunker_mime_read( $got['raw'] );
 	$said = lexbunker_mime_people( $read['headers']['from'] ?? '' );
@@ -441,6 +446,9 @@ function lexbunker_keep_message( int $case_id, array $got ) {
 	if ( $held ) {
 		lexbunker_mail_repair( $held, $case_id, $key, $read, $got );
 		return 0;
+	}
+	if ( lexbunker_mail_refused( lexbunker_mail_named( $got['raw'] ), array_merge( lexbunker_mail_never( $case_id ), $except ) ) ) {
+		return new WP_Error( 'lexbunker_mail_refused', __( 'The message names an address this case never takes mail from, so it was not added.', 'lexbunker' ), array( 'status' => 403 ) );
 	}
 	$folder = lexbunker_mail_folder( true );
 	$short  = substr( sha1( $key ), 0, 8 );
@@ -729,7 +737,10 @@ function lexbunker_register_mail_routes(): void {
 /**
  * The messages in Mail from, to or copied to an address, the newest first,
  * for a person to tick: `messages`, each as lexbunker_mail_find() gives it
- * with `paper`, its paper when the case already holds it and 0 otherwise;
+ * with `paper`, its paper when the case already holds it and 0 otherwise,
+ * and `refused`, true when it names an address the case never takes mail
+ * from (it stays in the list, marked, so a person sees why it cannot be
+ * added);
  * `more`, true when Mail holds more than were shown; and `asked`, what the
  * case was last searched with. Nothing of what is found is kept.
  *
@@ -752,8 +763,8 @@ function lexbunker_route_mail_find( WP_REST_Request $request ) {
 	$mailbox = trim( (string) $request['mailbox'] );
 	$who     = '' === $mailbox ? array() : lexbunker_mail_who( (string) $request['address'] );
 	$found   = is_wp_error( $who ) ? $who : ( '' === $mailbox
-		? lexbunker_mail_find( (string) $request['address'], $roles, (string) $request['since'], (string) $request['until'], (string) $request['keyword'] )
-		: lexbunker_mailbox_find( $mailbox, $who, $roles, (string) $request['since'], (string) $request['until'], (string) $request['keyword'], lexbunker_mail_mine( $case['id'] ) ) );
+		? lexbunker_mail_find( (string) $request['address'], $roles, (string) $request['since'], (string) $request['until'], (string) $request['keyword'], lexbunker_mail_never( $case['id'] ) )
+		: lexbunker_mailbox_find( $mailbox, $who, $roles, (string) $request['since'], (string) $request['until'], (string) $request['keyword'], lexbunker_mail_mine( $case['id'] ), lexbunker_mail_never( $case['id'] ) ) );
 	if ( is_wp_error( $found ) ) {
 		return $found;
 	}

@@ -169,9 +169,10 @@ function lexbunker_mail_zone(): DateTimeZone {
  * @param string   $since   The first day to look in, yyyy-mm-dd; '' for no first day.
  * @param string   $until   The last day, yyyy-mm-dd; '' for none.
  * @param string   $keyword Words the subject or the message's own words must hold; '' for any message.
+ * @param string[] $refuse   The addresses a case never takes mail from (lexbunker_mail_never()); a message that names one of them in its From, To or Cc is marked `refused`, and is still listed.
  * @return array{messages: list<array>, more: bool}|WP_Error
  */
-function lexbunker_mail_find( string $address, array $roles, string $since = '', string $until = '', string $keyword = '' ) {
+function lexbunker_mail_find( string $address, array $roles, string $since = '', string $until = '', string $keyword = '', array $refuse = array() ) {
 	$who   = lexbunker_mail_who( $address );
 	$roles = array_values( array_intersect( array( 'from', 'to', 'cc' ), $roles ) );
 	if ( is_wp_error( $who ) ) {
@@ -306,6 +307,7 @@ function lexbunker_mail_find( string $address, array $roles, string $since = '',
 		);
 	}
 	lexbunker_mail_recipients( $index, $messages );
+	lexbunker_mail_mark_refused( $messages, $refuse );
 	return array(
 		'messages' => $messages,
 		'more'     => $more,

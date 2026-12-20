@@ -277,10 +277,11 @@ function lexbunker_mailbox_id( string $key ): string {
  * @param string   $until   The last day, yyyy-mm-dd; '' for none.
  * @param string   $keyword Words the subject or the message's own words must hold, in any case of letter; '' for any message.
  * @param string[] $mine    The person's own addresses, in small letters; none, and no message says whether it was answered.
+ * @param string[] $refuse   The addresses a case never takes mail from (lexbunker_mail_never()); a message that names one of them in its From, To or Cc is marked `refused`, and is still listed.
  * @return array{messages: list<array>, more: bool, unread: list<string>}|WP_Error
  *         `unread` names where in the export something stood that is not a message; the rest is read all the same.
  */
-function lexbunker_mailbox_find( string $path, array $who, array $roles, string $since = '', string $until = '', string $keyword = '', array $mine = array() ) {
+function lexbunker_mailbox_find( string $path, array $who, array $roles, string $since = '', string $until = '', string $keyword = '', array $mine = array(), array $refuse = array() ) {
 	$roles = array_values( array_intersect( array( 'from', 'to', 'cc' ), $roles ) );
 	if ( ! $roles ) {
 		return new WP_Error( 'lexbunker_mail_roles', __( 'Choose at least one of From, To and Cc.', 'lexbunker' ), array( 'status' => 400 ) );
@@ -388,6 +389,8 @@ function lexbunker_mailbox_find( string $path, array $who, array $roles, string 
 	foreach ( $messages as &$message ) {
 		unset( $message['at'] );
 	}
+	unset( $message );
+	lexbunker_mail_mark_refused( $messages, $refuse );
 	return array(
 		'messages' => $messages,
 		'more'     => $more,
@@ -404,9 +407,10 @@ function lexbunker_mailbox_find( string $path, array $who, array $roles, string 
  * @param string   $path    The export: a file, or a folder.
  * @param string[] $ids     The messages, by the short name of each.
  * @param bool     $skip_automated Whether to leave out a message a machine sent.
- * @return array{added: list<int>, kept: int, left_out: int, failed: list<array{id: string, why: string}>}|WP_Error As lexbunker_add_mail() answers.
+ * @param array    $except         Addresses and domains to refuse for this call besides the case's own list.
+ * @return array{added: list<int>, kept: int, left_out: int, refused: int, failed: list<array{id: string, why: string}>}|WP_Error As lexbunker_add_mail() answers.
  */
-function lexbunker_add_mailbox( int $case_id, string $path, array $ids, bool $skip_automated = false ) {
+function lexbunker_add_mailbox( int $case_id, string $path, array $ids, bool $skip_automated = false, array $except = array() ) {
 	if ( ! get_term( $case_id, LEXBUNKER_CASE ) instanceof WP_Term ) {
 		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
@@ -418,6 +422,7 @@ function lexbunker_add_mailbox( int $case_id, string $path, array $ids, bool $sk
 		'added'    => array(),
 		'kept'     => 0,
 		'left_out' => 0,
+		'refused'  => 0,
 		'failed'   => array(),
 	);
 	$wanted = array_fill_keys( array_map( 'strtolower', array_map( 'strval', $ids ) ), true );
@@ -445,9 +450,12 @@ function lexbunker_add_mailbox( int $case_id, string $path, array $ids, bool $sk
 				'partial' => false,
 				'names'   => array(),
 				'beside'  => array(),
-			)
+			),
+			$except
 		);
-		if ( is_wp_error( $paper ) ) {
+		if ( is_wp_error( $paper ) && 'lexbunker_mail_refused' === $paper->get_error_code() ) {
+			++$tally['refused'];
+		} elseif ( is_wp_error( $paper ) ) {
 			$tally['failed'][] = array(
 				'id'  => $id,
 				'why' => $paper->get_error_message(),

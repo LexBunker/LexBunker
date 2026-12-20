@@ -108,7 +108,7 @@ function lexbunker_route_mail_saved( WP_REST_Request $request ): array {
 
 /**
  * Adds one batch of the messages a case lacks for one saved address, and
- * answers with `added`, `kept`, `left_out` and `failed` counts, `held` (the
+ * answers with `added`, `kept`, `left_out`, `refused` and `failed` counts, `held` (the
  * messages of the address the case already held, told on the first batch
  * only), `next` (where the following request starts) and `more`. When the
  * last batch is done the address's record is written again.
@@ -144,17 +144,20 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
 	$mailbox = trim( $mailbox );
 	$who     = lexbunker_mail_who( $address );
 	$found   = is_wp_error( $who ) ? $who : ( '' === $mailbox
-		? lexbunker_mail_find( $address, $roles )
-		: lexbunker_mailbox_find( $mailbox, $who, $roles, '', '', '', lexbunker_mail_mine( $case_id ) ) );
+		? lexbunker_mail_find( $address, $roles, '', '', '', lexbunker_mail_never( $case_id ) )
+		: lexbunker_mailbox_find( $mailbox, $who, $roles, '', '', '', lexbunker_mail_mine( $case_id ), lexbunker_mail_never( $case_id ) ) );
 	if ( is_wp_error( $found ) ) {
 		return $found;
 	}
-	$held = lexbunker_mail_keys( $case_id );
-	$new  = array();
-	$have = 0;
+	$held    = lexbunker_mail_keys( $case_id );
+	$new     = array();
+	$have    = 0;
+	$refused = 0;
 	foreach ( $found['messages'] as $message ) {
 		if ( ( '' !== $message['key'] && isset( $held[ $message['key'] ] ) ) ) {
 			++$have;
+		} elseif ( ! empty( $message['refused'] ) ) {
+			++$refused;
 		} elseif ( 'absent' !== $message['on_disk'] ) {
 			$new[] = $message['id'];
 		}
@@ -164,6 +167,7 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
 		'added'    => array(),
 		'kept'     => 0,
 		'left_out' => 0,
+		'refused'  => 0,
 		'failed'   => array(),
 	);
 	if ( $batch ) {
@@ -172,7 +176,7 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
 	if ( is_wp_error( $tally ) ) {
 		return $tally;
 	}
-	$next = $offset + $tally['left_out'] + count( $tally['failed'] );
+	$next = $offset + $tally['left_out'] + $tally['refused'] + count( $tally['failed'] );
 	$more = $offset + count( $batch ) < count( $new );
 	// An address let go while it was updated stays let go: its count is not written back.
 	if ( ! $more && isset( lexbunker_mail_coverage_stored( $case_id )[ $address ] ) ) {
@@ -197,6 +201,7 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
 		'added'    => count( $tally['added'] ),
 		'kept'     => $tally['kept'],
 		'left_out' => $tally['left_out'],
+		'refused'  => $tally['refused'] + ( 0 === $offset ? $refused : 0 ),
 		'failed'   => $tally['failed'],
 		'held'     => 0 === $offset ? $have : 0,
 		'next'     => $next,
@@ -216,7 +221,7 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
  * @param string    $only    One kept address to update, or '' for all of them.
  * @param string    $mailbox The exported mailbox to look in, or '' for Apple Mail.
  * @param bool|null $skip    Whether to leave out messages a machine sent; null for the case's saved choice.
- * @return list<array{address: string, added: int, held: int, left_out: int, failed: list<array{id: string, why: string}>, stalled: bool}>|WP_Error
+ * @return list<array{address: string, added: int, held: int, left_out: int, refused: int, failed: list<array{id: string, why: string}>, stalled: bool}>|WP_Error
  */
 function lexbunker_mail_update_case( int $case_id, string $only = '', string $mailbox = '', ?bool $skip = null ) {
 	$skip ??= lexbunker_mail_keep_settings( $case_id )['skip_automated'];
@@ -233,6 +238,7 @@ function lexbunker_mail_update_case( int $case_id, string $only = '', string $ma
 			'added'    => 0,
 			'held'     => 0,
 			'left_out' => 0,
+			'refused'  => 0,
 			'failed'   => array(),
 			'stalled'  => false,
 		);
@@ -245,6 +251,7 @@ function lexbunker_mail_update_case( int $case_id, string $only = '', string $ma
 			$row['added']    += $batch['added'];
 			$row['held']     += $batch['held'] + $batch['kept'];
 			$row['left_out'] += $batch['left_out'];
+			$row['refused']  += $batch['refused'];
 			$row['failed']    = array_merge( $row['failed'], $batch['failed'] );
 			$row['stalled']   = $batch['more'] && 0 === $batch['added'] && 0 === $batch['kept'] && $batch['next'] === $offset;
 			$offset           = $batch['next'];

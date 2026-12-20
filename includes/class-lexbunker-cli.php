@@ -586,6 +586,18 @@ class Lexbunker_CLI {
 	 * [--mine=<addresses>]
 	 * : Your own addresses in this case, with commas between them. They are kept for the case, and with them a list from --mailbox says of each message of yours whether it was answered.
 	 *
+	 * [--never=<addresses>]
+	 * : Never add mail naming these addresses to this case, with commas between them; a whole domain as `@example.com`. They are kept for the case and added to what was kept. A message is refused when any of its own From, To, Cc or Bcc names one, whichever way it comes in: `--add`, `--update`, the Mail dialog, the automatic update. A message the case already holds is not removed; the messages that name the address are counted and listed so each can be taken out with `--remove`. In a list, a message that names one is marked in `refused` and stays listed.
+	 *
+	 * [--allow=<addresses>]
+	 * : Take these addresses off the case's never-add list.
+	 *
+	 * [--never-list]
+	 * : Print the case's never-add list, and how many messages the case holds that name an address on it.
+	 *
+	 * [--except=<addresses>]
+	 * : For this command only: leave out of the list, and out of an `--add`, every message that names one of these addresses (From, To, Cc or Bcc for an add; From, To or Cc for a list). Nothing is kept.
+	 *
 	 * [--unanswered]
 	 * : With --mailbox: only your own messages that no later message in the same conversation, from an address asked for, answers.
 	 *
@@ -628,13 +640,21 @@ class Lexbunker_CLI {
 	 *
 	 *     # Add two of them.
 	 *     $ wp lexbunker mail I2099000123 --address=counsel@example.com --add=4127,4093
-	 *     Success: Jane Q Roe v. John Q Public: 2 messages added, 0 already in the case.
+	 *     Success: Jane Q Roe v. John Q Public: 2 messages added, 0 already in the case, 0 refused for naming an address never added.
 	 *
 	 *     # Bring the case up to date from every address kept for it, as a scheduled job could.
 	 *     $ wp lexbunker mail I2099000123 --update
-	 *     counsel@example.com: 3 added, 5 already in the case, 1 left out, 0 failed.
-	 *     clerk@example.com: 0 added, 2 already in the case, 0 left out, 0 failed.
-	 *     Success: Jane Q Roe v. John Q Public: 3 messages added, 1 left out, 0 failed, from 2 addresses.
+	 *     counsel@example.com: 3 added, 5 already in the case, 1 left out, 0 refused, 0 failed.
+	 *     clerk@example.com: 0 added, 2 already in the case, 0 left out, 1 refused, 0 failed.
+	 *     Success: Jane Q Roe v. John Q Public: 3 messages added, 1 left out, 1 refused, 0 failed, from 2 addresses.
+	 *
+	 *     # Never take mail naming one address or a whole domain; what the case holds already stays.
+	 *     $ wp lexbunker mail I2099000123 --never=privileged@example.com,@example-firm.com
+	 *     Success: Jane Q Roe v. John Q Public: never adding mail naming privileged@example.com, @example-firm.com.
+	 *     Warning: 2 messages already in the case name them and stay. Take one out with --remove=<file>: Email 2031-03-10 1432 3f2a9c1b.eml, Email 2031-03-12 0905 77d0e1aa.eml
+	 *
+	 *     # Add some messages but not any that name one address, this once.
+	 *     $ wp lexbunker mail I2099000123 --address=counsel@example.com --except=cocounsel@example.com --add=4127,4093
 	 *
 	 *     # Everything in an exported mailbox to or from one firm that speaks of the hearing.
 	 *     $ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=@example-firm.com --keyword=hearing
@@ -670,6 +690,11 @@ class Lexbunker_CLI {
 			$this->mail_update( $case, $assoc_args );
 			return;
 		}
+		if ( isset( $assoc_args['never'] ) || isset( $assoc_args['allow'] ) || ! empty( $assoc_args['never-list'] ) ) {
+			$this->mail_never( $case, $assoc_args );
+			return;
+		}
+		$except = isset( $assoc_args['except'] ) ? self::answer( lexbunker_mail_who( (string) $assoc_args['except'] ) ) : array();
 		if ( isset( $assoc_args['mine'] ) ) {
 			$mine = self::answer( lexbunker_set_mail_mine( $case['id'], (string) $assoc_args['mine'] ) );
 			if ( ! isset( $assoc_args['address'] ) ) {
@@ -679,7 +704,7 @@ class Lexbunker_CLI {
 		}
 		if ( isset( $assoc_args['add'] ) ) {
 			$ids   = array_filter( array_map( 'trim', explode( ',', (string) $assoc_args['add'] ) ) );
-			$tally = self::answer( '' !== $mailbox ? lexbunker_add_mailbox( $case['id'], $mailbox, $ids ) : lexbunker_add_mail( $case['id'], array_filter( array_map( 'intval', $ids ) ) ) );
+			$tally = self::answer( '' !== $mailbox ? lexbunker_add_mailbox( $case['id'], $mailbox, $ids, false, $except ) : lexbunker_add_mail( $case['id'], array_filter( array_map( 'intval', $ids ) ), false, $except ) );
 			foreach ( $tally['failed'] as $failed ) {
 				WP_CLI::warning( sprintf( 'Message %s was not added: %s', $failed['id'], $failed['why'] ) );
 			}
@@ -689,17 +714,22 @@ class Lexbunker_CLI {
 					WP_CLI::warning( sprintf( '"%s" came without %d of its attachments, which Mail has not downloaded. Open it in Mail so it downloads them, then add it again.', get_post( $paper_id )->post_title, $absent ) );
 				}
 			}
-			WP_CLI::success( sprintf( '%s: %d %s added, %d already in the case.', $case['name'], count( $tally['added'] ), 1 === count( $tally['added'] ) ? 'message' : 'messages', $tally['kept'] ) );
+			WP_CLI::success( sprintf( '%s: %d %s added, %d already in the case, %d refused for naming an address never added.', $case['name'], count( $tally['added'] ), 1 === count( $tally['added'] ) ? 'message' : 'messages', $tally['kept'], $tally['refused'] ) );
 			return;
 		}
-		$roles = array_keys( array_filter( array_intersect_key( $assoc_args, array_flip( array( 'from', 'to', 'cc' ) ) ) ) );
-		$roles = $roles ? $roles : array( 'from', 'to', 'cc' );
-		$since = (string) ( $assoc_args['since'] ?? '' );
-		$until = (string) ( $assoc_args['until'] ?? '' );
-		$found = '' !== $mailbox
-			? self::answer( lexbunker_mailbox_find( $mailbox, self::answer( lexbunker_mail_who( (string) ( $assoc_args['address'] ?? '' ) ) ), $roles, $since, $until, (string) ( $assoc_args['keyword'] ?? '' ), lexbunker_mail_mine( $case['id'] ) ) )
-			: self::answer( lexbunker_mail_find( (string) ( $assoc_args['address'] ?? '' ), $roles, $since, $until, (string) ( $assoc_args['keyword'] ?? '' ) ) );
-		$held  = lexbunker_mail_keys( $case['id'] );
+		$roles  = array_keys( array_filter( array_intersect_key( $assoc_args, array_flip( array( 'from', 'to', 'cc' ) ) ) ) );
+		$roles  = $roles ? $roles : array( 'from', 'to', 'cc' );
+		$since  = (string) ( $assoc_args['since'] ?? '' );
+		$until  = (string) ( $assoc_args['until'] ?? '' );
+		$refuse = array_merge( lexbunker_mail_never( $case['id'] ), $except );
+		$found  = '' !== $mailbox
+			? self::answer( lexbunker_mailbox_find( $mailbox, self::answer( lexbunker_mail_who( (string) ( $assoc_args['address'] ?? '' ) ) ), $roles, $since, $until, (string) ( $assoc_args['keyword'] ?? '' ), lexbunker_mail_mine( $case['id'] ), $refuse ) )
+			: self::answer( lexbunker_mail_find( (string) ( $assoc_args['address'] ?? '' ), $roles, $since, $until, (string) ( $assoc_args['keyword'] ?? '' ), $refuse ) );
+		$held   = lexbunker_mail_keys( $case['id'] );
+		// A message that names an address the case never adds stays listed and marked; with --except, it is left out.
+		if ( $except ) {
+			$found['messages'] = array_values( array_filter( $found['messages'], static fn ( array $message ): bool => empty( $message['refused'] ) ) );
+		}
 		if ( ! empty( $assoc_args['unanswered'] ) ) {
 			if ( '' === $mailbox || ! lexbunker_mail_mine( $case['id'] ) ) {
 				WP_CLI::error( 'To list what was never answered, name an exported mailbox with --mailbox and your own addresses with --mine.' );
@@ -727,12 +757,13 @@ class Lexbunker_CLI {
 				'attachments' => $message['attachments'],
 				'on_disk'     => $message['on_disk'],
 				'in_case'     => isset( $held[ $message['key'] ] ) ? basename( (string) get_post_meta( $held[ $message['key'] ], '_lexbunker_path', true ) ) : '',
+				'refused'     => $message['refused'] ? 'never added' : '',
 				'thread'      => $message['thread'],
 				'answered'    => array_key_exists( 'answered', $message ) && null !== $message['answered'] ? ( $message['answered'] ? 'yes' : 'no' ) : '',
 			),
 			$found['messages']
 		);
-		WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array_merge( array( 'id', 'sent', 'from', 'to', 'subject', 'attachments', 'on_disk', 'in_case' ), $more ) );
+		WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array_merge( array( 'id', 'sent', 'from', 'to', 'subject', 'attachments', 'on_disk', 'in_case', 'refused' ), $more ) );
 		if ( $found['more'] ) {
 			WP_CLI::warning( sprintf( 'Mail holds more than the %d newest shown. Narrow the days with --since and --until to see the rest.', LEXBUNKER_MAIL_LIMIT ) );
 		}
@@ -872,6 +903,25 @@ class Lexbunker_CLI {
 	}
 
 	/**
+	 * Changes or prints the case's never-add list, and says how many messages already in the case name an address on it.
+	 *
+	 * @param array $case       The case.
+	 * @param array $assoc_args The `never`, `allow` and `never-list` given.
+	 */
+	private function mail_never( array $case, array $assoc_args ): void {
+		$list = self::answer( lexbunker_change_mail_never( $case['id'], (string) ( $assoc_args['never'] ?? '' ), (string) ( $assoc_args['allow'] ?? '' ) ) );
+		$held = $list ? lexbunker_mail_held_naming( $case['id'], $list ) : array();
+		if ( ! $list ) {
+			WP_CLI::success( sprintf( '%s: no address is on the never-add list.', $case['name'] ) );
+			return;
+		}
+		WP_CLI::success( sprintf( '%s: never adding mail naming %s.', $case['name'], implode( ', ', $list ) ) );
+		if ( $held ) {
+			WP_CLI::warning( sprintf( '%d %s already in the case name%s an address on the list and stay. Take one out with --remove=<file>: %s', count( $held ), 1 === count( $held ) ? 'message' : 'messages', 1 === count( $held ) ? 's' : '', implode( ', ', $held ) ) );
+		}
+	}
+
+	/**
 	 * Prints what `mail --update` did for each address kept for the case, and the totals.
 	 *
 	 * @param array $case       The case.
@@ -883,21 +933,23 @@ class Lexbunker_CLI {
 		$sum  = array(
 			'added'    => 0,
 			'left_out' => 0,
+			'refused'  => 0,
 			'failed'   => 0,
 		);
 		foreach ( $rows as $row ) {
 			foreach ( $row['failed'] as $failed ) {
 				WP_CLI::warning( sprintf( 'Message %s was not added: %s', $failed['id'], $failed['why'] ) );
 			}
-			WP_CLI::line( sprintf( '%s: %d added, %d already in the case, %d left out, %d failed.', $row['address'], $row['added'], $row['held'], $row['left_out'], count( $row['failed'] ) ) );
+			WP_CLI::line( sprintf( '%s: %d added, %d already in the case, %d left out, %d refused, %d failed.', $row['address'], $row['added'], $row['held'], $row['left_out'], $row['refused'], count( $row['failed'] ) ) );
 			if ( $row['stalled'] ) {
 				WP_CLI::warning( sprintf( '%s was stopped: a batch added nothing and moved no further, so some of its messages are still missing.', $row['address'] ) );
 			}
 			$sum['added']    += $row['added'];
 			$sum['left_out'] += $row['left_out'];
+			$sum['refused']  += $row['refused'];
 			$sum['failed']   += count( $row['failed'] );
 		}
-		WP_CLI::success( sprintf( '%s: %d %s added, %d left out, %d failed, from %d %s.', $case['name'], $sum['added'], 1 === $sum['added'] ? 'message' : 'messages', $sum['left_out'], $sum['failed'], count( $rows ), 1 === count( $rows ) ? 'address' : 'addresses' ) );
+		WP_CLI::success( sprintf( '%s: %d %s added, %d left out, %d refused, %d failed, from %d %s.', $case['name'], $sum['added'], 1 === $sum['added'] ? 'message' : 'messages', $sum['left_out'], $sum['refused'], $sum['failed'], count( $rows ), 1 === count( $rows ) ? 'address' : 'addresses' ) );
 	}
 
 	/**

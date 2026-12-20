@@ -59,6 +59,7 @@ require_once __DIR__ . '/includes/mail-headers.php';
 require_once __DIR__ . '/includes/mail-threads.php';
 require_once __DIR__ . '/includes/mail-index.php';
 require_once __DIR__ . '/includes/mail-coverage.php';
+require_once __DIR__ . '/includes/mail-never.php';
 require_once __DIR__ . '/includes/mail-keep.php';
 require_once __DIR__ . '/includes/mail-update.php';
 require_once __DIR__ . '/includes/mail-tools.php';

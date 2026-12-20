@@ -169,6 +169,10 @@ function lexbunker_case_meta(): array {
 			'type'        => 'array',
 			'description' => 'The person\'s own email addresses in this case, in small letters, as they gave them. They say which messages are the person\'s own, so a search of an exported mailbox can say which of those were never answered. Not kept until given.',
 		),
+		'never'         => array(
+			'type'        => 'array',
+			'description' => 'The email addresses, and whole domains written `@example.com`, this case never takes mail from, in small letters. A message is refused, whichever way it comes in, when any of its own From, To, Cc or Bcc headers names one. Messages the case already holds are not removed when an address is added. Not kept until given.',
+		),
 	);
 }
 

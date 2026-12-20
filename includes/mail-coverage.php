@@ -76,7 +76,7 @@ function lexbunker_mail_coverage_stored( int $case_id ): array {
  *
  * @param int        $case_id The case.
  * @param array      $asked   What was asked: `address`, `roles`, `since`, `until` and `keyword`.
- * @param array|null $found   What the search found, with `messages` and `more`; null when the search failed.
+ * @param array|null $found   What the search found, with `messages` and `more`; null when the search failed. A message marked `refused` is not counted: the case will never hold it.
  */
 function lexbunker_mail_note_search( int $case_id, array $asked, ?array $found ): void {
 	$address = lexbunker_mail_single_address( (string) $asked['address'] );
@@ -87,7 +87,7 @@ function lexbunker_mail_note_search( int $case_id, array $asked, ?array $found )
 	$now                 = ( new DateTimeImmutable( 'now', lexbunker_mail_zone() ) )->format( 'Y-m-d\TH:i:sP' );
 	$records             = lexbunker_mail_coverage_stored( $case_id );
 	$records[ $address ] = array(
-		'matches'     => count( $found['messages'] ),
+		'matches'     => count( array_filter( $found['messages'], static fn ( array $message ): bool => empty( $message['refused'] ) ) ),
 		'exact'       => ! $found['more'],
 		'roles'       => array_values( array_intersect( LEXBUNKER_MAIL_ROLES, (array) $asked['roles'] ) ),
 		'counted_at'  => $now,
