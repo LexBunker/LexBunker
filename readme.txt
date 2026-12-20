@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.2.1
+Stable tag: 0.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.2.2 =
+Fixes a case getting the same message twice when it was opened and chosen at once. Stop keeping asks first.
+
 = 0.2.1 =
 A case can refuse mail that names chosen addresses, mail can be counted by address, and a message without a Message-ID is known to be in the case once added.
 
@@ -104,6 +107,10 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.2.2 =
+* Opening and choosing a case at once no longer adds its new mail twice.
+* Stop keeping asks first, and says the messages already added stay.
 
 = 0.2.1 =
 * A case can refuse mail that names chosen addresses or domains, however it comes in. Set it in Kept addresses or with `wp lexbunker mail --never`.
