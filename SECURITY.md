@@ -4,7 +4,7 @@ LexBunker runs on the machine of the person using it and holds the papers of a l
 
 ## Reporting
 
-Use this repository's "Report a vulnerability" button (Security, then Advisories), or email **hello@lexbunker.com** with "LexBunker security" in the subject. Say what you found, how to reproduce it and what it exposes.
+Use this repository's "Report a vulnerability" button (Security, then Advisories), or email **hello@lexbunker.org** with "LexBunker security" in the subject. Say what you found, how to reproduce it and what it exposes.
 
 Please do not open a public issue for a vulnerability, and do not send a real case's papers to show the problem: an invented case reproduces every bug this software can have.
 

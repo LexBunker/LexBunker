@@ -81,7 +81,7 @@ const PATTERNS = [
 
 // An address the project itself answers at, and the courts and libraries it
 // names in its own documentation.
-const KNOWN = /@(?:lexbunker\.com|anthropic\.com|wordpress\.org|free\.law|noreply)/;
+const KNOWN = /@(?:lexbunker\.(?:com|org)|anthropic\.com|wordpress\.org|free\.law|noreply)/;
 
 /**
  * The names of everything one line trips, minus what an invented fixture is
