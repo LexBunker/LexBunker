@@ -281,6 +281,14 @@ function lexbunker_mail_find( string $address, array $roles, string $since = '',
 			'on_disk'     => ! $file ? 'absent' : ( $file['partial'] ? 'partial' : 'whole' ),
 		);
 	}
+	// Mail's index gives no Message-ID for some messages. Such a message is named as adding it names it, from its own file, so whether a case holds it is told the same way.
+	foreach ( $messages as &$message ) {
+		if ( '' === $message['key'] && 'absent' !== $message['on_disk'] ) {
+			$got            = lexbunker_mail_message( $message['id'] );
+			$message['key'] = is_wp_error( $got ) ? '' : $got['key'];
+		}
+	}
+	unset( $message );
 	$keyword = mb_strtolower( trim( $keyword ) );
 	if ( '' !== $keyword ) {
 		$messages = array_values(
@@ -416,7 +424,7 @@ function lexbunker_mail_message( int $id ) {
 		'id'      => $id,
 		'raw'     => $raw,
 		'sent'    => (int) $row['sent'],
-		'key'     => trim( (string) $row['mid'], " \t<>" ),
+		'key'     => lexbunker_mime_key( $raw, (string) $row['mid'] ),
 		'partial' => $file['partial'],
 		'names'   => array_values( array_filter( array_map( 'strval', $named->fetchAll( PDO::FETCH_COLUMN ) ) ) ), // phpcs:ignore WordPress.DB.RestrictedClasses.mysql__PDO -- Mail's index, as in lexbunker_mail_index().
 		'beside'  => $beside,

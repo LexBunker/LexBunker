@@ -76,6 +76,22 @@ function lexbunker_mime_read( string $raw ): array {
 }
 
 /**
+ * The one name a message goes by in a case, wherever it came from: the
+ * Message-ID a mail program already read from it, else the one in its own
+ * headers, else, for a message that carries none, a name made from its bytes.
+ * Finding mail, adding it and telling whether a case holds it all ask this,
+ * so a message without a Message-ID is known to be held as surely as one with.
+ *
+ * @param string $raw   The message as it was sent.
+ * @param string $known The Message-ID a mail program's index gave it, when it gave one.
+ */
+function lexbunker_mime_key( string $raw, string $known = '' ): string {
+	$key = trim( $known, " \t<>" );
+	$key = '' !== $key ? $key : trim( (string) ( lexbunker_mime_headers( lexbunker_mime_split( $raw )[0] )['message-id'] ?? '' ), " \t<>" );
+	return '' !== $key ? $key : 'lexbunker-' . sha1( $raw );
+}
+
+/**
  * A message, or a part of one, as its headers and its body: they are parted
  * by the first empty line.
  *

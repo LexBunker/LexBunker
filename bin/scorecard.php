@@ -3300,6 +3300,8 @@ $check(
 // The tools that read the mail a case holds.
 require __DIR__ . '/lib/mail-tools-checks.php';
 require __DIR__ . '/lib/mail-update-checks.php';
+// A message Mail's index names no Message-ID for.
+require __DIR__ . '/lib/mail-key-checks.php';
 // Papers an older reader read, read again: court papers by opening the case or a command, and the PDFs that came with mail.
 require __DIR__ . '/lib/reread-checks.php';
 require __DIR__ . '/lib/utf8-checks.php';

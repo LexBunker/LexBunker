@@ -436,8 +436,7 @@ function lexbunker_keep_message( int $case_id, array $got ) {
 		'name'    => '',
 		'address' => '',
 	);
-	$key  = '' !== $got['key'] ? $got['key'] : trim( (string) ( $read['headers']['message-id'] ?? '' ), " \t<>" );
-	$key  = '' !== $key ? $key : 'lexbunker-' . sha1( $got['raw'] );
+	$key  = lexbunker_mime_key( $got['raw'], $got['key'] );
 	$held = lexbunker_mail_paper( $case_id, $key );
 	if ( $held ) {
 		lexbunker_mail_repair( $held, $case_id, $key, $read, $got );

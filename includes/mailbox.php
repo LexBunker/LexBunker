@@ -177,8 +177,7 @@ function lexbunker_mailbox_envelope( string $raw, int $stamp ): ?array {
 	}
 	$from = lexbunker_mime_people( $headers['from'] ?? '' );
 	$sent = lexbunker_mime_moment( $headers['date'] ?? '' );
-	$key  = trim( (string) ( $headers['message-id'] ?? '' ), " \t<>" );
-	$key  = '' !== $key ? $key : 'lexbunker-' . sha1( $raw );
+	$key  = lexbunker_mime_key( $raw );
 	preg_match_all( '/<([^<>\s]+)>/', ( $headers['references'] ?? '' ) . ' ' . ( $headers['in-reply-to'] ?? '' ), $refs );
 	return array(
 		'key'     => $key,
