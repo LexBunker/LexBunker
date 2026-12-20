@@ -232,6 +232,15 @@ try {
 		await page.waitForFunction( () => ! [ ...document.querySelectorAll( 'dialog[open] [role="status"], dialog[open] [role="alert"]' ) ].some( ( voice ) => voice.textContent ), { timeout: 30000 } );
 		report( 'axe: the Mail dialog, kept addresses', await axeFinds( page ) );
 		await page.$$eval( row, ( rows, address ) => rows.find( ( one ) => one.textContent.startsWith( address ) ).querySelector( '.lexbunker-kept-stop' ).click(), KEPT_ADDRESS );
+		// Stop keeping asks first: "Keep it" leaves the address kept, "Stop keeping it" lets it go.
+		const ownRow = ( selector, address ) => [ ...document.querySelectorAll( selector ) ].some( ( one ) => one.textContent.startsWith( address ) );
+		await page.waitForFunction( () => document.querySelector( '.lexbunker-ask' )?.matches( ':modal' ) );
+		report( 'axe: the question before an address is no longer kept', await axeFinds( page ) );
+		await page.$$eval( '.lexbunker-ask button', ( buttons ) => buttons.find( ( button ) => button.textContent === 'Keep it' ).click() );
+		report( 'Keep it leaves the address kept', ( await page.evaluate( ownRow, row, KEPT_ADDRESS ) ) ? '' : 'the address was let go' );
+		await page.$$eval( row, ( rows, address ) => rows.find( ( one ) => one.textContent.startsWith( address ) ).querySelector( '.lexbunker-kept-stop' ).click(), KEPT_ADDRESS );
+		await page.waitForFunction( () => document.querySelector( '.lexbunker-ask' )?.matches( ':modal' ) );
+		await page.$$eval( '.lexbunker-ask button', ( buttons ) => buttons.find( ( button ) => button.textContent === 'Stop keeping it' ).click() );
 		// Its own row gone, whatever the other check keeps meanwhile.
 		await page.waitForFunction( ( selector, address ) => ! [ ...document.querySelectorAll( selector ) ].some( ( one ) => one.textContent.startsWith( address ) ), {}, row, KEPT_ADDRESS );
 	}

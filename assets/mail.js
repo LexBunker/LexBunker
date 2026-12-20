@@ -740,6 +740,10 @@ const keptRow = ( one ) => {
 	row.did = el( 'span', { className: 'lexbunker-kept-did' } );
 	row.update = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Update', ariaLabel: `Update ${ name }`, onclick: () => updateKeptRows( [ name ] ) } );
 	row.stop = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Stop keeping', ariaLabel: `Stop keeping ${ name }`, onclick: async () => {
+		// Asked first: the keyboard goes back to this button when the answer is "Keep it" or Escape.
+		if ( ! await ask( { title: `Stop keeping ${ name } up to date?`, about: 'Nothing is deleted. The messages already added stay in this case. Later updates stop fetching mail for this address.', go: 'Stop keeping it' } ) ) {
+			return;
+		}
 		try {
 			await post( '/mail/unkeep', { address: name } );
 		} catch ( error ) {

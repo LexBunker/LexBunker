@@ -2408,6 +2408,29 @@ if ( ! ( await booted() ) ) {
 			if ( ! /the messages already added stay in this case/.test( stays ) ) {
 				return `"Stop keeping" is described as: "${ stays }".`;
 			}
+			// It asks first, with the keyboard on "Keep it": Escape leaves the address kept and the keyboard on the button.
+			const asking = () => page.evaluate( () => {
+				const dialog = document.querySelector( '.lexbunker-ask' );
+				const text = ( attribute ) => document.getElementById( dialog.getAttribute( attribute ) )?.textContent;
+				return dialog.matches( ':modal' ) ? `${ text( 'aria-labelledby' ) } | ${ text( 'aria-describedby' ) } | ${ [ ...dialog.querySelectorAll( 'button' ) ].map( ( button ) => button.textContent ).join( ', ' ) }` : 'no question';
+			} );
+			const keptCount = () => page.$$eval( '.lexbunker-kept-row', ( rows ) => rows.length );
+			const keptBefore = await keptCount();
+			await page.keyboard.press( 'Enter' );
+			const stopAsked = await asking();
+			if ( stopAsked !== 'Stop keeping smm@poe-law.example up to date? | Nothing is deleted. The messages already added stay in this case. Later updates stop fetching mail for this address. | Keep it, Stop keeping it' ) {
+				return `Enter on "Stop keeping" asked: ${ stopAsked }.`;
+			}
+			await on( 'With the question asked', 'Keep it' );
+			await page.keyboard.press( 'Escape' );
+			await on( 'After Escape on the question', 'Stop keeping smm@poe-law.example' );
+			if ( await asking() !== 'no question' || await keptCount() !== keptBefore ) {
+				return `After Escape on the question, ${ await keptCount() } of ${ keptBefore } addresses are kept.`;
+			}
+			await page.keyboard.press( 'Enter' );
+			await on( 'With the question asked again', 'Keep it' );
+			await page.keyboard.press( 'Tab' );
+			await on( 'One Tab past "Keep it"', 'Stop keeping it' );
 			await page.keyboard.press( 'Enter' );
 			await noteIs( /^smm@poe-law\.example is no longer kept up to date\. Its messages already added stay in this case\.$/ );
 			await on( 'With the address no longer kept', 'Stop keeping sam@poe-law.example' );
