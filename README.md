@@ -1,6 +1,6 @@
 # LexBunker
 
-A court case's papers in one place: browse the files, search every page, and let an agent read them over MCP. A WordPress plugin; the papers stay in your folder, and the only request it makes is a check with GitHub for a new release. More at [lexbunker.com](https://lexbunker.com).
+A court case's papers in one place: browse the files, search every page, and let an agent read them over MCP. A WordPress plugin; the papers stay in your folder, and the only request it makes is a check with GitHub for a new release. More at [lexbunker.org](https://lexbunker.org).
 
 ## Install
 

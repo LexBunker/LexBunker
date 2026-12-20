@@ -167,7 +167,7 @@ function lexbunker_describe_update( $result, $action, $args ) {
 		'name'          => 'LexBunker',
 		'slug'          => LEXBUNKER_UPDATE_SLUG,
 		'version'       => $release['version'],
-		'homepage'      => 'https://lexbunker.com/',
+		'homepage'      => 'https://lexbunker.org/',
 		'download_link' => $release['package'],
 		'sections'      => array(
 			'description' => esc_html__( 'A court case\'s papers in one place: browse the files, search every page, and let an agent read them over MCP.', 'lexbunker' ),
