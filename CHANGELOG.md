@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - A case can refuse mail that names chosen addresses or whole domains in its From, To, Cc or Bcc, whichever way the mail comes in: the Mail dialog, `wp lexbunker mail --add` and `--update`, the automatic update and an exported mailbox. Set it in Kept addresses or with `wp lexbunker mail --never`, `--allow` and `--never-list`; `--except` leaves such messages out of one list or add. Messages already in the case stay until removed, and the refused are counted.
+- `wp lexbunker mail --by-address` says who at a domain the mail names: for each address, how many messages, how many the case holds, how many Mail has not downloaded, and the first and last day.
+- A message Mail's index gives no Message-ID is known to be in the case once added, in the list, the Mail dialog and Update, which no longer offers it again.
+- CI and the release workflow fail when the docs no longer match the code.
 
 ## 0.2.0
 

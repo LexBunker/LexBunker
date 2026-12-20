@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.2.1 =
+A case can refuse mail that names chosen addresses, mail can be counted by address, and a message without a Message-ID is known to be in the case once added.
+
 = 0.2.0 =
 Mail attachments are kept, the Kept addresses view, search with counts and filters, finding mail by a person's name, Help, and accessibility work.
 
@@ -101,6 +104,12 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.2.1 =
+* A case can refuse mail that names chosen addresses or domains, however it comes in. Set it in Kept addresses or with `wp lexbunker mail --never`.
+* `wp lexbunker mail --by-address` counts found mail by each address.
+* A message Mail's index gives no Message-ID shows as in the case once added.
+* CI and the release check that the docs match the code.
 
 = 0.2.0 =
 * Attachments that came with mail are kept with their message.
