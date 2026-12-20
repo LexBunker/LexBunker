@@ -191,6 +191,9 @@ try {
 				report( `${ at }, Mail dialog, kept addresses`, kept );
 				const rows = await page.$$eval( row, ( all ) => all.length );
 				await page.$$eval( row, ( all, address ) => all.find( ( one ) => one.textContent.startsWith( address ) ).querySelector( '.lexbunker-kept-stop' ).click(), KEPT_ADDRESS );
+				// Stop keeping asks first; the answer that lets the address go is the dialog's second button.
+				await page.waitForFunction( () => document.querySelector( '.lexbunker-ask' )?.matches( ':modal' ) );
+				await page.$$eval( '.lexbunker-ask button', ( buttons ) => buttons.find( ( button ) => button.textContent === 'Stop keeping it' ).click() );
 				await page.waitForFunction( ( selector, before ) => document.querySelectorAll( selector ).length < before, {}, row, rows );
 				await page.keyboard.press( 'Escape' );
 				await wait( SETTLE_MS );
