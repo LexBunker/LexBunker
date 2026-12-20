@@ -45,8 +45,13 @@ const AXE_TAGS = [ 'wcag2a', 'wcag2aa', 'wcag2aaa', 'wcag21a', 'wcag21aa', 'wcag
 /** Rules left out, each for a reason. The PDF frame is the browser's, and the court's pages are not ours. */
 const AXE_OFF = {};
 
-/** A made-up address nobody writes from, kept for a moment so the list of kept addresses has a row to look at. */
-const KEPT_ADDRESS = 'nobody@kept.example';
+/**
+ * A made-up address nobody writes from, kept for a moment so the list of kept
+ * addresses has a row to look at. It is not the one bin/reflow-check.mjs keeps:
+ * the two run side by side on the same case, and one letting go of an address
+ * the other still looks at took the other's row away.
+ */
+const KEPT_ADDRESS = 'nobody-a11y@kept.example';
 const wait = ( ms ) => new Promise( ( done ) => setTimeout( done, ms ) );
 const results = [];
 const report = ( name, problem ) => {
@@ -226,9 +231,9 @@ try {
 		// What the update said aloud stays in the page for a few seconds, out of sight; it is read for what it is once it has gone.
 		await page.waitForFunction( () => ! [ ...document.querySelectorAll( 'dialog[open] [role="status"], dialog[open] [role="alert"]' ) ].some( ( voice ) => voice.textContent ), { timeout: 30000 } );
 		report( 'axe: the Mail dialog, kept addresses', await axeFinds( page ) );
-		const kept = await page.$$eval( row, ( rows ) => rows.length );
 		await page.$$eval( row, ( rows, address ) => rows.find( ( one ) => one.textContent.startsWith( address ) ).querySelector( '.lexbunker-kept-stop' ).click(), KEPT_ADDRESS );
-		await page.waitForFunction( ( selector, before ) => document.querySelectorAll( selector ).length < before, {}, row, kept );
+		// Its own row gone, whatever the other check keeps meanwhile.
+		await page.waitForFunction( ( selector, address ) => ! [ ...document.querySelectorAll( selector ) ].some( ( one ) => one.textContent.startsWith( address ) ), {}, row, KEPT_ADDRESS );
 	}
 	await press( 'Escape' );
 
