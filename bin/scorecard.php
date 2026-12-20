@@ -2961,6 +2961,8 @@ $check(
 			'/lexbunker/v1/mail/auto POST lexbunker_can_mail',
 			'/lexbunker/v1/mail/find GET lexbunker_can_mail',
 			'/lexbunker/v1/mail/keep POST lexbunker_can_mail',
+			'/lexbunker/v1/mail/never GET lexbunker_can_mail',
+			'/lexbunker/v1/mail/never POST lexbunker_can_mail',
 			'/lexbunker/v1/mail/saved GET lexbunker_can_mail',
 			'/lexbunker/v1/mail/settings POST lexbunker_can_mail',
 			'/lexbunker/v1/mail/unkeep POST lexbunker_can_mail',
@@ -3302,6 +3304,8 @@ require __DIR__ . '/lib/mail-tools-checks.php';
 require __DIR__ . '/lib/mail-update-checks.php';
 // A message Mail's index names no Message-ID for.
 require __DIR__ . '/lib/mail-key-checks.php';
+// The addresses a case never takes mail from.
+require __DIR__ . '/lib/mail-never-checks.php';
 // Papers an older reader read, read again: court papers by opening the case or a command, and the PDFs that came with mail.
 require __DIR__ . '/lib/reread-checks.php';
 require __DIR__ . '/lib/utf8-checks.php';
