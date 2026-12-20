@@ -129,6 +129,9 @@ const flagOf = ( message ) => {
 	if ( message.paper ) {
 		return 'in this case';
 	}
+	if ( message.refused ) {
+		return 'on the never-add list';
+	}
 	if ( message.on_disk === 'absent' ) {
 		return 'not downloaded in Mail';
 	}
@@ -138,7 +141,7 @@ const flagOf = ( message ) => {
 /** A message found, as one row: a box to tick, then when, who, what, and what there is to flag. The whole row is the box's label. */
 const row = ( message, thread ) => {
 	const flag = flagOf( message );
-	const cannot = !! message.paper || message.on_disk === 'absent';
+	const cannot = !! message.paper || !! message.refused || message.on_disk === 'absent';
 	const box = el( 'input', { type: 'checkbox', value: message.id, disabled: cannot, checked: !! message.paper, tabIndex: -1 } );
 	box.dataset.thread = message.thread;
 	const people = [ who( message.from ), who( message.to ) + ( message.others ? ` +${ message.others }` : '' ) ].filter( Boolean ).join( ' to ' );
@@ -180,7 +183,7 @@ const show = ( answer ) => {
 	} );
 	const rows = [];
 	threads.forEach( ( held ) => {
-		const can = held.filter( ( message ) => ! message.paper && message.on_disk !== 'absent' ).length;
+		const can = held.filter( ( message ) => ! message.paper && ! message.refused && message.on_disk !== 'absent' ).length;
 		held.forEach( ( message, i ) => rows.push( row( message, i === 0 ? can : 0 ) ) );
 	} );
 	found.replaceChildren( ...( rows.length ? rows : [ el( 'p', { className: 'lexbunker-empty', textContent: open.mailbox ? 'That mailbox holds no message like that.' : 'Mail on this Mac holds no message like that.' } ) ] ) );
@@ -189,10 +192,12 @@ const show = ( answer ) => {
 	stopAt( boxes()[ 0 ] );
 	count();
 	const held = answer.messages.filter( ( message ) => message.paper ).length;
+	const barred = answer.messages.filter( ( message ) => message.refused && ! message.paper ).length;
 	say(
 		[
 			rows.length ? plural( answer.messages.length, 'message', 'messages' ) + ( answer.more ? ', the newest. Narrow the days to see the rest' : '' ) : '',
 			held ? `${ held } already in this case` : '',
+			barred ? `${ plural( barred, 'message', 'messages' ) } name${ barred === 1 ? 's' : '' } an address this case never adds, so cannot be added` : '',
 		].filter( Boolean ).join( '. ' )
 	);
 };
@@ -250,7 +255,7 @@ found.addEventListener( 'keydown', ( event ) => {
 add.addEventListener( 'click', async () => {
 	// Mail numbers its messages; a message of an exported mailbox goes by a short name.
 	const ids = ticked().map( ( one ) => ( open.mailbox ? one.value : Number( one.value ) ) );
-	const tally = { added: 0, kept: 0, failed: [], papers: [] };
+	const tally = { added: 0, kept: 0, barred: 0, failed: [], papers: [] };
 	add.disabled = true;
 	find.disabled = true;
 	try {
@@ -259,6 +264,7 @@ add.addEventListener( 'click', async () => {
 			const did = await call( '/mail/add', { method: 'POST', body: JSON.stringify( { case: open.caseId, ids: ids.slice( at, at + BATCH ), mailbox: open.mailbox || '', ...open.asked } ) } );
 			tally.added += did.added.length;
 			tally.kept += did.kept;
+			tally.barred += did.refused;
 			tally.failed.push( ...did.failed );
 			tally.papers.push( ...did.papers );
 		}
@@ -267,7 +273,7 @@ add.addEventListener( 'click', async () => {
 	}
 	find.disabled = false;
 	// What was added is in the case, so its rows say so; the list is asked for again, which also brings a failure's row back as it was.
-	if ( tally.added || tally.kept ) {
+	if ( tally.added || tally.kept || tally.barred ) {
 		open.onAdded?.( tally.papers );
 		try {
 			const said = note.classList.contains( 'is-failed' ) ? note.textContent : '';
@@ -277,6 +283,7 @@ add.addEventListener( 'click', async () => {
 				[
 					said,
 					`${ plural( tally.added, 'message', 'messages' ) } added to this case`,
+					tally.barred ? `${ plural( tally.barred, 'message', 'messages' ) } not added for naming an address this case never adds` : '',
 					lacking ? `${ plural( lacking, 'message', 'messages' ) } came without attachments Mail has not downloaded` : '',
 					tally.failed.length ? `${ plural( tally.failed.length, 'message', 'messages' ) } could not be added: ${ tally.failed[ 0 ].why }` : '',
 				].filter( Boolean ).join( '. ' ),
@@ -313,7 +320,7 @@ const addFor = async ( caseId, one, mailbox, skip, onBatch ) => {
 };
 
 update.addEventListener( 'click', async () => {
-	const tally = { added: 0, held: 0, left: 0, failed: [], papers: [], perAddress: [] };
+	const tally = { added: 0, held: 0, left: 0, barred: 0, failed: [], papers: [], perAddress: [] };
 	// The kept addresses have an Update of their own, which waits for this one.
 	for ( const button of [ update, kept, add, find ] ) {
 		button.disabled = true;
@@ -326,6 +333,7 @@ update.addEventListener( 'click', async () => {
 				added += did.added;
 				tally.held += did.held + did.kept;
 				tally.left += did.left_out;
+				tally.barred += did.refused;
 				tally.failed.push( ...did.failed );
 				tally.papers.push( ...did.papers );
 				say( `Updating ${ at + 1 } of ${ plural( addresses.length, 'address', 'addresses' ) }, ${ added.toLocaleString() } added…` );
@@ -339,6 +347,7 @@ update.addEventListener( 'click', async () => {
 				? [
 					`Added ${ tally.added.toLocaleString() } new from ${ plural( tally.perAddress.length, 'address', 'addresses' ) }. Already in the case: ${ tally.held.toLocaleString() }.`,
 					tally.left ? `${ plural( tally.left, 'automated notice', 'automated notices' ) } left out.` : '',
+					tally.barred ? `${ plural( tally.barred, 'message', 'messages' ) } not added for naming an address this case never adds.` : '',
 					tally.failed.length ? `${ plural( tally.failed.length, 'message', 'messages' ) } could not be added: ${ tally.failed[ 0 ].why }` : '',
 				].filter( Boolean ).join( ' ' )
 				: '',
@@ -411,11 +420,74 @@ const keptChoices = el( 'div', { className: 'lexbunker-kept-choices' }, [
 	el( 'label', { className: 'lexbunker-kept-choice' }, [ autoBox, 'Keep these addresses up to date automatically' ] ),
 	el( 'label', { className: 'lexbunker-kept-choice' }, [ keptQuiet, 'Leave out automated notices' ] ),
 ] );
+/* ---- The addresses this case never takes mail from: under the kept addresses ---- */
+
+const neverTitle = el( 'h3', { className: 'lexbunker-never-title', id: 'lexbunker-never-title', textContent: 'Never add mail naming' } );
+const neverAbout = el( 'p', { className: 'lexbunker-never-about', id: 'lexbunker-never-about', textContent: 'A message is not added to this case, by ticking, Update or automatically, when its From, To, Cc or Bcc names one of these addresses. Use @example.com for everyone at a domain. Messages already in the case stay until you remove them.' } );
+const neverField = el( 'input', { className: 'lexbunker-field', type: 'text', inputMode: 'email', autocomplete: 'off', spellcheck: false, placeholder: 'name@example.com, or @example.com for everyone there', id: 'lexbunker-never-field' } );
+const neverAdd = el( 'button', { className: 'lexbunker-button', type: 'submit', textContent: 'Never add' } );
+// Always there, so what was said comes and goes without moving the list under it.
+const neverSaid = el( 'p', { className: 'lexbunker-never-said', id: 'lexbunker-never-said' } );
+const neverList = el( 'ul', { className: 'lexbunker-never-list', role: 'list' } );
+neverList.setAttribute( 'aria-labelledby', neverTitle.id );
+const neverForm = el( 'form', { className: 'lexbunker-never-add' }, [ el( 'label', { htmlFor: neverField.id, textContent: 'Address to never add' } ), neverField, neverAdd ] );
+const neverBox = el( 'section', { className: 'lexbunker-never' }, [ neverTitle, neverAbout, neverForm, neverSaid, neverList ] );
+neverBox.setAttribute( 'aria-labelledby', neverTitle.id );
+
+/** Says what was done to the list, or why the site refused; the field is marked when it did. */
+const neverSay = ( text, failed = false ) => {
+	neverSaid.textContent = text;
+	neverSaid.classList.toggle( 'is-failed', failed );
+	neverField.ariaInvalid = failed ? 'true' : null;
+	if ( failed ) {
+		neverField.setAttribute( 'aria-describedby', neverSaid.id );
+	} else {
+		neverField.removeAttribute( 'aria-describedby' );
+	}
+	speak( text, failed );
+};
+
+/** What the messages already held that name an address on the list come to, said as the site counted them. */
+const heldSaid = ( n ) => ( n ? `${ plural( n, 'message', 'messages' ) } already in this case name${ n === 1 ? 's' : '' } one of them and stay. Open one and choose Remove from this case to take it out.` : '' );
+
+/** Writes the list as rows, each with the button that takes its address off. */
+const showNever = ( list, focus = '' ) => {
+	neverList.replaceChildren( ...( list.length
+		? list.map( ( one ) => el( 'li', { className: 'lexbunker-never-row' }, [
+			el( 'span', { className: 'lexbunker-never-address', textContent: one } ),
+			el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Allow again', ariaLabel: `Allow ${ one } again`, onclick: () => changeNever( { remove: one } ) } ),
+		] ) )
+		: [ el( 'li', { className: 'lexbunker-empty', textContent: 'No address is on the list.' } ) ] ) );
+	if ( focus ) {
+		( neverList.querySelector( 'button' ) || neverField ).focus( { preventScroll: true } );
+	}
+};
+
+/** Adds to the list or takes off it, as the site judges the addresses, and says what came of it. */
+const changeNever = async ( change ) => {
+	neverAdd.disabled = true;
+	try {
+		const did = await post( '/mail/never', change );
+		neverField.value = '';
+		showNever( did.never, change.remove ? 'row' : '' );
+		const said = change.remove ? `${ change.remove } is allowed again.` : `Mail naming ${ change.add } is never added.`;
+		neverSay( [ said, change.add ? heldSaid( did.held ) : '' ].filter( Boolean ).join( ' ' ) );
+	} catch ( error ) {
+		neverSay( error.message, true );
+		neverField.focus( { preventScroll: true } );
+	}
+	neverAdd.disabled = false;
+};
+neverForm.addEventListener( 'submit', ( event ) => {
+	event.preventDefault();
+	changeNever( { add: neverField.value } );
+} );
+
 /** The view's parts that are always shown with it, and those shown by what the list holds. Each stands in the dialog itself, as the parts that find messages do, so the list alone gives way in a short window. */
-const keptAlways = [ keptTitle, keptAbout, keeping, keptChoices ];
+const keptAlways = [ keptTitle, keptAbout, keeping, keptChoices, neverBox ];
 const keptSometimes = [ keptCount, keptList, keptNone, keptWhere ];
 [ ...keptAlways, ...keptSometimes ].forEach( ( part ) => ( part.hidden = true ) );
-asking.before( keptTitle, keptAbout, keeping, keptCount, keptList, keptNone, keptChoices, keptWhere );
+asking.before( keptTitle, keptAbout, keeping, keptCount, keptList, keptNone, keptChoices, keptWhere, neverBox );
 const back = el( 'button', { className: 'lexbunker-button lexbunker-dialog-aside', type: 'button', textContent: 'Back to finding messages', hidden: true } );
 updating.before( back );
 
@@ -538,6 +610,7 @@ const readKept = () => ( keptChain = keptChain.then( readOnce, readOnce ) );
 const updatedSaid = ( did ) => [
 	did.added ? `${ plural( did.added, 'message', 'messages' ) } added.` : 'Nothing new to add.',
 	did.left ? `${ plural( did.left, 'automated notice', 'automated notices' ) } left out.` : '',
+	did.barred ? `${ plural( did.barred, 'message', 'messages' ) } not added for naming an address this case never adds.` : '',
 	did.failed.length ? `${ plural( did.failed.length, 'message', 'messages' ) } could not be added: ${ did.failed[ 0 ].why }` : '',
 ].filter( Boolean ).join( ' ' );
 
@@ -545,11 +618,11 @@ const updatedSaid = ( did ) => [
  * Adds the mail of one kept address and writes on its row how far it has got and what it came to.
  *
  * @param {string} one The address.
- * @return {Promise<Object>} What was done: `added`, `held`, `left`, `failed` and, when the site refused, `refused`.
+ * @return {Promise<Object>} What was done: `added`, `held`, `left`, `barred`, `failed` and, when the site refused, `refused`.
  */
 const updateRow = async ( one ) => {
 	const row = keptRows.get( one );
-	const did = { added: 0, held: 0, left: 0, failed: [], papers: [], refused: '' };
+	const did = { added: 0, held: 0, left: 0, barred: 0, failed: [], papers: [], refused: '' };
 	const mailbox = source.value.trim();
 	row.did.classList.remove( 'is-failed' );
 	row.did.textContent = mailbox ? 'Looking through the mailbox…' : 'Looking through Mail…';
@@ -561,6 +634,7 @@ const updateRow = async ( one ) => {
 			did.added += batch.added;
 			did.held += batch.held + batch.kept;
 			did.left += batch.left_out;
+			did.barred += batch.refused;
 			did.failed.push( ...batch.failed );
 			did.papers.push( ...batch.papers );
 			row.did.textContent = `Adding, ${ did.added.toLocaleString() } so far…`;
@@ -582,7 +656,7 @@ const updateRow = async ( one ) => {
 
 /** Updates the addresses given, one after another, with the view's buttons waiting, then reads the rows again; says each address's result and, for several, what they came to together. */
 const updateKeptRows = async ( addresses, before = '' ) => {
-	const sum = { added: 0, held: 0, left: 0, failed: [] };
+	const sum = { added: 0, held: 0, left: 0, barred: 0, failed: [] };
 	// The buttons wait while it runs, and a disabled button gives up the keyboard; it is given back to the one that had it.
 	const starter = document.activeElement;
 	lockKept( true );
@@ -598,6 +672,7 @@ const updateKeptRows = async ( addresses, before = '' ) => {
 		sum.added += did.added;
 		sum.held += did.held;
 		sum.left += did.left;
+		sum.barred += did.barred;
 		sum.failed.push( ...did.failed, ...( did.refused ? [ { why: did.refused } ] : [] ) );
 		const said = keptRows.get( one ).did.textContent;
 		if ( addresses.length === 1 ) {
@@ -611,6 +686,7 @@ const updateKeptRows = async ( addresses, before = '' ) => {
 			[
 				`Added ${ sum.added.toLocaleString() } new from ${ plural( addresses.length, 'address', 'addresses' ) }. Already in the case: ${ sum.held.toLocaleString() }.`,
 				sum.left ? `${ plural( sum.left, 'automated notice', 'automated notices' ) } left out.` : '',
+				sum.barred ? `${ plural( sum.barred, 'message', 'messages' ) } not added for naming an address this case never adds.` : '',
 				sum.failed.length ? `${ plural( sum.failed.length, 'message', 'messages' ) } could not be added: ${ sum.failed[ 0 ].why }` : '',
 			].filter( Boolean ).join( ' ' ),
 			sum.failed.length > 0
@@ -723,6 +799,8 @@ kept.addEventListener( 'click', async () => {
 	keptWhere.textContent = mailbox ? `Update looks in the mailbox file given under “In” where messages are found: ${ mailbox }` : '';
 	showView( true );
 	keptTitle.focus( { preventScroll: true } );
+	neverSay( '' );
+	call( '/mail/never', {}, `case=${ open.caseId }` ).then( ( did ) => showNever( did.never ) ).catch( ( error ) => neverSay( error.message, true ) );
 	await readKept().catch( ( error ) => say( error.message, true ) );
 } );
 // Back where messages are found, as it was left, with the keyboard on the button that led here.

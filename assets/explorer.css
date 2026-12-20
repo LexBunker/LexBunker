@@ -1109,12 +1109,14 @@ body {
  * address and the choices under the list stay in sight.
  */
 .lexbunker-dialog .lexbunker-kept-title,
+.lexbunker-dialog .lexbunker-never-title,
 .lexbunker-kept-list,
 .lexbunker-kept-choices {
 	margin: 0 0 var(--lexbunker-gap);
 }
 
-.lexbunker-dialog .lexbunker-kept-title {
+.lexbunker-dialog .lexbunker-kept-title,
+.lexbunker-dialog .lexbunker-never-title {
 	align-self: start;
 	font-size: var(--lexbunker-large);
 }
@@ -1243,6 +1245,56 @@ body {
 }
 
 .lexbunker-dialog .lexbunker-kept-where {
+	overflow-wrap: anywhere;
+}
+
+/* The addresses a case never takes mail from, under the kept addresses: the field and its button on one line, what was said under them, then a row for each address with the button that allows it again. */
+.lexbunker-never-add {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lexbunker-nudge) var(--lexbunker-gap);
+	align-items: center;
+}
+
+.lexbunker-never-add > label {
+	flex: 1 0 100%;
+}
+
+.lexbunker-never-add > .lexbunker-field {
+	flex: 1 1 var(--lexbunker-kept-field-min);
+	min-width: 0;
+}
+
+.lexbunker-dialog .lexbunker-never-said {
+	min-height: calc(var(--lexbunker-prose-leading) * 1em);
+	margin: 0;
+}
+
+.lexbunker-dialog .lexbunker-never-said.is-failed {
+	color: var(--lexbunker-flag);
+}
+
+.lexbunker-never-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.lexbunker-never-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--lexbunker-nudge) var(--lexbunker-gap);
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--lexbunker-row-pad);
+}
+
+.lexbunker-never-row:not(:last-child) {
+	border-bottom: 1px solid var(--lexbunker-rule);
+}
+
+.lexbunker-never-address {
+	font-weight: 600;
 	overflow-wrap: anywhere;
 }
 
