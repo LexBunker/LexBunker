@@ -22,7 +22,7 @@ jobs:
           tools: composer
       - uses: actions/setup-node@v7
         with:
-          node-version: '20'
+          node-version: '24'
       - run: npm ci
       - name: The tag matches the plugin's version
         run: |
@@ -32,6 +32,14 @@ jobs:
             exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
+      # CI holds every change to this already; here it keeps a release from
+      # going out with pages that say something the code no longer does.
+      - name: docs/ is what the code gives
+        run: |
+          composer install --no-interaction --no-progress --prefer-dist
+          node bin/docs.mjs
+          git add -N docs
+          git diff --exit-code --stat -- docs
       - run: npm run zip
       - uses: softprops/action-gh-release@v2
         with:

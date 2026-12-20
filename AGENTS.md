@@ -41,7 +41,8 @@ node bin/scorecard.mjs       # about six minutes; needs Node 24.18 or later
 The pre-commit hook runs the privacy scan, its tests and the coding standard
 on the PHP being committed. After changing a comment the docs are written
 from, run `node bin/docs.mjs` and commit what it writes; the scorecard's
-`docs-current` check fails otherwise.
+`docs-current` check, CI's "Docs match the code" job and the release
+workflow all fail otherwise.
 
 ## Rules
 

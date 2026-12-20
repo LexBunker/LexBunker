@@ -1,5 +1,5 @@
-# The privacy scan, the coding standard, the update check's tests, and a full
-# build of the zip, so a release never fails for a reason a push could have shown.
+# The privacy scan, the coding standard, the update check's tests, the docs
+# against the code, and a full build of the zip, so a release never fails for a reason a push could have shown.
 name: CI
 
 on:
@@ -41,6 +41,31 @@ jobs:
       - name: PHPUnit, when the repository has tests
         run: |
           if [ -f phpunit.xml.dist ]; then vendor/bin/phpunit; else echo "No phpunit.xml.dist; skipped."; fi
+
+  docs:
+    # docs/ is written from the code by node bin/docs.mjs. A change that leaves
+    # the pages behind the code, or leaves something undescribed, fails here.
+    name: Docs match the code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: npm ci
+      - run: node bin/docs.mjs
+      - name: docs/ is what the code gives
+        run: |
+          git add -N docs
+          if ! git diff --exit-code --stat -- docs; then
+            echo "docs/ differs from the code. Run node bin/docs.mjs and commit what it writes."
+            exit 1
+          fi
 
   zip:
     name: Build the zip
