@@ -393,6 +393,12 @@ const wordpress = startWordPress( {
 			path: '/wordpress/wp-content/mu-plugins/scorecard-mail-store.php',
 			data: `<?php add_filter( 'lexbunker_mail_store', static fn () => WP_CONTENT_DIR . '/scorecard-mail' ); add_filter( 'lexbunker_mail_zone', static fn () => new DateTimeZone( 'America/New_York' ) );`,
 		},
+		// The site's copies of a message stay on disk when the message is removed here. This WordPress answers with several PHP workers, and each remembers the files and folders it has seen: one deleted by another worker still looks present to it and can be neither made nor written again, so a message removed and added again failed whenever its two requests met different workers. A server's workers share one disk and do not do this. That the copies go with the message is checked in bin/scorecard.php, which one worker runs before these lines exist.
+		{
+			step: 'writeFile',
+			path: '/wordpress/wp-content/mu-plugins/scorecard-mail-copies-stay.php',
+			data: `<?php add_action( 'plugins_loaded', static function () { remove_action( 'before_delete_post', 'lexbunker_forget_mail_files' ); } );`,
+		},
 	],
 } );
 const log = () => wordpress.log();
