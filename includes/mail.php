@@ -310,7 +310,7 @@ function lexbunker_mail_papers_in( string $folder ): array {
  */
 function lexbunker_mail_pdf_paper( string $copy, int $case_id, int $paper_id, string $name ): int {
 	$had    = lexbunker_mail_paper_at( $case_id, $copy );
-	$pdf_id = lexbunker_import_paper( $copy, $case_id, $had, filesize( $copy ) . ':' . filemtime( $copy ), (bool) $had );
+	$pdf_id = lexbunker_import_paper_begun( $copy, $case_id, $had, filesize( $copy ) . ':' . filemtime( $copy ), (bool) $had );
 	update_post_meta( $pdf_id, '_lexbunker_mail_of', $paper_id );
 	wp_update_post(
 		wp_slash(

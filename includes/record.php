@@ -153,6 +153,10 @@ function lexbunker_case_meta(): array {
 			'type'        => 'string',
 			'description' => 'The defendant as the NYSCEF downloads\' names spell it, underscores kept (JOHN_Q_PUBLIC): the words every name in the folder shares after "_v_". It says where the party ends and the type begins in a name written all in capitals. Empty for a party in mixed case, a folder of fewer than three such names, or any other court.',
 		),
+		'begun'         => array(
+			'type'        => 'object',
+			'description' => 'The file being read into the case, there only while it is read: `file`, its path and size, and `tries`, how many requests have begun it. A request the file ends leaves it behind, and that is how a file that has ended two is known and set aside as not opened (lexbunker_import_paper_begun() in includes/import.php).',
+		),
 		'mail'          => array(
 			'type'        => 'object',
 			'description' => 'What Mail was last searched with for this case, kept when messages are added so the screen can offer it again: `address`, one email address, and `roles`, which of `from`, `to` and `cc` counted. Not kept until a message has been added.',

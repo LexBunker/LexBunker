@@ -32,6 +32,14 @@ only while the box lasts: the ones it leaves no time for wait for OCR to
 reach them afterwards (includes/ocr.php), so a scan of any length takes
 one request no longer than a short one.
 
+### LEXBUNKER_READ_TRIES
+
+```php
+const LEXBUNKER_READ_TRIES = 2;
+```
+
+How many requests a file may end, by outlasting what the host allows a request, before it is set aside as not opened (lexbunker_import_paper_begun()).
+
 ## Functions
 
 ### lexbunker_import_folder()
@@ -83,6 +91,30 @@ that cannot be opened is gone through like the rest and counted apart.
 - `float $box`: Seconds to read for; 0 reads everything.
 - `callable|null $ocr`: What reads a scanned page, given the PDF's path and the page's number; tesseract on this computer (lexbunker_ocr_page()) when left out.
 - Returns `array{case: int, name: string, added: int, changed: int, kept: int, unread: int, total: int, left: int, read: list<int>, failed: list<int>, listed: bool}|WP_Error`: `read` is the papers gone through this time, `failed` those of them whose files could not be opened, which `added`, `changed` and `unread` leave out, and `listed` whether the court's list was read.
+
+### lexbunker_import_paper_begun()
+
+```php
+function lexbunker_import_paper_begun( string $path, int $case_id, int $paper_id, string $mark, bool $same = false, float $until = 0.0, ?callable $ocr = null ): int
+```
+
+Reads one PDF as lexbunker_import_paper() does, noting on the case that
+the file is begun and, once it is read, that it is done. A request that a
+file ends, by taking longer or more memory than the host allows, leaves
+the note behind. One ending is not held against the file, since a site
+stopped while it read leaves the same note; a file that has ended
+LEXBUNKER_READ_TRIES requests is not opened again: it is recorded as not
+opened (lexbunker_unopened_paper()), so the rest are read, and like any
+such file it is tried once more when the folder is next listed.
+
+- `string $path`: The PDF's path.
+- `int $case_id`: The case the paper is in.
+- `int $paper_id`: The paper the file already has; 0 for a file with none.
+- `string $mark`: The file's size and the moment it last changed, as they are now.
+- `bool $same`: Whether the file still holds what the paper was read from.
+- `float $until`: The moment after which no more of its scanned pages are read by OCR; 0 for no such moment.
+- `callable|null $ocr`: What reads a scanned page; lexbunker_ocr_page() when left out.
+- Returns `int`: The paper.
 
 ### lexbunker_files_to_read()
 

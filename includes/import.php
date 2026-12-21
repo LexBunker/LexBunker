@@ -32,6 +32,9 @@ defined( 'ABSPATH' ) || exit;
  */
 const LEXBUNKER_IMPORT_BOX = 2.0;
 
+/** How many requests a file may end, by outlasting what the host allows a request, before it is set aside as not opened (lexbunker_import_paper_begun()). */
+const LEXBUNKER_READ_TRIES = 2;
+
 /**
  * Reads a folder into its case in one go, making the case the first time.
  *
@@ -157,7 +160,7 @@ function lexbunker_read_folder( int $case_id, float $box = 0.0, ?callable $ocr =
 		if ( $until && $tally['read'] && microtime( true ) >= $until ) {
 			break;
 		}
-		$paper_id = lexbunker_import_paper( $file['path'], $case_id, $file['paper'], $file['mark'], $file['same'], $until, $ocr );
+		$paper_id = lexbunker_import_paper_begun( $file['path'], $case_id, $file['paper'], $file['mark'], $file['same'], $until, $ocr );
 		--$tally['left'];
 		$tally['read'][] = $paper_id;
 		if ( metadata_exists( 'post', $paper_id, '_lexbunker_failed' ) ) {
@@ -180,6 +183,47 @@ function lexbunker_read_folder( int $case_id, float $box = 0.0, ?callable $ocr =
 		}
 	}
 	return $tally;
+}
+
+/**
+ * Reads one PDF as lexbunker_import_paper() does, noting on the case that
+ * the file is begun and, once it is read, that it is done. A request that a
+ * file ends, by taking longer or more memory than the host allows, leaves
+ * the note behind. One ending is not held against the file, since a site
+ * stopped while it read leaves the same note; a file that has ended
+ * LEXBUNKER_READ_TRIES requests is not opened again: it is recorded as not
+ * opened (lexbunker_unopened_paper()), so the rest are read, and like any
+ * such file it is tried once more when the folder is next listed.
+ *
+ * @param string        $path     The PDF's path.
+ * @param int           $case_id  The case the paper is in.
+ * @param int           $paper_id The paper the file already has; 0 for a file with none.
+ * @param string        $mark     The file's size and the moment it last changed, as they are now.
+ * @param bool          $same     Whether the file still holds what the paper was read from.
+ * @param float         $until    The moment after which no more of its scanned pages are read by OCR; 0 for no such moment.
+ * @param callable|null $ocr      What reads a scanned page; lexbunker_ocr_page() when left out.
+ * @return int The paper.
+ */
+function lexbunker_import_paper_begun( string $path, int $case_id, int $paper_id, string $mark, bool $same = false, float $until = 0.0, ?callable $ocr = null ): int {
+	// The file as it is told from another begun: by where it is and how large. A PDF that came with a message is written again each time the message is added, so the moment it changed says nothing.
+	$file  = $path . ':' . (int) strtok( $mark, ':' );
+	$begun = (array) get_term_meta( $case_id, 'begun', true );
+	$tries = ( $begun['file'] ?? '' ) === $file ? (int) ( $begun['tries'] ?? 0 ) : 0;
+	if ( $tries >= LEXBUNKER_READ_TRIES ) {
+		delete_term_meta( $case_id, 'begun' );
+		return lexbunker_unopened_paper( $path, $case_id, $paper_id, $mark );
+	}
+	update_term_meta(
+		$case_id,
+		'begun',
+		array(
+			'file'  => $file,
+			'tries' => $tries + 1,
+		)
+	);
+	$paper_id = lexbunker_import_paper( $path, $case_id, $paper_id, $mark, $same, $until, $ocr );
+	delete_term_meta( $case_id, 'begun' );
+	return $paper_id;
 }
 
 /**

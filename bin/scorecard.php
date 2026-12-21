@@ -1292,6 +1292,70 @@ $check(
 	}
 );
 
+
+$check(
+	'import-ends-request',
+	'Reading a case',
+	'A file that ends the request reading it is tried once more; one that ends two is set aside as not opened, so the rest of the folder is read, and is tried again when the folder is next listed',
+	static function () {
+		$folder = '/cases/unopened';
+		$case   = 0;
+		// The request dies as the second letter's page is written.
+		$dies = static function ( $query ) {
+			if ( preg_match( '/^\s*(INSERT|REPLACE)\b/i', (string) $query ) && str_contains( (string) $query, lexbunker_pages_table() ) && str_contains( (string) $query, 'A second letter' ) ) {
+				throw new RuntimeException( 'The request died.' );
+			}
+			return $query;
+		};
+		// One request's reading of the folder: what it answered, or null when the file ended it.
+		$read   = static function () use ( &$case ) {
+			try {
+				return lexbunker_read_folder( $case );
+			} catch ( RuntimeException $e ) {
+				wp_defer_term_counting( false );
+				return null;
+			}
+		};
+		$second = static function () use ( &$case ): array {
+			return lexbunker_papers_by_file( $case, 'Second letter.pdf' )[0];
+		};
+		try {
+			$case = lexbunker_list_folder( $folder )['case'];
+			add_filter( 'query', $dies );
+			if ( null !== $read() ) {
+				return 'The reading was not cut short, so nothing was checked.';
+			}
+			remove_filter( 'query', $dies );
+			$once = $read();
+			if ( ! $once || $once['left'] || ! $second()['pages'] || ! empty( $second()['failed'] ) ) {
+				return 'After one request ended, the next read the folder as ' . wp_json_encode( $once ) . ' and the file has ' . (int) $second()['pages'] . ' pages.';
+			}
+			lexbunker_forget_case( $case );
+			$case = lexbunker_list_folder( $folder )['case'];
+			add_filter( 'query', $dies );
+			if ( null !== $read() || null !== $read() ) {
+				return 'The file did not end two requests, so nothing was checked.';
+			}
+			$third = $read();
+			if ( ! $third ) {
+				return 'The file ended a third request: the folder would never be read.';
+			}
+			$letter = lexbunker_papers_by_file( $case, 'Letter.pdf' )[0];
+			if ( $third['left'] || ! in_array( $second()['id'], $third['failed'], true ) || empty( $second()['failed'] ) || ! $letter['pages'] || get_term_meta( $case, 'begun', true ) ) {
+				return 'Set aside, the reading answered ' . wp_json_encode( $third ) . ', the file is ' . ( empty( $second()['failed'] ) ? 'not ' : '' ) . 'recorded as not opened and the letter beside it has ' . (int) $letter['pages'] . ' pages.';
+			}
+			remove_filter( 'query', $dies );
+			$again = lexbunker_import_folder( $folder );
+			return ! is_wp_error( $again ) && $second()['pages'] && empty( $second()['failed'] ) ? true : 'Listed again, the file was not read: ' . wp_json_encode( $again );
+		} finally {
+			remove_filter( 'query', $dies );
+			if ( $case ) {
+				lexbunker_forget_case( $case );
+			}
+		}
+	}
+);
+
 $check(
 	'import-long-scan',
 	'Reading a case',
