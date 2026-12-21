@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3
+
+- The plugin's page, its author's page, the homepage an update's details give and the address security reports go to are at lexbunker.org.
+- The Kept addresses check fails when the automatic update added nothing, where it had taken an empty status bar for success.
+
 ## 0.2.2
 
 - A case opened and then chosen at once had its automatic update run twice, and held each new message twice. Each turn now goes to one asker, and the explorer starts no second update for a case whose update is running.
