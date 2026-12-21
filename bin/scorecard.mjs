@@ -2743,6 +2743,8 @@ const onScreen = async () => {
 			await page.keyboard.press( 'Tab' );
 			await page.keyboard.press( 'Enter' );
 			await page.waitForFunction( () => ! document.querySelector( '.lexbunker-reads .lexbunker-reads-row' ), { timeout: STEP_MS } );
+			// The rows go first; what is said and where the keyboard is put follow, and are looked at once they have settled or the wait runs out.
+			await page.waitForFunction( () => document.querySelector( '.lexbunker-reads .lexbunker-said' ).textContent === 'The list is cleared.' && document.activeElement.textContent === 'Close', { timeout: QUIET_WAIT_MS } ).catch( () => {} );
 			const cleared = await page.evaluate( () => ( {
 				none: ! document.querySelector( '.lexbunker-reads-none' ).hidden,
 				said: document.querySelector( '.lexbunker-reads .lexbunker-said' ).textContent,
