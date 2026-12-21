@@ -716,11 +716,10 @@ function lexbunker_import_paper( string $path, int $case_id, int $paper_id, stri
 	lexbunker_keep_transcript( $paper_id, $list ? array() : array_column( $rows, 0 ), $transcript );
 
 	$table = lexbunker_pages_table();
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; nothing of it is kept in the cache, so there is nothing to clear.
-	$wpdb->delete( $table, array( 'paper_id' => $paper_id ), array( '%d' ) );
+	// Each page is written over the one it replaces, and the pages past the last are removed afterwards. A reading cut short here leaves every page whole, as it was or as it now is, so a person's correction is never lost with the page it was on; and it needs nothing of the database that some hosts' tables lack.
 	foreach ( $rows as $i => $row ) {
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as for the rows removed above.
-		$wpdb->insert(
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; nothing of it is kept in the cache, so there is nothing to clear.
+		$wpdb->replace(
 			$table,
 			array(
 				'paper_id' => $paper_id,
@@ -732,6 +731,8 @@ function lexbunker_import_paper( string $path, int $case_id, int $paper_id, stri
 			array( '%d', '%d', '%s', '%s', '%s' )
 		);
 	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as for the rows written above.
+	$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE paper_id = %d AND page > %d', $table, $paper_id, count( $rows ) ) );
 	lexbunker_keep_settled( $paper_id, array_keys( array_filter( array_column( $rows, 3 ) ) ), true );
 	lexbunker_tally_paper( $paper_id );
 	// The file counts as read only now that its pages are kept: a reading cut short before this line is begun again the next time.

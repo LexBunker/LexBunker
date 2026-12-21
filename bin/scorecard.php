@@ -663,6 +663,64 @@ $check(
 );
 
 $check(
+	'import-cut-short',
+	'Reading a case',
+	'A paper read again whose pages stop being written half way keeps the page a person corrected, and the next reading finishes it',
+	static function () {
+		global $wpdb;
+		$read = lexbunker_import_folder( '/cases/touched' );
+		if ( is_wp_error( $read ) ) {
+			return $read->get_error_message();
+		}
+		$case = $read['case'];
+		// The request dies at the first page written: the database is asked nothing more.
+		$dies = static function ( $query ) {
+			if ( preg_match( '/^\s*(INSERT|REPLACE)\b/i', (string) $query ) && str_contains( (string) $query, lexbunker_pages_table() ) ) {
+				throw new RuntimeException( 'The request died.' );
+			}
+			return $query;
+		};
+		try {
+			$scan = lexbunker_paper_by_number( $case, 9 );
+			$ocr  = lexbunker_fill_page( $scan['id'], 1, 'ORDERED that the matter is adjoumed.' );
+			$fix  = is_wp_error( $ocr ) ? $ocr : lexbunker_save_words( $scan['id'], 1, 'ORDERED that the matter is adjourned.' );
+			if ( is_wp_error( $fix ) ) {
+				return $fix->get_error_message();
+			}
+			// Read by an older reader, as an update leaves it, so the same file is read again.
+			update_post_meta( $scan['id'], '_lexbunker_reader', 'older' );
+			add_filter( 'query', $dies );
+			$died = false;
+			try {
+				lexbunker_import_folder( '/cases/touched' );
+			} catch ( RuntimeException $e ) {
+				$died = true;
+			}
+			remove_filter( 'query', $dies );
+			if ( ! $died ) {
+				return 'The reading was not cut short, so nothing was checked.';
+			}
+			$page = lexbunker_page( $scan['id'], 1 );
+			if ( ! $page || LEXBUNKER_READ_EDITED !== $page['source'] || 'ORDERED that the matter is adjourned.' !== $page['body'] ) {
+				return 'Cut short, the corrected page is ' . ( $page ? "\"{$page['source']}\": \"{$page['body']}\"" : 'gone' ) . '.';
+			}
+			$again = lexbunker_import_folder( '/cases/touched' );
+			if ( is_wp_error( $again ) ) {
+				return $again->get_error_message();
+			}
+			$page = lexbunker_page( $scan['id'], 1 );
+			$rows = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE paper_id = %d', lexbunker_pages_table(), $scan['id'] ) ); // phpcs:ignore
+			return LEXBUNKER_READ_EDITED === ( $page['source'] ?? '' ) && 'ORDERED that the matter is adjourned.' === $page['body'] && LEXBUNKER_READER === get_post_meta( $scan['id'], '_lexbunker_reader', true ) && 1 === $rows
+				? true
+				: 'Read again afterwards, the page is ' . wp_json_encode( $page ) . ", of {$rows}, and the reader " . get_post_meta( $scan['id'], '_lexbunker_reader', true ) . '.';
+		} finally {
+			remove_filter( 'query', $dies );
+			lexbunker_forget_case( $case );
+		}
+	}
+);
+
+$check(
 	'write-permission',
 	'Correcting OCR',
 	'The routes that change a page\'s words refuse an account that may read a case but not edit what others wrote, and change nothing for it',
