@@ -3327,6 +3327,72 @@ $check(
 );
 
 $check(
+	'mail-cut-short',
+	'Mail',
+	'A message whose adding ended early, while its PDF was read or before its words were written, is not held: it is left to the request that began it for a few minutes, then added again it is finished, with one paper for it and one for its PDF',
+	static function () use ( $mail_case, $mail_held, $pages_of ) {
+		global $wpdb;
+		$count = static fn (): int => count( lexbunker_papers( $mail_case, true ) );
+		$whole = $count();
+		$first = $mail_held()['Hearing on the motion'];
+		$key   = (string) get_post_meta( $first['id'], '_lexbunker_message_id', true );
+		// The request dies as a page is written: the first is a page of the PDF, the second the message's own.
+		$at   = '';
+		$dies = static function ( $query ) use ( &$at ) {
+			if ( preg_match( '/^\s*(INSERT|REPLACE)\b/i', (string) $query ) && str_contains( (string) $query, lexbunker_pages_table() ) && ( 'pdf' === $at || str_contains( (string) $query, 'Subject: Hearing on the motion' ) ) ) {
+				throw new RuntimeException( 'The request died.' );
+			}
+			return $query;
+		};
+		try {
+			foreach ( array( 'pdf', 'words' ) as $at ) {
+				$gone = lexbunker_remove_mail( $mail_held()['Hearing on the motion']['id'] );
+				if ( is_wp_error( $gone ) || 2 !== count( $gone['removed'] ) ) {
+					return 'Removed to begin with: ' . wp_json_encode( $gone );
+				}
+				add_filter( 'query', $dies );
+				$died = false;
+				try {
+					lexbunker_add_mail( $mail_case, array( 1001 ) );
+				} catch ( RuntimeException $e ) {
+					$died = true;
+				}
+				remove_filter( 'query', $dies );
+				wp_defer_term_counting( false );
+				$half = lexbunker_mail_paper( $mail_case, $key );
+				if ( ! $died || ! $half ) {
+					return "Cut short at the {$at}, the adding " . ( $died ? 'left no paper.' : 'did not stop.' );
+				}
+				if ( isset( lexbunker_mail_keys( $mail_case )[ $key ] ) ) {
+					return "Cut short at the {$at}, the message counts as held, so a search would not offer it.";
+				}
+				$soon = lexbunker_add_mail( $mail_case, array( 1001 ) );
+				if ( $soon['added'] || $soon['kept'] || 1 !== count( $soon['failed'] ) || ! str_contains( $soon['failed'][0]['why'], 'in a few minutes' ) ) {
+					return "Added again at once after the {$at}: " . wp_json_encode( $soon );
+				}
+				// As it is once the request that began it has had its time.
+				$wpdb->update( $wpdb->posts, array( 'post_modified_gmt' => gmdate( 'Y-m-d H:i:s', time() - LEXBUNKER_MAIL_BEGUN - 1 ) ), array( 'ID' => $half ) ); // phpcs:ignore
+				clean_post_cache( $half );
+				$later = lexbunker_add_mail( $mail_case, array( 1001 ) );
+				$one   = $mail_held()['Hearing on the motion'] ?? null;
+				$pdf   = (int) ( $one['mail']['attachments'][0]['paper'] ?? 0 );
+				if ( array( $half ) !== $later['added'] || ! $one || $half !== $one['id'] || ! $pdf || (int) get_post_meta( $pdf, '_lexbunker_mail_of', true ) !== $half || 1 !== $pages_of( array( $half ) ) || ! $pages_of( array( $pdf ) ) || $count() !== $whole ) {
+					return "Added again later after the {$at}: " . wp_json_encode( $later ) . ', the case has ' . $count() . " papers where it had {$whole}, and the message is " . substr( (string) wp_json_encode( $one ), 0, 300 );
+				}
+				$once = lexbunker_add_mail( $mail_case, array( 1001 ) );
+				if ( $once['added'] || 1 !== $once['kept'] ) {
+					return 'Whole again and added once more: ' . wp_json_encode( $once );
+				}
+			}
+			return true;
+		} finally {
+			remove_filter( 'query', $dies );
+			wp_defer_term_counting( false );
+		}
+	}
+);
+
+$check(
 	'mail-remove',
 	'Mail',
 	'Removing a message takes its paper, its page, the PDFs that came with it and the site\'s copies, and nothing else; forgetting the case takes the rest and leaves the site\'s folder empty',

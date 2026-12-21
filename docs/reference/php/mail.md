@@ -53,6 +53,14 @@ const LEXBUNKER_MAIL_NO_SUBJECT = '(no subject)';
 
 What a message with no subject is called.
 
+### LEXBUNKER_MAIL_BEGUN
+
+```php
+const LEXBUNKER_MAIL_BEGUN = 5 * MINUTE_IN_SECONDS;
+```
+
+Seconds a message begun and not finished is left to the request that began it, before another may finish it: longer than a host lets a request run.
+
 ## Hooks
 
 ### lexbunker_mail_folder
@@ -175,6 +183,65 @@ store to mark what is in the case.
 
 - `int $case_id`: The case.
 - Returns `array<string, int>`: The paper of each, by Message-ID.
+
+### lexbunker_mail_whole()
+
+```php
+function lexbunker_mail_whole( array $paper_ids ): array
+```
+
+Which of some messages' papers are whole. A message's page of words is
+the last thing written when it is added (lexbunker_keep_message()), so a
+message that has its page has everything; one without it was begun by a
+request that ended before it was done. Such a message is not held: a
+search offers it, an update takes it for new, and adding it again
+finishes it.
+
+- `int[] $paper_ids`: The papers.
+- Returns `list<int>`: Those that have their page, in the order given.
+
+### lexbunker_mail_paper_at()
+
+```php
+function lexbunker_mail_paper_at( int $case_id, string $path ): int
+```
+
+The paper a case has for a file of the site's own, by the file's path:
+the message or the PDF a request that ended early made for it, so that
+adding the message again finishes those papers and makes no second ones.
+
+- `int $case_id`: The case.
+- `string $path`: The file's path.
+- Returns `int`: The paper; 0 when the case has none for it.
+
+### lexbunker_mail_papers_in()
+
+```php
+function lexbunker_mail_papers_in( string $folder ): array
+```
+
+The papers whose files are in one message's folder of the site's own:
+the message and the PDFs that came with it.
+
+- `string $folder`: The folder, as dirname() gives it for the message's file.
+- Returns `list<int>`
+
+### lexbunker_mail_pdf_paper()
+
+```php
+function lexbunker_mail_pdf_paper( string $copy, int $case_id, int $paper_id, string $name ): int
+```
+
+Reads a PDF the site kept with a message as a paper that knows the
+message and is titled as its sender named it. A paper the file already
+has, from a request that ended early, is the one read: what its pages
+were given stands, and no second paper is made.
+
+- `string $copy`: The site's copy of the PDF.
+- `int $case_id`: The case.
+- `int $paper_id`: The message's paper.
+- `string $name`: The attachment's name.
+- Returns `int`: The PDF's paper.
 
 ### lexbunker_add_mail()
 

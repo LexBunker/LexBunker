@@ -41,6 +41,9 @@ const LEXBUNKER_MAIL_BATCH = 25;
 /** What a message with no subject is called. */
 const LEXBUNKER_MAIL_NO_SUBJECT = '(no subject)';
 
+/** Seconds a message begun and not finished is left to the request that began it, before another may finish it: longer than a host lets a request run. */
+const LEXBUNKER_MAIL_BEGUN = 5 * MINUTE_IN_SECONDS;
+
 add_action( 'rest_api_init', 'lexbunker_register_mail_routes' );
 add_action( 'before_delete_post', 'lexbunker_forget_mail_files' );
 
@@ -216,10 +219,108 @@ function lexbunker_mail_paper( int $case_id, string $key ): int {
  */
 function lexbunker_mail_keys( int $case_id ): array {
 	$keys = array();
-	foreach ( lexbunker_paper_ids( $case_id, '_lexbunker_message_id' ) as $id ) {
+	foreach ( lexbunker_mail_whole( lexbunker_paper_ids( $case_id, '_lexbunker_message_id' ) ) as $id ) {
 		$keys[ (string) get_post_meta( $id, '_lexbunker_message_id', true ) ] = $id;
 	}
 	return $keys;
+}
+
+/**
+ * Which of some messages' papers are whole. A message's page of words is
+ * the last thing written when it is added (lexbunker_keep_message()), so a
+ * message that has its page has everything; one without it was begun by a
+ * request that ended before it was done. Such a message is not held: a
+ * search offers it, an update takes it for new, and adding it again
+ * finishes it.
+ *
+ * @param int[] $paper_ids The papers.
+ * @return list<int> Those that have their page, in the order given.
+ */
+function lexbunker_mail_whole( array $paper_ids ): array {
+	global $wpdb;
+	if ( ! $paper_ids ) {
+		return array();
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; asked once for all the messages, of what is being written as they are added.
+	$paged = $wpdb->get_col( $wpdb->prepare( 'SELECT g.paper_id FROM %i g INNER JOIN %i m ON m.post_id = g.paper_id AND m.meta_key = %s WHERE g.page = 1', lexbunker_pages_table(), $wpdb->postmeta, '_lexbunker_message_id' ) );
+	return array_values( array_intersect( array_map( 'intval', $paper_ids ), array_map( 'intval', $paged ) ) );
+}
+
+/**
+ * The paper a case has for a file of the site's own, by the file's path:
+ * the message or the PDF a request that ended early made for it, so that
+ * adding the message again finishes those papers and makes no second ones.
+ *
+ * @param int    $case_id The case.
+ * @param string $path    The file's path.
+ * @return int The paper; 0 when the case has none for it.
+ */
+function lexbunker_mail_paper_at( int $case_id, string $path ): int {
+	$ids = get_posts(
+		array(
+			'post_type'              => LEXBUNKER_PAPER,
+			'post_status'            => 'publish',
+			'posts_per_page'         => 1,
+			'orderby'                => 'ID',
+			'order'                  => 'ASC',
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+			'meta_key'               => '_lexbunker_path', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- one paper is looked for by its file, within one case's papers.
+			'meta_value'             => $path, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- as above.
+			'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- a case's papers are found by the case's term, which is what a taxonomy is for.
+				array(
+					'taxonomy' => LEXBUNKER_CASE,
+					'terms'    => $case_id,
+				),
+			),
+		)
+	);
+	return $ids ? (int) $ids[0] : 0;
+}
+
+/**
+ * The papers whose files are in one message's folder of the site's own:
+ * the message and the PDFs that came with it.
+ *
+ * @param string $folder The folder, as dirname() gives it for the message's file.
+ * @return list<int>
+ */
+function lexbunker_mail_papers_in( string $folder ): array {
+	global $wpdb;
+	if ( ! lexbunker_is_mail_file( $folder . '/' ) ) {
+		return array();
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- asked once, when a message is removed, of the papers kept in its own folder, which is named for the message alone.
+	return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT post_id FROM %i WHERE meta_key = %s AND meta_value LIKE %s ORDER BY post_id', $wpdb->postmeta, '_lexbunker_path', $wpdb->esc_like( $folder . '/' ) . '%' ) ) );
+}
+
+/**
+ * Reads a PDF the site kept with a message as a paper that knows the
+ * message and is titled as its sender named it. A paper the file already
+ * has, from a request that ended early, is the one read: what its pages
+ * were given stands, and no second paper is made.
+ *
+ * @param string $copy     The site's copy of the PDF.
+ * @param int    $case_id  The case.
+ * @param int    $paper_id The message's paper.
+ * @param string $name     The attachment's name.
+ * @return int The PDF's paper.
+ */
+function lexbunker_mail_pdf_paper( string $copy, int $case_id, int $paper_id, string $name ): int {
+	$had    = lexbunker_mail_paper_at( $case_id, $copy );
+	$pdf_id = lexbunker_import_paper( $copy, $case_id, $had, filesize( $copy ) . ':' . filemtime( $copy ), (bool) $had );
+	update_post_meta( $pdf_id, '_lexbunker_mail_of', $paper_id );
+	wp_update_post(
+		wp_slash(
+			array(
+				'ID'         => $pdf_id,
+				'post_title' => (string) preg_replace( '/\.pdf$/i', '', $name ),
+			)
+		)
+	);
+	return $pdf_id;
 }
 
 /**
@@ -307,17 +408,7 @@ function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array 
 		if ( '' === $copy ) {
 			continue;
 		}
-		$pdf_id = lexbunker_import_paper( $copy, $case_id, 0, filesize( $copy ) . ':' . filemtime( $copy ) );
-		update_post_meta( $pdf_id, '_lexbunker_mail_of', $paper_id );
-		wp_update_post(
-			wp_slash(
-				array(
-					'ID'         => $pdf_id,
-					'post_title' => (string) preg_replace( '/\.pdf$/i', '', $file['name'] ),
-				)
-			)
-		);
-		$stored[ $at ]['paper'] = $pdf_id;
+		$stored[ $at ]['paper'] = lexbunker_mail_pdf_paper( $copy, $case_id, $paper_id, $file['name'] );
 		$stored[ $at ]['state'] = 'kept';
 		$mended[]               = $file['name'];
 	}
@@ -443,9 +534,13 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
 	);
 	$key  = lexbunker_mime_key( $got['raw'], $got['key'] );
 	$held = lexbunker_mail_paper( $case_id, $key );
-	if ( $held ) {
+	if ( $held && lexbunker_mail_whole( array( $held ) ) ) {
 		lexbunker_mail_repair( $held, $case_id, $key, $read, $got );
 		return 0;
+	}
+	// Begun and not finished. A request may be at it still, and two must not write one message; one that changed nothing for this long has ended.
+	if ( $held && time() - (int) get_post_modified_time( 'U', true, $held ) < LEXBUNKER_MAIL_BEGUN ) {
+		return new WP_Error( 'lexbunker_mail_begun', __( 'The message is being added by another request, or one that ended early began it a moment ago. Add it again in a few minutes.', 'lexbunker' ), array( 'status' => 409 ) );
 	}
 	if ( lexbunker_mail_refused( lexbunker_mail_named( $got['raw'] ), array_merge( lexbunker_mail_never( $case_id ), $except ) ) ) {
 		return new WP_Error( 'lexbunker_mail_refused', __( 'The message names an address this case never takes mail from, so it was not added.', 'lexbunker' ), array( 'status' => 403 ) );
@@ -487,9 +582,11 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
 	$to     = lexbunker_mime_people( $read['headers']['to'] ?? '' );
 	$cc     = lexbunker_mime_people( $read['headers']['cc'] ?? '' );
 
-	$paper_id = wp_insert_post(
+	// A message begun before keeps its paper, and is written over from here as if it were new: its change is noted first, so no other request takes it up meanwhile.
+	$paper_id = ( $held ? 'wp_update_post' : 'wp_insert_post' )(
 		wp_slash(
 			array(
+				'ID'          => $held,
 				'post_type'   => LEXBUNKER_PAPER,
 				'post_status' => 'publish',
 				'post_title'  => $subject,
@@ -516,17 +613,7 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
 
 	// Each PDF is read as any PDF is, and knows the message it came with. Nothing on it numbers or dates it (lexbunker_is_mail_file()).
 	foreach ( $pdfs as $at => $copy ) {
-		$pdf_id = lexbunker_import_paper( $copy, $case_id, 0, filesize( $copy ) . ':' . filemtime( $copy ) );
-		update_post_meta( $pdf_id, '_lexbunker_mail_of', $paper_id );
-		wp_update_post(
-			wp_slash(
-				array(
-					'ID'         => $pdf_id,
-					'post_title' => (string) preg_replace( '/\.pdf$/i', '', $attachments[ $at ]['name'] ),
-				)
-			)
-		);
-		$attachments[ $at ]['paper'] = $pdf_id;
+		$attachments[ $at ]['paper'] = lexbunker_mail_pdf_paper( $copy, $case_id, $paper_id, $attachments[ $at ]['name'] );
 	}
 	update_post_meta( $paper_id, '_lexbunker_attachments', wp_slash( array_values( $attachments ) ) );
 
@@ -543,8 +630,9 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
 	if ( $attachments ) {
 		$lines[] = 'Attachments: ' . implode( ', ', array_map( static fn ( array $one ): string => $one['name'] . ( 'absent' === $one['state'] ? ' (not downloaded in Mail)' : '' ), $attachments ) );
 	}
+	// Written last: a message with its page is whole (lexbunker_mail_whole()).
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; nothing of it is kept in the cache, so there is nothing to clear.
-	$wpdb->insert(
+	$wpdb->replace(
 		lexbunker_pages_table(),
 		array(
 			'paper_id' => $paper_id,
@@ -572,6 +660,8 @@ function lexbunker_remove_mail( int $paper_id ) {
 	}
 	$removed = array();
 	$with    = array_filter( array_map( 'intval', array_column( lexbunker_mail_envelope( $paper_id )['attachments'], 'paper' ) ) );
+	// And any PDF a request that ended early read into the message's folder before the message knew of it.
+	$with = array_values( array_unique( array_merge( $with, array_diff( lexbunker_mail_papers_in( dirname( (string) get_post_meta( $paper_id, '_lexbunker_path', true ) ) ), array( $paper_id ) ) ) ) );
 	wp_defer_term_counting( true );
 	foreach ( array_merge( $with, array( $paper_id ) ) as $id ) {
 		// Deleted outright; lexbunker_forget_pages() takes its page and lexbunker_forget_mail_files() the copy kept.
