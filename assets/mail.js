@@ -95,6 +95,41 @@ mail.setAttribute( 'aria-describedby', about.id );
 /** The case the dialog was opened for, what was last found for it, and what to do once messages are added. */
 const open = { caseId: 0, asked: null, messages: [], onAdded: null };
 
+/** Whether Find, Add or Update is at work. One works at a time, and every button that would begin another reads this. */
+let working = false;
+/** How many times the dialog has been closed. Work begun before a close leaves the page alone after it: the dialog may be open again, for another case. */
+let closings = 0;
+
+/** Lets the buttons that begin work be pressed, or not while there is some. */
+const lock = () => {
+	find.disabled = kept.disabled = working;
+	update.disabled = working || keptLocked;
+	count();
+};
+
+/**
+ * Begins a piece of work: the buttons wait until end() is given what this
+ * returns. The case and what to tell of the papers added are kept as they
+ * are now, so that work which outlasts the dialog still goes to the case it
+ * was begun for; `left()` says the dialog has closed since.
+ *
+ * @return {{caseId: number, onAdded: Function|null, left: Function}}
+ */
+const begin = () => {
+	const at = closings;
+	working = true;
+	lock();
+	return { caseId: open.caseId, onAdded: open.onAdded, left: () => at !== closings };
+};
+
+/** Ends a piece of work, unless the dialog closed under it: closing ended it already. */
+const end = ( mine ) => {
+	if ( ! mine.left() ) {
+		working = false;
+		lock();
+	}
+};
+
 /** Writes the line under the list and says it aloud, a refusal at once. */
 const say = ( text, failed = false ) => {
 	note.textContent = text;
@@ -113,7 +148,7 @@ const count = () => {
 	const can = canAdd().length;
 	const n = ticked().length;
 	add.textContent = n ? `Add ${ plural( n, 'message', 'messages' ) }` : 'Add messages';
-	add.disabled = ! n;
+	add.disabled = ! n || working;
 	const some = `${ can === 1 ? 'the' : 'all' } ${ plural( can, 'message', 'messages' ) }`;
 	all.textContent = can ? ( n === can ? `Untick ${ some }` : `Tick ${ some } listed that can be added` ) : 'Tick all messages';
 	all.disabled = ! can;
@@ -216,18 +251,24 @@ const query = () =>
 
 asking.addEventListener( 'submit', async ( event ) => {
 	event.preventDefault();
-	find.disabled = true;
+	const mine = begin();
 	say( source.value.trim() ? 'Looking through the mailbox…' : 'Looking through Mail…' );
 	try {
 		open.mailbox = source.value.trim();
 		open.asked = { address: address.value.trim(), roles: ROLES.map( ( [ value ] ) => value ).filter( ( value, i ) => roleBoxes[ i ].checked ) };
-		show( await call( '/mail/find', {}, query() ) );
+		const answer = await call( '/mail/find', {}, query() );
+		// Closing forgets what was found, so an answer that comes after it is not listed.
+		if ( ! mine.left() ) {
+			show( answer );
+		}
 	} catch ( error ) {
-		found.replaceChildren();
-		count();
-		say( error.message, true );
+		if ( ! mine.left() ) {
+			found.replaceChildren();
+			count();
+			say( error.message, true );
+		}
 	}
-	find.disabled = false;
+	end( mine );
 } );
 
 found.addEventListener( 'change', count );
@@ -256,12 +297,15 @@ add.addEventListener( 'click', async () => {
 	// Mail numbers its messages; a message of an exported mailbox goes by a short name.
 	const ids = ticked().map( ( one ) => ( open.mailbox ? one.value : Number( one.value ) ) );
 	const tally = { added: 0, kept: 0, barred: 0, failed: [], papers: [] };
-	add.disabled = true;
-	find.disabled = true;
+	// The mailbox and the address are the ones the messages were found with, whatever the dialog holds by the time a later batch is sent.
+	const mailbox = open.mailbox || '';
+	const asked = open.asked;
+	const mine = begin();
 	try {
-		for ( let at = 0; at < ids.length; at += BATCH ) {
+		// A dialog closed while it adds sends no further batch: what is added is what was sent.
+		for ( let at = 0; at < ids.length && ! mine.left(); at += BATCH ) {
 			say( `Adding, ${ at.toLocaleString() } of ${ ids.length.toLocaleString() }…` );
-			const did = await call( '/mail/add', { method: 'POST', body: JSON.stringify( { case: open.caseId, ids: ids.slice( at, at + BATCH ), mailbox: open.mailbox || '', ...open.asked } ) } );
+			const did = await call( '/mail/add', { method: 'POST', body: JSON.stringify( { case: mine.caseId, ids: ids.slice( at, at + BATCH ), mailbox, ...asked } ) } );
 			tally.added += did.added.length;
 			tally.kept += did.kept;
 			tally.barred += did.refused;
@@ -269,15 +313,27 @@ add.addEventListener( 'click', async () => {
 			tally.papers.push( ...did.papers );
 		}
 	} catch ( error ) {
-		say( error.message, true );
+		if ( ! mine.left() ) {
+			say( error.message, true );
+		}
 	}
-	find.disabled = false;
+	// The dialog closed meanwhile: the case's list is told what was added, and the dialog, which may be open again for another case, is left as it is.
+	if ( mine.left() ) {
+		if ( tally.papers.length ) {
+			mine.onAdded?.( tally.papers );
+		}
+		return;
+	}
 	// What was added is in the case, so its rows say so; the list is asked for again, which also brings a failure's row back as it was.
 	if ( tally.added || tally.kept || tally.barred ) {
-		open.onAdded?.( tally.papers );
+		mine.onAdded?.( tally.papers );
 		try {
 			const said = note.classList.contains( 'is-failed' ) ? note.textContent : '';
-			show( await call( '/mail/find', {}, query() ) );
+			const answer = await call( '/mail/find', {}, query() );
+			if ( mine.left() ) {
+				return;
+			}
+			show( answer );
 			const lacking = tally.papers.filter( ( paper ) => paper.mail?.absent ).length;
 			say(
 				[
@@ -290,12 +346,15 @@ add.addEventListener( 'click', async () => {
 				!! said || tally.failed.length > 0
 			);
 		} catch ( error ) {
+			if ( mine.left() ) {
+				return;
+			}
 			say( error.message, true );
 		}
 	} else if ( tally.failed.length ) {
 		say( `${ plural( tally.failed.length, 'message', 'messages' ) } could not be added: ${ tally.failed[ 0 ].why }`, true );
 	}
-	count();
+	end( mine );
 } );
 
 /** One address's line of the result Update gives. */
@@ -322,47 +381,61 @@ const addFor = async ( caseId, one, mailbox, skip, onBatch ) => {
 update.addEventListener( 'click', async () => {
 	const tally = { added: 0, held: 0, left: 0, barred: 0, failed: [], papers: [], perAddress: [] };
 	// The kept addresses have an Update of their own, which waits for this one.
-	for ( const button of [ update, kept, add, find ] ) {
-		button.disabled = true;
-	}
+	const mine = begin();
+	const mailbox = source.value.trim();
+	const skip = quiet.checked;
 	try {
-		const { addresses } = await call( '/mail/saved', {}, `case=${ open.caseId }` );
+		// The automatic update adds the same mail, so this one waits for it: the two never add one message at once.
+		if ( automatic.running ) {
+			say( 'Waiting for the automatic update to end…' );
+			await automatic.turn;
+		}
+		const { addresses } = mine.left() ? { addresses: [] } : await call( '/mail/saved', {}, `case=${ mine.caseId }` );
 		for ( const [ at, one ] of addresses.entries() ) {
+			// A dialog closed while it updates begins no further address.
+			if ( mine.left() ) {
+				break;
+			}
 			let added = 0;
-			await addFor( open.caseId, one, source.value.trim(), quiet.checked, ( did ) => {
+			await addFor( mine.caseId, one, mailbox, skip, ( did ) => {
 				added += did.added;
 				tally.held += did.held + did.kept;
 				tally.left += did.left_out;
 				tally.barred += did.refused;
 				tally.failed.push( ...did.failed );
 				tally.papers.push( ...did.papers );
-				say( `Updating ${ at + 1 } of ${ plural( addresses.length, 'address', 'addresses' ) }, ${ added.toLocaleString() } added…` );
+				if ( ! mine.left() ) {
+					say( `Updating ${ at + 1 } of ${ plural( addresses.length, 'address', 'addresses' ) }, ${ added.toLocaleString() } added…` );
+				}
 			} );
 			tally.added += added;
 			tally.perAddress.push( [ one, added ] );
 		}
-		found.replaceChildren( ...( tally.perAddress.length ? tally.perAddress.map( ( [ one, added ] ) => updatedRow( one, added ) ) : [ el( 'p', { className: 'lexbunker-empty', textContent: 'No address is kept up to date for this case yet. Add one under Kept addresses.' } ) ] ) );
-		say(
-			tally.perAddress.length
-				? [
-					`Added ${ tally.added.toLocaleString() } new from ${ plural( tally.perAddress.length, 'address', 'addresses' ) }. Already in the case: ${ tally.held.toLocaleString() }.`,
-					tally.left ? `${ plural( tally.left, 'automated notice', 'automated notices' ) } left out.` : '',
-					tally.barred ? `${ plural( tally.barred, 'message', 'messages' ) } not added for naming an address this case never adds.` : '',
-					tally.failed.length ? `${ plural( tally.failed.length, 'message', 'messages' ) } could not be added: ${ tally.failed[ 0 ].why }` : '',
-				].filter( Boolean ).join( ' ' )
-				: '',
-			tally.failed.length > 0
-		);
+		// Closed meanwhile, the dialog is left as it is: it may be open again, for another case.
+		if ( ! mine.left() ) {
+			found.replaceChildren( ...( tally.perAddress.length ? tally.perAddress.map( ( [ one, added ] ) => updatedRow( one, added ) ) : [ el( 'p', { className: 'lexbunker-empty', textContent: 'No address is kept up to date for this case yet. Add one under Kept addresses.' } ) ] ) );
+			say(
+				tally.perAddress.length
+					? [
+						`Added ${ tally.added.toLocaleString() } new from ${ plural( tally.perAddress.length, 'address', 'addresses' ) }. Already in the case: ${ tally.held.toLocaleString() }.`,
+						tally.left ? `${ plural( tally.left, 'automated notice', 'automated notices' ) } left out.` : '',
+						tally.barred ? `${ plural( tally.barred, 'message', 'messages' ) } not added for naming an address this case never adds.` : '',
+						tally.failed.length ? `${ plural( tally.failed.length, 'message', 'messages' ) } could not be added: ${ tally.failed[ 0 ].why }` : '',
+					].filter( Boolean ).join( ' ' )
+					: '',
+				tally.failed.length > 0
+			);
+		}
 	} catch ( error ) {
-		say( error.message, true );
+		// Closed meanwhile, the dialog says nothing of it.
+		if ( ! mine.left() ) {
+			say( error.message, true );
+		}
 	}
 	if ( tally.papers.length ) {
-		open.onAdded?.( tally.papers );
+		mine.onAdded?.( tally.papers );
 	}
-	find.disabled = false;
-	update.disabled = false;
-	kept.disabled = false;
-	count();
+	end( mine );
 } );
 
 /* ---- The addresses kept up to date: a view of their own, in the place of everything that finds messages ---- */
@@ -567,7 +640,8 @@ let keptLocked = false;
 const lockKept = ( locked ) => {
 	keptLocked = locked;
 	keptRows.forEach( ( row ) => ( row.update.disabled = row.stop.disabled = locked ) );
-	keepAdd.disabled = update.disabled = locked;
+	keepAdd.disabled = locked;
+	update.disabled = locked || working;
 	updateAll.disabled = locked || ! keptRows.size;
 };
 
@@ -620,17 +694,18 @@ const updatedSaid = ( did ) => [
  * @param {string} one The address.
  * @return {Promise<Object>} What was done: `added`, `held`, `left`, `barred`, `failed` and, when the site refused, `refused`.
  */
-const updateRow = async ( one ) => {
+const updateRow = async ( one, mine ) => {
 	const row = keptRows.get( one );
 	const did = { added: 0, held: 0, left: 0, barred: 0, failed: [], papers: [], refused: '' };
 	const mailbox = source.value.trim();
+	const skip = keptQuiet.checked;
 	row.did.classList.remove( 'is-failed' );
 	row.did.textContent = mailbox ? 'Looking through the mailbox…' : 'Looking through Mail…';
 	// What was known is being found out again, so the row says only that.
 	row.state.hidden = true;
 	row.item.setAttribute( 'aria-busy', 'true' );
 	try {
-		await addFor( open.caseId, one, mailbox, keptQuiet.checked, ( batch ) => {
+		await addFor( mine.caseId, one, mailbox, skip, ( batch ) => {
 			did.added += batch.added;
 			did.held += batch.held + batch.kept;
 			did.left += batch.left_out;
@@ -638,7 +713,9 @@ const updateRow = async ( one ) => {
 			did.failed.push( ...batch.failed );
 			did.papers.push( ...batch.papers );
 			row.did.textContent = `Adding, ${ did.added.toLocaleString() } so far…`;
-			speakProgress( `${ one }: ${ row.did.textContent }` );
+			if ( ! mine.left() ) {
+				speakProgress( `${ one }: ${ row.did.textContent }` );
+			}
 		} );
 		row.did.textContent = updatedSaid( did );
 	} catch ( error ) {
@@ -649,7 +726,7 @@ const updateRow = async ( one ) => {
 	row.state.hidden = false;
 	row.item.removeAttribute( 'aria-busy' );
 	if ( did.papers.length ) {
-		open.onAdded?.( did.papers );
+		mine.onAdded?.( did.papers );
 	}
 	return did;
 };
@@ -659,16 +736,26 @@ const updateKeptRows = async ( addresses, before = '' ) => {
 	const sum = { added: 0, held: 0, left: 0, barred: 0, failed: [] };
 	// The buttons wait while it runs, and a disabled button gives up the keyboard; it is given back to the one that had it.
 	const starter = document.activeElement;
+	// The case it is for, kept as it is now: closed and opened again, the dialog may be another case's.
+	const at0 = closings;
+	const mine = { caseId: open.caseId, onAdded: open.onAdded, left: () => at0 !== closings };
 	lockKept( true );
 	if ( automatic.running ) {
 		say( 'Waiting for the automatic update to end…' );
 		await automatic.turn;
 	}
 	for ( const [ at, one ] of addresses.entries() ) {
+		// A dialog closed while it updates begins no further address, and its rows are no longer these.
+		if ( mine.left() || ! keptRows.has( one ) ) {
+			return;
+		}
 		if ( addresses.length > 1 ) {
 			say( `Updating ${ at + 1 } of ${ plural( addresses.length, 'address', 'addresses' ) }…` );
 		}
-		const did = await updateRow( one );
+		const did = await updateRow( one, mine );
+		if ( mine.left() ) {
+			return;
+		}
 		sum.added += did.added;
 		sum.held += did.held;
 		sum.left += did.left;
@@ -909,8 +996,12 @@ const runKept = async ( current, onAdded, onDone ) => {
 	}
 };
 
-// Closing forgets what was found: nothing of the mailbox stays in the page.
+// Closing forgets what was found: nothing of the mailbox stays in the page. Work under way is left to finish what it has sent, and the buttons are free for the next opening.
 mail.addEventListener( 'close', () => {
+	++closings;
+	working = false;
+	lockKept( false );
+	lock();
 	found.replaceChildren();
 	open.messages = [];
 	say( '' );

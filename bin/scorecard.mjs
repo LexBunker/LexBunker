@@ -2506,6 +2506,90 @@ const onScreen = async () => {
 			return ( await countNow() ) === '11 files' ? true : `With the added messages taken out again, the list counts "${ await countNow() }".`;
 		}, 'Mail' );
 
+		await explorer( 'mail-busy', 'While messages are being added no button of the Mail dialog begins other work, ticking another message does not offer to add again, and the messages go to the site once; closed meanwhile and opened for another case, the dialog is left as that case\'s when the answer comes', async () => {
+			await page.goto( `${ site }/`, { waitUntil: 'domcontentloaded' } );
+			await page.waitForSelector( '.lexbunker-row' );
+			await pick( 'Jane Q Roe v. John Q Public', 11 );
+			const first = await page.$eval( '.lexbunker-case', ( select ) => select.value );
+			// The site's answer to an adding is kept back until it is let go, so the page can be looked at while it waits; what was sent is written down.
+			await page.evaluate( () => {
+				const ask = window.fetch;
+				window.adding = { sent: [], letGo: null };
+				window.fetch = async ( url, options ) => {
+					const answer = await ask( url, options );
+					if ( /\/mail\/add/.test( decodeURIComponent( String( url ) ) ) ) {
+						window.adding.sent.push( JSON.parse( options.body ).case );
+						await new Promise( ( letGo ) => ( window.adding.letGo = letGo ) );
+					}
+					return answer;
+				};
+			} );
+			const buttons = () => page.evaluate( ( selector ) => {
+				const dialog = document.querySelector( selector );
+				const off = ( text ) => ( [ ...dialog.querySelectorAll( 'button' ) ].find( ( button ) => button.textContent.startsWith( text ) ).disabled ? 'waits' : 'can be pressed' );
+				return `Find ${ off( 'Find messages' ) }, Add ${ off( 'Add' ) }, Update ${ off( 'Update' ) }, Kept addresses ${ off( 'Kept addresses' ) }`;
+			}, mailDialog );
+			try {
+				await page.click( '.lexbunker-mail-open' );
+				await page.waitForSelector( `${ mailDialog }[open]` );
+				await page.keyboard.type( 'Sam@Poe-Law.example' );
+				await page.keyboard.press( 'Enter' );
+				await page.waitForFunction( ( selector ) => /^6 messages/.test( document.querySelector( `${ selector } .lexbunker-mail-note` ).textContent ), { timeout: STEP_MS }, mailDialog );
+				const tick = ( at ) => page.evaluate( ( selector, which ) => [ ...document.querySelectorAll( `${ selector } .lexbunker-found-row input:not(:disabled)` ) ][ which ].click(), mailDialog, at );
+				await tick( 4 );
+				await page.click( `${ mailDialog } .is-primary` );
+				await page.waitForFunction( () => window.adding.sent.length === 1 && window.adding.letGo, { timeout: STEP_MS } );
+				// Another message ticked while the first is added.
+				await tick( 3 );
+				const waiting = await buttons();
+				if ( waiting !== 'Find waits, Add waits, Update waits, Kept addresses waits' ) {
+					return `While a message is being added: ${ waiting }.`;
+				}
+				// Closed while it adds, and opened for another case.
+				await page.keyboard.press( 'Escape' );
+				await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, {}, mailDialog );
+				await page.evaluate( ( was ) => {
+					const select = document.querySelector( '.lexbunker-case' );
+					select.value = [ ...select.options ].find( ( option ) => option.value !== was ).value;
+					select.dispatchEvent( new Event( 'change' ) );
+				}, first );
+				await page.waitForFunction( ( was ) => document.querySelector( '.lexbunker-case' ).value !== was && document.querySelector( '.lexbunker-row' ), { timeout: STEP_MS }, first );
+				await quiet();
+				await page.click( '.lexbunker-mail-open' );
+				await page.waitForSelector( `${ mailDialog }[open]` );
+				await quiet();
+				const before = await page.evaluate( ( selector ) => document.querySelector( selector ).innerText, mailDialog );
+				await page.evaluate( () => window.adding.letGo() );
+				await quiet();
+				await pause( QUIET_MS );
+				const after = await page.evaluate( ( selector ) => document.querySelector( selector ).innerText, mailDialog );
+				const sent = await page.evaluate( () => window.adding.sent.join( ',' ) );
+				if ( sent !== first ) {
+					return `The adding was sent for the cases ${ sent }, where one sending for case ${ first } was wanted.`;
+				}
+				if ( after !== before || ( await buttons() ) !== 'Find can be pressed, Add waits, Update can be pressed, Kept addresses can be pressed' ) {
+					return `Opened for another case, the dialog changed when the first case's answer came, or its buttons wait (${ await buttons() }). It read: ${ after.replace( /\s+/g, ' ' ).slice( 0, 300 ) }`;
+				}
+				await page.keyboard.press( 'Escape' );
+				return true;
+			} finally {
+				// The case is left as it was found: the message added is taken out again.
+				await page.evaluate( async ( was ) => {
+					window.adding?.letGo?.();
+					const { rest, nonce } = window.lexbunker;
+					const mark = rest.includes( '?' ) ? '&' : '?';
+					const signed = { 'X-WP-Nonce': nonce };
+					const { papers } = await ( await fetch( `${ rest }/papers${ mark }case=${ was }`, { headers: signed } ) ).json();
+					for ( const paper of papers.filter( ( one ) => one.mail ) ) {
+						await fetch( `${ rest }/mail/${ paper.id }`, { method: 'DELETE', headers: signed } );
+					}
+				}, first ).catch( () => {} );
+				await page.goto( `${ site }/`, { waitUntil: 'domcontentloaded' } );
+				await page.waitForSelector( '.lexbunker-row' );
+				await pick( 'Jane Q Roe v. John Q Public', 11 );
+			}
+		}, 'Mail' );
+
 		/* ---- What an agent has read: the mark lit, the line beside it, and the list ---- */
 
 		await explorer( 'reads-screen', 'An answer given over MCP lights the mark\'s slots within one ask and writes what was read beside it; the slots are lit and still for someone who asked for less movement, go dark when the reading stops, and the line opens a named list whose page opens the paper at that page and which is cleared from inside it; what the screen itself reads lights nothing', async () => {
