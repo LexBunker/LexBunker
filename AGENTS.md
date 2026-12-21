@@ -35,8 +35,12 @@ accessibility assertion is never loosened to make a check pass.
 ```sh
 composer install && npm ci   # npm ci also turns on the pre-commit hook
 composer phpcs
-node bin/scorecard.mjs       # about six minutes; needs Node 24.18 or later
+node bin/scorecard.mjs       # about a quarter of an hour; needs Node 24.18 or later
 ```
+
+While working, `node bin/scorecard.mjs --only=host` (or `release`,
+`wordpress`, `screen`, or several with commas) runs a part of it; the whole
+scorecard is still run before a pull request.
 
 The pre-commit hook runs the privacy scan, its tests and the coding standard
 on the PHP being committed. After changing a comment the docs are written

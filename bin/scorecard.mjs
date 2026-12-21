@@ -25,6 +25,22 @@
  * into that site; Plugin Check is switched on for the check and off again
  * if it was off.
  *
+ * A run takes about a quarter of an hour, most of it on screen. One or more
+ * of its four parts can be run alone:
+ *
+ *   node bin/scorecard.mjs --only=host,release
+ *
+ *   host        the host's own readers and the coding standard; no WordPress
+ *   release     the release built, activated and given to Plugin Check
+ *   wordpress   bin/scorecard.php inside the throwaway WordPress
+ *   screen      the browser, the two accessibility scripts and feel.json;
+ *               it runs wordpress first, which leaves what the browser drives
+ *
+ * The checks on screen follow one another in one page, each from where the
+ * last left it, so no one of them runs alone. A run of parts prints its
+ * checks and leaves .scorecard/scorecard.json and the card as the last whole
+ * run wrote them.
+ *
  * A failing check's sentence says what is missing; the next round of work
  * takes the first one.
  */
@@ -43,6 +59,25 @@ import { buildRelease, SLUG } from './release.mjs';
 
 // Before the checks that come ahead of WordPress, so an old Node is told at once and not after they have run.
 requirePlaygroundNode();
+
+/** The parts a run can be narrowed to with --only. */
+const PARTS = [ 'host', 'release', 'wordpress', 'screen' ];
+/** The parts asked for, or null for all of them. Anything else on the command line stops the run, so a misspelt part is never a run of nothing. */
+const only = ( () => {
+	const asked = process.argv.slice( 2 );
+	if ( ! asked.length ) {
+		return null;
+	}
+	const named = 1 === asked.length && asked[ 0 ].startsWith( '--only=' ) ? asked[ 0 ].slice( '--only='.length ).split( ',' ) : [];
+	if ( ! named.length || named.some( ( part ) => ! PARTS.includes( part ) ) ) {
+		console.error( `Usage: node bin/scorecard.mjs [--only=<part>[,<part>]], where a part is one of ${ PARTS.join( ', ' ) }.` );
+		process.exit( 2 );
+	}
+	// The browser drives what the checks inside WordPress leave.
+	return PARTS.filter( ( part ) => named.includes( part ) || ( 'wordpress' === part && named.includes( 'screen' ) ) );
+} )();
+/** Whether this run has a part in it. */
+const runs = ( part ) => ! only || only.includes( part );
 
 const here = dirname( fileURLToPath( import.meta.url ) );
 const plugin = resolve( here, '..' );
@@ -183,15 +218,18 @@ function nativeChecks() {
 		? rows.map( ( [ status, id, name, detail ] ) => ( { id, group, name, status, detail } ) )
 		: [ { id: 'native', group, name: 'bin/check-native.php ran', status: 'fail', detail: 'It printed no checks.' } ];
 }
-const native = nativeChecks();
-// The federal docket sheet's reader, on all three shapes a PDF's text arrives in: bin/check-pacer.php prints one line per assertion.
-try {
-	execFileSync( 'php', [ resolve( here, 'check-pacer.php' ), resolve( cases, 'pacer/Docket Report.pdf' ) ], { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'ignore' ] } );
-	native.push( { id: 'native-docket', group: 'Reading a case', name: 'The federal docket sheet reads the same from every shape of its text', status: 'pass', detail: '' } );
-} catch ( e ) {
-	const failed = String( e.stdout || '' ).split( '\n' ).filter( ( line ) => line.startsWith( 'FAIL' ) );
-	native.push( { id: 'native-docket', group: 'Reading a case', name: 'The federal docket sheet reads the same from every shape of its text', status: failed.length ? 'fail' : 'todo', detail: failed.length ? failed[ 0 ].slice( 0, 200 ) : 'This machine has no php to run it.' } );
+/** The federal docket sheet's reader, on all three shapes a PDF's text arrives in: bin/check-pacer.php prints one line per assertion. */
+function docketCheck() {
+	const row = { id: 'native-docket', group: 'Reading a case', name: 'The federal docket sheet reads the same from every shape of its text' };
+	try {
+		execFileSync( 'php', [ resolve( here, 'check-pacer.php' ), resolve( cases, 'pacer/Docket Report.pdf' ) ], { encoding: 'utf8', stdio: [ 'ignore', 'pipe', 'ignore' ] } );
+		return { ...row, status: 'pass', detail: '' };
+	} catch ( e ) {
+		const failed = String( e.stdout || '' ).split( '\n' ).filter( ( line ) => line.startsWith( 'FAIL' ) );
+		return { ...row, status: failed.length ? 'fail' : 'todo', detail: failed.length ? failed[ 0 ].slice( 0, 200 ) : 'This machine has no php to run it.' };
+	}
 }
+const native = runs( 'host' ) ? [ ...nativeChecks(), docketCheck() ] : [];
 
 /** Whether a program is on this machine's path. */
 function has( program ) {
@@ -353,13 +391,14 @@ function pluginCheck( folder ) {
 	return { ...row, status: 'fail', detail: `${ errors } errors and ${ findings.length - errors } warnings. The first: ${ first.file }:${ first.line } ${ first.code }, ${ first.message }`.slice( 0, FINDING_LENGTH ) };
 }
 
-const standard = phpcsCheck();
-const release = releaseCheck();
-const pluginChecked = pluginCheck( release.folder );
+const standard = runs( 'host' ) ? phpcsCheck() : null;
+const release = runs( 'release' ) ? releaseCheck() : null;
+const pluginChecked = release && pluginCheck( release.folder );
 // The release's WordPress boots beside the main one and is asked for at the end.
-const releaseActive = releaseActivates( release.folder );
+const releaseActive = release && releaseActivates( release.folder );
 
-const wordpress = startWordPress( {
+// No WordPress boots for a run of parts that ask nothing of one.
+const wordpress = runs( 'wordpress' ) && startWordPress( {
 	plugin,
 	port,
 	out,
@@ -403,9 +442,13 @@ const wordpress = startWordPress( {
 } );
 const log = () => wordpress.log();
 const stop = () => {
-	wordpress.stop();
+	if ( wordpress ) {
+		wordpress.stop();
+	}
 	rmSync( cases, { recursive: true, force: true } );
-	writeFileSync( resolve( out, 'server.log' ), log() );
+	if ( wordpress ) {
+		writeFileSync( resolve( out, 'server.log' ), log() );
+	}
 };
 process.on( 'exit', stop );
 process.on( 'SIGINT', () => process.exit( 130 ) );
@@ -522,16 +565,8 @@ let readMs = null;
 const add = ( id, group, name, found ) =>
 	checks.push( { id, group, name, status: found === true ? 'pass' : 'fail', detail: found === true ? '' : String( found ) } );
 
-if ( ! ( await booted() ) ) {
-	add( 'boot', 'Install', 'A throwaway WordPress boots with the plugin', log().trim().split( '\n' ).slice( -6 ).join( ' ' ) );
-} else {
-	try {
-		checks.push( ...JSON.parse( readFileSync( resolve( out, 'wordpress.json' ), 'utf8' ) ) );
-	} catch ( e ) {
-		add( 'wordpress', 'Install', 'The checks inside WordPress ran', 'bin/scorecard.php wrote no answers: ' + log().trim().split( '\n' ).slice( -4 ).join( ' ' ) );
-	}
-	checks.push( ...native );
-
+/** The checks on screen: one browser on one page, each check from where the last left it, then the two accessibility scripts. */
+const onScreen = async () => {
 	const browser = await puppeteer.launch( { executablePath: chromePath(), headless: 'new' } );
 	let page;
 	const explorer = async ( id, name, test, group = 'File explorer' ) => {
@@ -2664,26 +2699,50 @@ if ( ! ( await booted() ) ) {
 	} finally {
 		await browser.close();
 	}
+};
+
+if ( ! wordpress ) {
+	checks.push( ...native );
+} else if ( ! ( await booted() ) ) {
+	add( 'boot', 'Install', 'A throwaway WordPress boots with the plugin', log().trim().split( '\n' ).slice( -6 ).join( ' ' ) );
+} else {
+	try {
+		checks.push( ...JSON.parse( readFileSync( resolve( out, 'wordpress.json' ), 'utf8' ) ) );
+	} catch ( e ) {
+		add( 'wordpress', 'Install', 'The checks inside WordPress ran', 'bin/scorecard.php wrote no answers: ' + log().trim().split( '\n' ).slice( -4 ).join( ' ' ) );
+	}
+	checks.push( ...native );
+	if ( runs( 'screen' ) ) {
+		await onScreen();
+	}
 }
 
 // What only an eye can judge. Rewritten by hand after looking at the screenshot each round.
-for ( const feel of JSON.parse( readFileSync( resolve( here, 'feel.json' ), 'utf8' ) ) ) {
+for ( const feel of runs( 'screen' ) ? JSON.parse( readFileSync( resolve( here, 'feel.json' ), 'utf8' ) ) : [] ) {
 	checks.push( { group: 'Feel, judged from the screen', ...feel } );
 }
 
-checks.push( standard, release.row, await releaseActive, pluginChecked );
+if ( standard ) {
+	checks.push( standard );
+}
+if ( release ) {
+	checks.push( release.row, await releaseActive, pluginChecked );
+}
 
 const passed = checks.filter( ( c ) => c.status === 'pass' ).length;
 let commit = '';
 try {
 	commit = execFileSync( 'git', [ 'rev-parse', '--short', 'HEAD' ], { cwd: plugin, encoding: 'utf8' } ).trim();
 } catch ( e ) {}
-writeFileSync( resolve( out, 'scorecard.json' ), JSON.stringify( { when: new Date().toISOString(), commit, passed, total: checks.length, readMs, checks }, null, '\t' ) );
+// The card is the whole scorecard, so a run of parts leaves the last one standing.
+if ( ! only ) {
+	writeFileSync( resolve( out, 'scorecard.json' ), JSON.stringify( { when: new Date().toISOString(), commit, passed, total: checks.length, readMs, checks }, null, '\t' ) );
 
-writeFileSync( resolve( out, 'index.html' ), cardPage( { when: new Date(), commit, passed, checks } ) );
+	writeFileSync( resolve( out, 'index.html' ), cardPage( { when: new Date(), commit, passed, checks } ) );
+}
 
 for ( const c of checks ) {
 	console.log( `${ c.status.padEnd( 4 ) }  ${ c.id.padEnd( 20 ) } ${ c.name }${ c.detail ? ' — ' + c.detail : '' }` );
 }
-console.log( `\n${ passed } of ${ checks.length } pass.${ readMs === null ? '' : ` The scanned page was read in ${ ( readMs / 1000 ).toFixed( 1 ) } s.` }` );
+console.log( `\n${ passed } of ${ checks.length } pass${ only ? ` in ${ only.join( ', ' ) }, a part of the scorecard` : '' }.${ readMs === null ? '' : ` The scanned page was read in ${ ( readMs / 1000 ).toFixed( 1 ) } s.` }` );
 process.exit( 0 );
