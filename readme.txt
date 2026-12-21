@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.2.3
+Stable tag: 0.2.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.2.4 =
+Fixes for work cut short: a message half added is finished when added again, a correction survives a reading that stops, and one bad PDF no longer holds up its folder.
+
 = 0.2.3 =
 The plugin's links and its security address are at lexbunker.org.
 
@@ -110,6 +113,13 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.2.4 =
+* A message whose adding ended early is offered again and finished, with no second copy of its PDFs.
+* A paper read again keeps a corrected page when the reading stops half way.
+* A PDF that ends two requests is set aside as not opened, so the rest of its folder is read.
+* The Mail dialog does one thing at a time, and work begun for one case never reaches another.
+* Smaller fixes where a late answer met a screen that had moved on.
 
 = 0.2.3 =
 * The plugin's page, its author's page and the address for security reports are at lexbunker.org.

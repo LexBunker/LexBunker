@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.4
+
+- A message whose adding ended early, while a PDF that came with it was read or before its words were written, was held with neither and never added again. It is now held only once its words are written: until then a search offers it, an update takes it for new, and adding it again finishes it on the paper it has, with no second paper for a PDF already read. A message begun less than five minutes ago is left to the request that began it. Messages left this way by earlier versions are mended the same way.
+- A paper read again had its pages deleted and then written one at a time, so a request that ended in between lost a correction on a page not yet written. Each page is now written over the one it replaces.
+- A PDF that ends the request reading it, by outlasting what the host allows, was offered first on every request, and its folder was never finished. After ending two requests it is recorded as not opened, the rest of the folder is read, and it is tried again when the folder is next listed.
+- The Mail dialog does one piece of work at a time: ticking a message while others are added no longer offers to add again, and Find, Add and Update wait for one another. Work keeps the case it was begun for, and a dialog closed meanwhile is left as it is when the answer comes.
+- A second press of Next in the words pane no longer skips a page. A folder being added is the only one opened or added. A password made for a "Connect an agent" dialog since closed is not shown in it. A failed ask for the pages to read is said, where it was taken for none to read. A paper opened while a message is removed stays open.
+- An attached PDF the site could not write its copy of is recorded as that (`failed`), where it was recorded as a file that is not a PDF; it is still kept when the message is added again.
+- `node bin/scorecard.mjs --only=host,release,wordpress,screen` runs one or more parts of the scorecard.
+
 ## 0.2.3
 
 - The plugin's page, its author's page, the homepage an update's details give and the address security reports go to are at lexbunker.org.
