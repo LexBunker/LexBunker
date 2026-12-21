@@ -253,11 +253,24 @@ const focusFolder = ( option ) => {
 	( option || folders ).focus( { preventScroll: ! option } );
 };
 
+/** Whether a folder is being added. Until it is, no other folder is opened or added: the one shown is the one being read. */
+let addingFolder = false;
+/** How many folders have been asked for, so that an answer for one no longer wanted is told from the last. */
+let folderAsks = 0;
+
 const openFolder = async ( path ) => {
+	if ( addingFolder ) {
+		return;
+	}
+	const mine = ++folderAsks;
 	chooserNote.textContent = '';
+	let here;
 	try {
-		state.folder = await call( '/folders', {}, `in=${ encodeURIComponent( path ) }` );
+		here = await call( '/folders', {}, `in=${ encodeURIComponent( path ) }` );
 	} catch ( error ) {
+		if ( mine !== folderAsks ) {
+			return;
+		}
 		// The folder remembered from last time may be gone; home is always there.
 		if ( path && ! state.folder ) {
 			return openFolder( '' );
@@ -265,7 +278,11 @@ const openFolder = async ( path ) => {
 		fail( chooserNote, error.message );
 		return;
 	}
-	const here = state.folder;
+	// Another folder was pressed since: this one's answer, though it came later, is not the one shown.
+	if ( mine !== folderAsks ) {
+		return;
+	}
+	state.folder = here;
 	keep( LAST_FOLDER_KEY, here.path );
 
 	// Each part of the path is a way back up.
@@ -302,7 +319,7 @@ const openFolder = async ( path ) => {
 	}
 	folders.scrollTop = 0;
 	chooserGo.textContent = here.pdfs ? `Add this folder · ${ plural( here.pdfs, 'PDF', 'PDFs' ) }` : 'Add this folder';
-	chooserGo.disabled = ! here.pdfs;
+	chooserGo.disabled = ! here.pdfs || addingFolder;
 	// The folder that was pressed is gone from the page, so the keyboard goes to the first of the ones now listed, and what was opened is said.
 	focusFolder( folderOptions()[ 0 ] );
 	speak( `${ name }: ${ plural( here.folders.length, 'folder', 'folders' ) }, ${ plural( here.pdfs, 'PDF', 'PDFs' ) } here` );
@@ -613,6 +630,10 @@ const choose = ( index, at = 1 ) => {
 		viewer.hidden = true;
 		showMessage( id, api.canMail, openPaper, removedMail, correctedPages );
 	} else {
+		// Words open on another paper are that paper's: they are kept and closed before this one is shown, as they are before a message.
+		if ( state.open && state.open.id !== id ) {
+			closeWords();
+		}
 		hideMessage();
 		viewer.hidden = false;
 		showPage( id, page );
@@ -642,15 +663,21 @@ const correctedPages = ( ids ) => state.papers.filter( ( paper ) => ids.includes
 /** A message was taken out of the case: its row and those of its PDFs leave the list, and the reader empties. */
 const removedMail = ( ids ) => {
 	state.papers = state.papers.filter( ( paper ) => ! ids.includes( paper.id ) );
-	closePaper();
+	// A paper opened while the message was being removed is not one of those removed: it stays open and chosen, and the keyboard stays where the person has it.
+	const other = state.open && ! ids.includes( state.open.id ) ? state.open.id : 0;
+	if ( ! other ) {
+		closePaper();
+	}
 	if ( state.query ) {
 		loadPapers();
 	} else {
 		state.rows = state.papers;
 		drawRows();
-		mark( -1 );
+		mark( other ? state.rows.findIndex( ( row ) => row.id === other ) : -1 );
 	}
-	list.focus( { preventScroll: true } );
+	if ( ! other ) {
+		list.focus( { preventScroll: true } );
+	}
 	// With a search open the list is asked for again, and says its own count.
 	speak( state.query ? MAIL_REMOVED : `${ MAIL_REMOVED } ${ count.textContent }` );
 };
@@ -1064,9 +1091,14 @@ const keepMailCurrent = () => {
 
 chooser.querySelector( 'form' ).addEventListener( 'submit', async ( event ) => {
 	event.preventDefault();
+	if ( addingFolder ) {
+		return;
+	}
+	addingFolder = true;
 	chooserGo.disabled = true;
 	const done = await addFolder( state.folder.path, chooserNote );
-	chooserGo.disabled = false;
+	addingFolder = false;
+	chooserGo.disabled = ! state.folder.pdfs;
 	if ( done ) {
 		chooser.close();
 		// On the new case's papers, not back on the menu.

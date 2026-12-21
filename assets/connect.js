@@ -102,17 +102,35 @@ const makePassword = async () => {
 	return made.password;
 };
 
+/** Whether a password is being made. One at a time: each removes the ones made before it, so two at once would each remove the other's. */
+let making = false;
+/** How many times the dialog has been closed, so that a password made for a dialog since closed is not shown in it. */
+let closings = 0;
+
 make.addEventListener( 'click', async () => {
+	const at = closings;
+	making = true;
 	make.disabled = true;
 	say( '' );
+	let password;
 	try {
-		box.value = settings( await makePassword() );
+		password = await makePassword();
 	} catch ( error ) {
+		making = false;
 		make.disabled = false;
-		make.focus( { preventScroll: true } );
-		say( error.message, true );
+		if ( at === closings ) {
+			make.focus( { preventScroll: true } );
+			say( error.message, true );
+		}
 		return;
 	}
+	making = false;
+	// Closed meanwhile: the settings are forgotten as closing forgets them, and the button is there for the next visit, whose password removes this one.
+	if ( at !== closings ) {
+		make.disabled = false;
+		return;
+	}
+	box.value = settings( password );
 	make.hidden = true;
 	box.hidden = false;
 	box.scrollTop = 0;
@@ -135,10 +153,12 @@ copy.addEventListener( 'click', async () => {
 
 // Closing forgets the settings: the next visit starts with the button again.
 connect.addEventListener( 'close', () => {
+	++closings;
 	box.value = '';
 	box.hidden = true;
 	make.hidden = false;
-	make.disabled = false;
+	// A password still being made keeps the button waiting until it is.
+	make.disabled = making;
 	where.classList.add( 'is-away' );
 	copy.classList.add( 'is-away' );
 	say( '' );

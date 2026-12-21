@@ -131,15 +131,28 @@ const save = () => {
 	return line;
 };
 
+/** Whether a page is being turned to. */
+let turning = false;
+
 /** Another of the paper's pages, once this one is kept. */
 const turn = async ( by ) => {
+	// One turn at a time: a second press while the page is being kept would turn again when it is, past a page or past the last.
+	if ( turning ) {
+		return;
+	}
 	const session = open;
-	if ( ( await save() ) && session === open ) {
-		open.at += by;
-		show();
-		// The keyboard stays in the box, so the page it now holds is said.
-		speak( heading.textContent );
-		box.focus( { preventScroll: true } );
+	turning = true;
+	try {
+		const to = open.at + by;
+		if ( ( await save() ) && session === open && to >= 0 && to < open.pages.length ) {
+			open.at = to;
+			show();
+			// The keyboard stays in the box, so the page it now holds is said.
+			speak( heading.textContent );
+			box.focus( { preventScroll: true } );
+		}
+	} finally {
+		turning = false;
 	}
 };
 

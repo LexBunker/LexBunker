@@ -81,7 +81,10 @@ export function readAgain( onPaper ) {
 		}
 		document.removeEventListener( 'keydown', onKey );
 		reading = false;
-		unread = halt ? Math.max( 0, unread - done ) : 0;
+		// Another paper opened meanwhile has a count of its own, which this reading says nothing of.
+		if ( paper === id ) {
+			unread = halt ? Math.max( 0, unread - done ) : 0;
+		}
 		speak( halt ? `Stopped after ${ pages( done ) }` : `Read ${ pages( done ) }` );
 		draw();
 	};
@@ -93,7 +96,12 @@ export function readAgain( onPaper ) {
 		try {
 			todo = await pagesToRead( id );
 		} catch ( error ) {
-			todo = [];
+			// Not asked is not the same as nothing to read: the button stays as it was, to be pressed again.
+			asking = false;
+			if ( paper === id ) {
+				speak( error.message, true );
+			}
+			return;
 		}
 		asking = false;
 		if ( paper !== id ) {
