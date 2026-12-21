@@ -18,7 +18,7 @@ Why an attachment is listed and not kept, in plain words; empty for one
 that was kept as a paper. A name ending in .pdf in any case of letter is
 kept when its bytes are a PDF: it is the bytes that decide.
 
-- `string $state`: The attachment's state: `kept`, `listed` or `absent`.
+- `string $state`: The attachment's state: `kept`, `listed`, `absent` or `failed` (the LEXBUNKER_ATTACHED_ constants in includes/mail.php).
 - `string $name`: Its file name.
 
 ### lexbunker_mail_attachment_rows()

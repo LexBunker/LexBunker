@@ -196,7 +196,7 @@ function lexbunker_mail_extract( int $case_id, string $folder, array $who = arra
 		}
 		// What the message was added without: named by Mail's index, never downloaded, and so in no copy the site has.
 		foreach ( $paper['mail']['attachments'] as $one ) {
-			if ( 'absent' === $one['state'] ) {
+			if ( LEXBUNKER_ATTACHED_ABSENT === $one['state'] ) {
 				$rows[] = array(
 					'name'  => $one['name'],
 					'error' => __( 'Mail had not downloaded this attachment when the message was added. Open the message in Mail so it downloads, then add the message again.', 'lexbunker' ),
@@ -340,7 +340,7 @@ function lexbunker_mail_section( array $paper, string $raw ): array {
 	$head[] = 'Date: ' . ( $sent ? $sent->format( 'D, j M Y H:i:s O' ) : '' );
 	$head[] = 'Subject: ' . $paper['title'];
 	if ( $mail['attachments'] ) {
-		$head[] = 'Attachments: ' . implode( ', ', array_map( static fn ( array $one ): string => $one['name'] . ( 'absent' === $one['state'] ? ' (not downloaded in Mail)' : '' ), $mail['attachments'] ) );
+		$head[] = 'Attachments: ' . implode( ', ', array_map( static fn ( array $one ): string => $one['name'] . ( LEXBUNKER_ATTACHED_ABSENT === $one['state'] ? ' (not downloaded in Mail)' : '' ), $mail['attachments'] ) );
 	}
 	return array(
 		'title' => ( $sent ? $sent->format( 'Y-m-d H:i' ) . ' ' : '' ) . $paper['title'],

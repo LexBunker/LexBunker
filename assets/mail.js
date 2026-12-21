@@ -977,7 +977,7 @@ const attachedPapers = ( read ) => read.attachments.map( ( one ) => one.paper ).
 
 /** One attachment as the view lists it: a PDF the case holds opens as a paper; anything else is named, with why it is not here. */
 const attachment = ( one ) => {
-	const why = { listed: 'not a PDF, so not kept', absent: 'not downloaded in Mail when this was added', kept: 'could not be kept' }[ one.state ];
+	const why = { listed: 'not a PDF, so not kept', absent: 'not downloaded in Mail when this was added', kept: 'could not be kept', failed: 'could not be kept' }[ one.state ];
 	return el( 'li', {}, one.paper
 		? [ el( 'button', { className: 'lexbunker-message-link', type: 'button', textContent: one.name, onclick: () => shown.onPdf?.( one.paper ) } ) ]
 		: [ one.name, el( 'small', { textContent: ` ${ why }` } ) ] );

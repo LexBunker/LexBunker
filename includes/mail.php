@@ -38,6 +38,18 @@ const LEXBUNKER_MAIL_KEY = 'lexbunker_mail_folder_key';
 /** Messages one request may add: each is read, written and its PDFs opened, which takes a moment. */
 const LEXBUNKER_MAIL_BATCH = 25;
 
+/** A file attached to a message that was kept as a paper of its own, being a PDF: one of the states a message's paper keeps for each attachment (`state` in `_lexbunker_attachments`). Not to be taken for `on_disk`, which says how much of a message Mail itself holds. */
+const LEXBUNKER_ATTACHED_KEPT = 'kept';
+
+/** An attached file that is only named, being something other than a PDF. */
+const LEXBUNKER_ATTACHED_LISTED = 'listed';
+
+/** An attached file that was not there to keep, Mail not having downloaded it; kept when the message is added again once Mail has it (lexbunker_mail_repair()). */
+const LEXBUNKER_ATTACHED_ABSENT = 'absent';
+
+/** An attached PDF the site could not write its copy of; kept when the message is added again and it can (lexbunker_mail_repair()). */
+const LEXBUNKER_ATTACHED_FAILED = 'failed';
+
 /** What a message with no subject is called. */
 const LEXBUNKER_MAIL_NO_SUBJECT = '(no subject)';
 
@@ -127,7 +139,8 @@ function lexbunker_is_mail_file( string $path ): bool {
  * @return array{from: array{name: string, address: string}, to: list<array{name: string, address: string}>, cc: list<array{name: string, address: string}>, sent: string, attachments: list<array{name: string, paper: int, state: string}>, absent: int}
  *         `sent` is the moment it was sent, as yyyy-mm-ddThh:mm:ss with its distance from UTC, on the mail clock; an
  *         attachment's `state` is `kept` (a PDF, read as a paper of its own, `paper`), `listed` (some other file, named
- *         and not kept) or `absent` (Mail had not downloaded it); `absent` counts the last.
+ *         and not kept), `absent` (Mail had not downloaded it) or `failed` (a PDF the site could not write its copy
+ *         of); `absent` counts the absent ones.
  */
 function lexbunker_mail_envelope( int $paper_id ): array {
 	$list = static fn ( string $key ): array => array_values( array_filter( (array) get_post_meta( $paper_id, $key, true ), 'is_array' ) );
@@ -401,7 +414,7 @@ function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array 
 	$mended = array();
 	foreach ( lexbunker_mail_files( $read, $got ) as $at => $file ) {
 		$had = $stored[ $at ] ?? null;
-		if ( ! $had || 'kept' === $had['state'] || $had['name'] !== $file['name'] || 'kept' !== lexbunker_mail_file_state( $file ) ) {
+		if ( ! $had || LEXBUNKER_ATTACHED_KEPT === $had['state'] || $had['name'] !== $file['name'] || LEXBUNKER_ATTACHED_KEPT !== lexbunker_mail_file_state( $file ) ) {
 			continue;
 		}
 		$copy = lexbunker_mail_keep_pdf( $file, $kept, $short, $at );
@@ -409,13 +422,13 @@ function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array 
 			continue;
 		}
 		$stored[ $at ]['paper'] = lexbunker_mail_pdf_paper( $copy, $case_id, $paper_id, $file['name'] );
-		$stored[ $at ]['state'] = 'kept';
+		$stored[ $at ]['state'] = LEXBUNKER_ATTACHED_KEPT;
 		$mended[]               = $file['name'];
 	}
 	if ( ! $mended ) {
 		return;
 	}
-	$absent = count( array_filter( $stored, static fn ( array $one ): bool => 'absent' === $one['state'] ) );
+	$absent = count( array_filter( $stored, static fn ( array $one ): bool => LEXBUNKER_ATTACHED_ABSENT === $one['state'] ) );
 	update_post_meta( $paper_id, '_lexbunker_attachments', wp_slash( array_values( $stored ) ) );
 	update_post_meta( $paper_id, '_lexbunker_partial', $absent );
 	// The page no longer says the attachments were not downloaded.
@@ -482,14 +495,14 @@ function lexbunker_mail_files( array $read, array $got ): array {
  * Whether an attachment from lexbunker_mail_files() is to be kept as a paper.
  *
  * @param array $file The attachment.
- * @return string `kept` for a PDF to keep, `absent` when Mail has no file, else `listed`.
+ * @return string One of the LEXBUNKER_ATTACHED_ states: `kept` for a PDF to keep, `absent` when Mail has no file, else `listed`.
  */
 function lexbunker_mail_file_state( array $file ): string {
 	if ( ! isset( $file['bytes'] ) && '' === $file['file'] ) {
-		return 'absent';
+		return LEXBUNKER_ATTACHED_ABSENT;
 	}
 	$is_pdf = isset( $file['bytes'] ) ? false !== strpos( substr( $file['bytes'], 0, LEXBUNKER_PDF_HEADER_REACH ), '%PDF-' ) : lexbunker_is_pdf( $file['file'] );
-	return $is_pdf ? 'kept' : 'listed';
+	return $is_pdf ? LEXBUNKER_ATTACHED_KEPT : LEXBUNKER_ATTACHED_LISTED;
 }
 
 /**
@@ -564,12 +577,12 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
 	$pdfs        = array();
 	foreach ( $files as $at => $file ) {
 		$state = lexbunker_mail_file_state( $file );
-		if ( 'kept' === $state ) {
+		if ( LEXBUNKER_ATTACHED_KEPT === $state ) {
 			$copy = lexbunker_mail_keep_pdf( $file, $kept, $short, $at );
 			if ( '' !== $copy ) {
 				$pdfs[ $at ] = $copy;
 			} else {
-				$state = 'listed';
+				$state = LEXBUNKER_ATTACHED_FAILED;
 			}
 		}
 		$attachments[ $at ] = array(
@@ -578,7 +591,7 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
 			'state' => $state,
 		);
 	}
-	$absent = count( array_filter( $attachments, static fn ( array $one ): bool => 'absent' === $one['state'] ) );
+	$absent = count( array_filter( $attachments, static fn ( array $one ): bool => LEXBUNKER_ATTACHED_ABSENT === $one['state'] ) );
 	$to     = lexbunker_mime_people( $read['headers']['to'] ?? '' );
 	$cc     = lexbunker_mime_people( $read['headers']['cc'] ?? '' );
 
@@ -628,7 +641,7 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
 	$lines[] = 'Date: ' . ( '' !== trim( (string) ( $read['headers']['date'] ?? '' ) ) ? trim( $read['headers']['date'] ) : $sent->format( 'D, j M Y H:i:s O' ) );
 	$lines[] = 'Subject: ' . $subject;
 	if ( $attachments ) {
-		$lines[] = 'Attachments: ' . implode( ', ', array_map( static fn ( array $one ): string => $one['name'] . ( 'absent' === $one['state'] ? ' (not downloaded in Mail)' : '' ), $attachments ) );
+		$lines[] = 'Attachments: ' . implode( ', ', array_map( static fn ( array $one ): string => $one['name'] . ( LEXBUNKER_ATTACHED_ABSENT === $one['state'] ? ' (not downloaded in Mail)' : '' ), $attachments ) );
 	}
 	// Written last: a message with its page is whole (lexbunker_mail_whole()).
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; nothing of it is kept in the cache, so there is nothing to clear.

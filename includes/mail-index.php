@@ -16,17 +16,17 @@ defined( 'ABSPATH' ) || exit;
  * that was kept as a paper. A name ending in .pdf in any case of letter is
  * kept when its bytes are a PDF: it is the bytes that decide.
  *
- * @param string $state The attachment's state: `kept`, `listed` or `absent`.
+ * @param string $state The attachment's state: `kept`, `listed`, `absent` or `failed` (the LEXBUNKER_ATTACHED_ constants in includes/mail.php).
  * @param string $name  Its file name.
  */
 function lexbunker_mail_not_stored_why( string $state, string $name ): string {
-	if ( 'absent' === $state ) {
+	if ( LEXBUNKER_ATTACHED_ABSENT === $state ) {
 		return 'not downloaded in Mail when this message was added, so the file itself is not in the case';
 	}
-	if ( 'listed' === $state ) {
+	if ( LEXBUNKER_ATTACHED_LISTED === $state ) {
 		return preg_match( '/\.pdf$/i', $name ) ? 'named as a PDF but its bytes are not a PDF, so it was not kept' : 'not a PDF, so it was not kept; only its name is listed';
 	}
-	return 'kept' === $state ? '' : 'could not be kept';
+	return LEXBUNKER_ATTACHED_KEPT === $state ? '' : 'could not be kept';
 }
 
 /**

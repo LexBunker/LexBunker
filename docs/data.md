@@ -66,7 +66,7 @@ Kept as the post type `lexbunker_paper` (`LEXBUNKER_PAPER`), labelled "Papers". 
 | `_lexbunker_sent` | string | Only on a mail message: the moment it was sent, as yyyy-mm-ddThh:mm:ss with its distance from UTC, on the mail clock (`lexbunker_mail_zone()`). Its day is the day the message is listed and cited on. |
 | `_lexbunker_message_id` | string | Only on a mail message: its Message-ID, without the angle brackets, which is how the same message found again is known to be in the case already. |
 | `_lexbunker_headers` | object | Only on a mail message added after these were kept: `bcc`, who it was blind-copied to, each a `name` and an `address`; `in_reply_to`, the Message-ID it answers; `references`, the Message-IDs of the conversation before it; and `automated`, whether a machine sent it. |
-| `_lexbunker_attachments` | array | Only on a mail message: what was attached, each with its `name`, its `state` (`kept`, a PDF read as a paper of its own; `listed`, another kind of file, named and not kept; `absent`, one Mail had not downloaded) and, when kept, the id of its `paper`. |
+| `_lexbunker_attachments` | array | Only on a mail message: what was attached, each with its `name`, its `state` (`kept`, a PDF read as a paper of its own; `listed`, another kind of file, named and not kept; `absent`, one Mail had not downloaded; `failed`, a PDF the site could not write its copy of) and, when kept, the id of its `paper`. |
 | `_lexbunker_partial` | integer | Only on a mail message: how many of its attachments Mail had not downloaded when the message was added; 0 for a message that came whole. |
 | `_lexbunker_mail_of` | integer | Only on a PDF that came attached to a mail message: the id of the message's paper. |
 

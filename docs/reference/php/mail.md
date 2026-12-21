@@ -45,6 +45,38 @@ const LEXBUNKER_MAIL_BATCH = 25;
 
 Messages one request may add: each is read, written and its PDFs opened, which takes a moment.
 
+### LEXBUNKER_ATTACHED_KEPT
+
+```php
+const LEXBUNKER_ATTACHED_KEPT = 'kept';
+```
+
+A file attached to a message that was kept as a paper of its own, being a PDF: one of the states a message's paper keeps for each attachment (`state` in `_lexbunker_attachments`). Not to be taken for `on_disk`, which says how much of a message Mail itself holds.
+
+### LEXBUNKER_ATTACHED_LISTED
+
+```php
+const LEXBUNKER_ATTACHED_LISTED = 'listed';
+```
+
+An attached file that is only named, being something other than a PDF.
+
+### LEXBUNKER_ATTACHED_ABSENT
+
+```php
+const LEXBUNKER_ATTACHED_ABSENT = 'absent';
+```
+
+An attached file that was not there to keep, Mail not having downloaded it; kept when the message is added again once Mail has it (lexbunker_mail_repair()).
+
+### LEXBUNKER_ATTACHED_FAILED
+
+```php
+const LEXBUNKER_ATTACHED_FAILED = 'failed';
+```
+
+An attached PDF the site could not write its copy of; kept when the message is added again and it can (lexbunker_mail_repair()).
+
 ### LEXBUNKER_MAIL_NO_SUBJECT
 
 ```php
@@ -132,7 +164,7 @@ function lexbunker_mail_envelope( int $paper_id ): array
 What a message kept in a case says of itself, from what was kept with it.
 
 - `int $paper_id`: The message's paper.
-- Returns `array{from: array{name: string, address: string}, to: list<array{name: string, address: string}>, cc: list<array{name: string, address: string}>, sent: string, attachments: list<array{name: string, paper: int, state: string}>, absent: int}`: `sent` is the moment it was sent, as yyyy-mm-ddThh:mm:ss with its distance from UTC, on the mail clock; an attachment's `state` is `kept` (a PDF, read as a paper of its own, `paper`), `listed` (some other file, named and not kept) or `absent` (Mail had not downloaded it); `absent` counts the last.
+- Returns `array{from: array{name: string, address: string}, to: list<array{name: string, address: string}>, cc: list<array{name: string, address: string}>, sent: string, attachments: list<array{name: string, paper: int, state: string}>, absent: int}`: `sent` is the moment it was sent, as yyyy-mm-ddThh:mm:ss with its distance from UTC, on the mail clock; an attachment's `state` is `kept` (a PDF, read as a paper of its own, `paper`), `listed` (some other file, named and not kept), `absent` (Mail had not downloaded it) or `failed` (a PDF the site could not write its copy of); `absent` counts the absent ones.
 
 ### lexbunker_mail_cite()
 
@@ -302,7 +334,7 @@ function lexbunker_mail_file_state( array $file ): string
 Whether an attachment from lexbunker_mail_files() is to be kept as a paper.
 
 - `array $file`: The attachment.
-- Returns `string`: `kept` for a PDF to keep, `absent` when Mail has no file, else `listed`.
+- Returns `string`: One of the LEXBUNKER_ATTACHED_ states: `kept` for a PDF to keep, `absent` when Mail has no file, else `listed`.
 
 ### lexbunker_mail_keep_pdf()
 

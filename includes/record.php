@@ -299,7 +299,7 @@ function lexbunker_paper_meta(): array {
 		),
 		'_lexbunker_attachments' => array(
 			'type'        => 'array',
-			'description' => 'Only on a mail message: what was attached, each with its `name`, its `state` (`kept`, a PDF read as a paper of its own; `listed`, another kind of file, named and not kept; `absent`, one Mail had not downloaded) and, when kept, the id of its `paper`.',
+			'description' => 'Only on a mail message: what was attached, each with its `name`, its `state` (`kept`, a PDF read as a paper of its own; `listed`, another kind of file, named and not kept; `absent`, one Mail had not downloaded; `failed`, a PDF the site could not write its copy of) and, when kept, the id of its `paper`.',
 		),
 		'_lexbunker_partial'     => array(
 			'type'        => 'integer',
