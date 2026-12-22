@@ -1661,6 +1661,7 @@ const onScreen = async () => {
 			return row ? { name: row.ariaLabel || '', at: row.ariaRowIndex, of: document.querySelector( '.lexbunker-list' ).ariaRowCount } : { name: '', missing: id || 'no row' };
 		} );
 		const frameTitle = () => page.$eval( '.lexbunker-viewer', ( frame ) => frame.title );
+		const dialogName = async ( selector ) => ( await tree( selector ) )[ 0 ];
 		const MORE = '.lexbunker-more';
 		const chooserDialog = '.lexbunker-dialog:not(.lexbunker-connect)';
 		const still = await places( behind );
@@ -1849,6 +1850,8 @@ const onScreen = async () => {
 		} );
 
 		await reaching( 'keys-add', 'By keys alone: "Add a case…" opens a named dialog on the folder list, the path and each folder say what they are, opening a folder says what it holds, and the added case takes the keyboard to its papers', async () => {
+			// Forward, round the end of the page to its start: back from the reader's line lies the PDF viewer's own toolbar.
+			await pressTo( 'Tab', onSelector, MORE );
 			await page.keyboard.press( 'Enter' );
 			await pressTo( 'ArrowDown', onText, 'Add a case…' );
 			const opening = await spokenSo();
