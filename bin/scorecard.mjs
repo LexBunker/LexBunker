@@ -1661,12 +1661,10 @@ const onScreen = async () => {
 			return row ? { name: row.ariaLabel || '', at: row.ariaRowIndex, of: document.querySelector( '.lexbunker-list' ).ariaRowCount } : { name: '', missing: id || 'no row' };
 		} );
 		const frameTitle = () => page.$eval( '.lexbunker-viewer', ( frame ) => frame.title );
-		const dialogName = async ( selector ) => ( await tree( selector ) )[ 0 ];
 		const MORE = '.lexbunker-more';
-		const chooserDialog = '.lexbunker-dialog:not(.lexbunker-connect)';
 		const still = await places( behind );
 
-		// What a screen reader finds on the screen, search by keys, and the Connect and Help dialogs by keys are checked by tests/screen/keys.spec.mjs, as the More menu is there too; it is also checked below, because the words' check begins where it leaves the list.
+		// What a screen reader finds on the screen, search by keys, the Connect, Help and Add a case dialogs by keys, and a failure said at once are checked by tests/screen/keys.spec.mjs, as the More menu is there too; it is also checked below, because the words' check begins where it leaves the list.
 
 		await reaching( 'keys-chosen', `In a case of ${ LARGE_PAPERS.toLocaleString( 'en-US' ) } papers, the row the list names to a screen reader stays in the page, in its place, however far the list is scrolled from it`, async () => {
 			await pick( 'Large v. Case', LARGE_PAPERS );
@@ -1847,85 +1845,6 @@ const onScreen = async () => {
 			await pressTo( 'Tab', onText, 'Check the words', VIEWER_PRESSES );
 			await on( 'Tabbed back to the reader\'s line', 'Check the words' );
 			return true;
-		} );
-
-		await reaching( 'keys-add', 'By keys alone: "Add a case…" opens a named dialog on the folder list, the path and each folder say what they are, opening a folder says what it holds, and the added case takes the keyboard to its papers', async () => {
-			// Forward, round the end of the page to its start: back from the reader's line lies the PDF viewer's own toolbar.
-			await pressTo( 'Tab', onSelector, MORE );
-			await page.keyboard.press( 'Enter' );
-			await pressTo( 'ArrowDown', onText, 'Add a case…' );
-			const opening = await spokenSo();
-			await page.keyboard.press( 'Enter' );
-			await page.waitForSelector( `${ chooserDialog }[open]` );
-			const named = await dialogName( chooserDialog );
-			if ( named.role !== 'dialog' || named.name !== 'Add a case' ) {
-				return `The dialog is a ${ named.role } named "${ named.name }".`;
-			}
-			await hears( opening, / folders?, [\d,]+ PDFs? here$/ );
-			await on( 'With the chooser open', /^Folders in |, folder$/ );
-			// Up the path to the folder the made-up cases are in.
-			const up = await spokenSo();
-			await pressTo( 'Shift+Tab', onText, 'cases' );
-			await on( 'Shift+Tabbed to the path', 'cases' );
-			await page.keyboard.press( 'Enter' );
-			await hears( up, /^cases: \d+ folders, 0 PDFs here$/ );
-			const first = await on( 'With "cases" opened from the path', /, folder$/ );
-			const path = await page.$eval( '.lexbunker-crumbs', ( crumbs ) => crumbs.ariaLabel );
-			const listed = ( await tree( '.lexbunker-folders' ) );
-			if ( path !== 'You are in: Computer, cases' || first.role !== 'button' || listed[ 0 ].role !== 'list' || listed[ 0 ].name !== 'Folders in cases' || ! listed.some( ( node ) => node.role === 'button' && node.name === 'nyscef, 11 PDFs, folder' ) ) {
-				return `The path says "${ path }"; the keyboard is on a ${ first.role }; the folders are a ${ listed[ 0 ].role } named "${ listed[ 0 ].name }" holding: ${ listed.filter( ( node ) => node.role === 'button' ).map( ( node ) => node.name ).join( ' | ' ) }.`;
-			}
-			if ( ( await places( behind ) ) !== still ) {
-				return `The dialog moved the screen: ${ still } became ${ await places( behind ) }.`;
-			}
-			const into = await spokenSo();
-			await pressTo( 'ArrowDown', ( name ) => document.activeElement.ariaLabel?.startsWith( name ), 'forgotten' );
-			await on( 'Arrowed down the folders', 'forgotten, 8 PDFs, folder' );
-			await page.keyboard.press( 'Enter' );
-			await hears( into, /^forgotten: 0 folders, 8 PDFs here$/ );
-			await on( 'With a folder that holds no folders open', 'Folders in forgotten' );
-			await pressTo( 'Tab', onSelector, `${ chooserDialog } .is-primary` );
-			await on( 'Tabbed to the button', 'Add this folder · 8 PDFs' );
-			const adding = await spokenSo();
-			await page.keyboard.press( 'Enter' );
-			await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open && document.querySelectorAll( '.lexbunker-row' ).length === 8, { timeout: STEP_MS }, chooserDialog );
-			await on( 'With the case added', 'Papers' );
-			await hears( adding, /^The folder has been read\.$/ );
-			const said = await spoken( adding );
-			const heading = await page.evaluate( () => [ document.querySelector( 'h1.lexbunker-hidden' ).textContent, document.querySelector( '.lexbunker-case' ).selectedOptions[ 0 ].textContent ] );
-			if ( ! said.includes( '8 files' ) || ! said.some( ( line ) => line.startsWith( 'Reading the folder' ) ) || said.filter( ( line ) => line.startsWith( 'Reading the folder' ) ).length > 2 ) {
-				return `While the case was added and read, this was said: ${ said.join( ' | ' ) }.`;
-			}
-			if ( ! heading[ 0 ] || heading[ 0 ] !== heading[ 1 ] ) {
-				return `The page's heading is "${ heading[ 0 ] }" and the open case is "${ heading[ 1 ] }".`;
-			}
-			return ( await places( behind ) ) === still ? true : `Adding the case moved the screen: ${ still } became ${ await places( behind ) }.`;
-		} );
-
-		await reaching( 'keys-failure', 'A failure is said at once: a folder that cannot be opened interrupts with the reason', async () => {
-			const from = await spokenSo();
-			// The site refuses the next folder asked for, as it does a folder that has gone.
-			await page.setRequestInterception( true );
-			const refuse = ( request ) => ( /lexbunker\/v1\/folders/.test( decodeURIComponent( request.url() ) )
-				? request.respond( { status: 404, contentType: 'application/json', body: JSON.stringify( { message: 'That folder cannot be opened.' } ) } )
-				: request.continue() );
-			page.on( 'request', refuse );
-			try {
-				await pressTo( 'Shift+Tab', onSelector, MORE );
-				await page.keyboard.press( 'Enter' );
-				await pressTo( 'ArrowDown', onText, 'Add a case…' );
-				await page.keyboard.press( 'Enter' );
-				await page.waitForFunction( ( at ) => window.spoken.slice( at ).some( ( one ) => one.urgent ), { timeout: STEP_MS }, from );
-			} finally {
-				page.off( 'request', refuse );
-				await page.setRequestInterception( false );
-			}
-			const urgent = await page.evaluate( ( at ) => window.spoken.slice( at ).filter( ( one ) => one.urgent ).map( ( one ) => one.text ), from );
-			await on( 'With the refusal showing' );
-			await page.keyboard.press( 'Escape' );
-			await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, {}, chooserDialog );
-			await on( 'After Escape', 'More' );
-			return urgent.join( ' | ' ) === 'That folder cannot be opened.' ? true : `Said at once: ${ urgent.join( ' | ' ) || 'nothing' }.`;
 		} );
 
 		await explorer( 'reread-waiting', 'A paper read before that waits for an updated reader says it is being read again and that its words can be searched, in its row, its name and the line under the list; none says "not read", and the end is said as papers read again', async () => {

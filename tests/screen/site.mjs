@@ -95,12 +95,20 @@ export const test = base.extend( {
 		} );
 	},
 
-	/** Adds a made-up folder to the site as a case of this test's own and reads it: given the folder's name in bin/lib/generated-case.mjs, answers with the case's id. The page must be signed in. */
-	addCase: async ( { page, site }, use, testInfo ) => {
+	/** Copies a made-up folder beside the others, under a name no other test has, and answers with that name: a folder of this test's own for the site to be shown. */
+	copyFolder: async ( { site }, use, testInfo ) => {
 		let made = 0;
-		await use( async ( folder ) => {
+		await use( ( folder ) => {
 			const name = `${ folder }-${ testInfo.workerIndex }-${ testInfo.testId.replace( /\W/g, '' ) }-${ testInfo.retry }-${ ++made }`;
 			cpSync( resolve( site.cases, folder ), resolve( site.cases, name ), { recursive: true } );
+			return name;
+		} );
+	},
+
+	/** Adds a made-up folder to the site as a case of this test's own and reads it: given the folder's name in bin/lib/generated-case.mjs, answers with the case's id. The page must be signed in. */
+	addCase: async ( { page, copyFolder }, use ) => {
+		await use( async ( folder ) => {
+			const name = copyFolder( folder );
 			return page.evaluate( async ( at ) => {
 				const { rest, nonce } = window.lexbunker;
 				const ask = async ( path, body ) => {
