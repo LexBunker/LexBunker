@@ -621,7 +621,6 @@ const onScreen = async () => {
 		await page.type( '#user_login', SIGN_IN.user );
 		await page.type( '#user_pass', SIGN_IN.password );
 		await Promise.all( [ page.waitForNavigation( { waitUntil: 'domcontentloaded' } ), page.click( '#wp-submit' ) ] );
-		const rows = () => page.$$eval( '.lexbunker-row', ( nodes ) => nodes.map( ( n ) => n.innerText.replace( /\s+/g, ' ' ) ) );
 		// Chooses a case and waits for its list: the line under it counts `files`, and rows are drawn.
 		const pick = async ( label, files ) => {
 			await page.evaluate( ( wanted ) => {
@@ -915,64 +914,8 @@ const onScreen = async () => {
 			}
 		} );
 
-		await explorer( 'explorer-lists', "Lists a case's files in the court's order", async () => {
-			const listed = await rows();
-			if ( errors.length ) {
-				return 'Script error: ' + errors[ 0 ];
-			}
-			if ( listed.length !== 11 ) {
-				return `Expected 11 files, the screen lists ${ listed.length }.`;
-			}
-			return /^5 2024-05-20 DECISION \+ ORDER ON MOTION/.test( listed[ 4 ] ) ? true : `The fifth row reads "${ listed[ 4 ] }".`;
-		} );
+		// The list in the court's order, the arrow keys, the fit of the window, a paper opened by a click and a search are checked by tests/screen/list.spec.mjs.
 
-		await explorer( 'explorer-keys', 'The arrow keys walk the list without a click first', async () => {
-			// As on a page just opened: the keyboard on nothing. The dialog that closed above left it on the More button, where the down arrow opens the menu.
-			await page.evaluate( () => document.activeElement.blur() );
-			await page.keyboard.press( 'ArrowDown' );
-			await page.keyboard.press( 'ArrowDown' );
-			await page.keyboard.press( 'ArrowDown' );
-			await page.keyboard.press( 'ArrowUp' );
-			const chosen = await page.$eval( '.lexbunker-row.is-chosen .lexbunker-no', ( n ) => n.textContent ).catch( () => 'none' );
-			return chosen === '2' ? true : `Down three times and up once chose paper ${ chosen }, not 2.`;
-		} );
-
-		await explorer( 'explorer-fits', `Fits a ${ WINDOW.width }×${ WINDOW.height } window with no page scroll`, async () => {
-			const over = await page.evaluate( () => {
-				const doc = document.scrollingElement;
-				// The element reaching furthest right, to name what to fix.
-				let widest = null;
-				for ( const node of document.querySelectorAll( '#lexbunker *' ) ) {
-					if ( ! widest || node.getBoundingClientRect().right > widest.getBoundingClientRect().right ) {
-						widest = node;
-					}
-				}
-				return { x: doc.scrollWidth - window.innerWidth, y: doc.scrollHeight - window.innerHeight, widest: `${ widest.tagName.toLowerCase() }.${ widest.className }` };
-			} );
-			return over.x <= 0 && over.y <= 0 ? true : `The page overflows ${ Math.max( 0, over.x ) }px sideways (furthest right: ${ over.widest }) and ${ Math.max( 0, over.y ) }px down.`;
-		} );
-
-		await explorer( 'explorer-opens', 'Opens the PDF beside the list on one click', async () => {
-			await page.click( '.lexbunker-row:nth-child(5)' );
-			const src = await page.$eval( '.lexbunker-viewer', ( frame ) => frame.src );
-			if ( ! src.includes( '/file/' ) ) {
-				return 'Choosing a row set no file in the reader.';
-			}
-			const type = await page.evaluate( async ( url ) => ( await fetch( url ) ).headers.get( 'content-type' ), src );
-			return type === 'application/pdf' ? true : `The file came back as ${ type }.`;
-		} );
-
-		await explorer( 'explorer-searches', 'Search shows the passage and opens the PDF at its page', async () => {
-			await page.type( '.lexbunker-search', 'temporary custody granted' );
-			await page.waitForSelector( '.lexbunker-hit' );
-			const hits = await rows();
-			if ( ! hits.some( ( hit ) => hit.includes( 'NYSCEF Doc. No. 5 at 1' ) && hit.includes( 'ORDERED that the motion' ) ) ) {
-				return `The hits read: ${ hits.join( ' | ' ).slice( 0, 160 ) }`;
-			}
-			await page.click( '.lexbunker-hit' );
-			const src = await page.$eval( '.lexbunker-viewer', ( frame ) => frame.src );
-			return /#page=\d+/.test( src ) ? true : 'The reader was not sent to the page.';
-		} );
 		await page.screenshot( { path: resolve( out, 'explorer.png' ) } );
 
 		await explorer( 'explorer-add', 'A case is added by opening its folder, with nothing typed', async () => {
