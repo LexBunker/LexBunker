@@ -2,7 +2,7 @@
  * The list of a case's papers and the reader beside it, by the mouse and the
  * arrow keys: the made-up New York case, opened afresh for each test.
  */
-import { test, expect, STEP_MS } from './site.mjs';
+import { test, expect, STEP_MS, picture } from './site.mjs';
 
 /** The rows of the list, each as its text. */
 const rows = ( page ) => page.$$eval( '.lexbunker-row', ( nodes ) => nodes.map( ( n ) => n.innerText.replace( /\s+/g, ' ' ) ) );
@@ -53,6 +53,7 @@ test( 'Search shows the passage and opens the PDF at its page', async ( { page, 
 	await page.locator( '.lexbunker-search' ).pressSequentially( 'temporary custody granted' );
 	await page.waitForSelector( '.lexbunker-hit', { timeout: STEP_MS } );
 	const hits = await rows( page );
+	await picture( page, 'explorer' );
 	expect( hits.some( ( hit ) => hit.includes( 'NYSCEF Doc. No. 5 at 1' ) && hit.includes( 'ORDERED that the motion' ) ), `The hits read: ${ hits.join( ' | ' ).slice( 0, 160 ) }` ).toBe( true );
 	await page.click( '.lexbunker-hit' );
 	await page.waitForFunction( () => /#page=\d+/.test( document.querySelector( '.lexbunker-viewer' ).src ), undefined, { timeout: STEP_MS } );

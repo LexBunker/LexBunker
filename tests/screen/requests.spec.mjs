@@ -1,8 +1,5 @@
 /**
  * What the screen asks of the site, counted, and how the site serves a PDF.
- *
- * The scorecard still counts what choosing a paper costs (click-one-request,
- * click-kept) until its walk no longer needs the paper those leave open.
  */
 import { test, expect, STEP_MS } from './site.mjs';
 
