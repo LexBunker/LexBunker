@@ -126,10 +126,6 @@ const BRIDGE_MS = 3 * 60 * 1000;
 const ONLINE_MS = 5000;
 /** A query that turns application passwords off for one page load, in the throwaway WordPress only: the blueprint writes the few lines that listen for it. */
 const PASSWORDS_OFF = 'scorecard-passwords=off';
-/** Milliseconds between two lines of progress said aloud of one kind of work, as assets/speak.js keeps them apart. */
-const PROGRESS_PAUSE_MS = 10000;
-/** In a page's address, with a case's id: that case's papers are marked as read by an older reader before the page is made. */
-const OLDER_READER = 'scorecard-older-reader';
 /** The throwaway WordPress's administrator, as Playground makes one. */
 const SIGN_IN = { user: 'admin', password: 'password' };
 /** The programs bin/check-native.php needs on this machine. */
@@ -419,12 +415,6 @@ const wordpress = runs( 'wordpress' ) && startWordPress( {
 			step: 'writeFile',
 			path: '/wordpress/wp-content/mu-plugins/scorecard-import-box.php',
 			data: `<?php add_filter( 'lexbunker_import_box', static fn () => 0 );`,
-		},
-		// A page asked for with this in its address has every paper of the case it names marked as read by an older reader, as an update leaves them: once the plugin has registered what a paper is, which it does after these lines are read.
-		{
-			step: 'writeFile',
-			path: '/wordpress/wp-content/mu-plugins/scorecard-older-reader.php',
-			data: `<?php add_action( 'wp_loaded', static function () { foreach ( isset( $_GET['${ OLDER_READER }'] ) ? lexbunker_paper_ids( (int) $_GET['${ OLDER_READER }'] ) : array() as $id ) { update_post_meta( $id, '_lexbunker_reader', 'older' ); } } );`,
 		},
 		// Mail is looked for in the made-up store bin/scorecard.php wrote, never on this machine, and its days are told on one clock wherever the checks run.
 		{
@@ -1100,55 +1090,7 @@ const onScreen = async () => {
 			return ! others.length && ! sent.length ? true : `The second choosing was sent ${ sent.map( ( answer ) => `${ answer.status } ${ decodeURIComponent( answer.url.slice( site.length ) ) }` ).join( ', ' ) || 'nothing' } and also asked for ${ others.join( ', ' ) || 'nothing' }.`.slice( 0, 300 );
 		} );
 
-		await explorer( 'search-one-request', 'A search is one request, and clearing it asks for nothing', async () => {
-			const from = answered.length;
-			await page.$eval( '.lexbunker-search', ( input ) => {
-				input.value = 'temporary custody';
-				input.dispatchEvent( new Event( 'input' ) );
-			} );
-			await page.waitForSelector( '.lexbunker-hit', { timeout: STEP_MS } );
-			await quiet();
-			const made = since( from );
-			if ( made.length !== 1 || ! /[?&]q=temporary custody/.test( made[ 0 ] ) ) {
-				return `The search made ${ made.length } requests: ${ made.join( ', ' ).slice( 0, 240 ) }`;
-			}
-			const cleared = answered.length;
-			await page.$eval( '.lexbunker-search', ( input ) => {
-				input.value = '';
-				input.dispatchEvent( new Event( 'input' ) );
-			} );
-			await page.waitForFunction( () => ! document.querySelector( '.lexbunker-hit' ) && document.querySelectorAll( '.lexbunker-row' ).length === 11, { timeout: STEP_MS } );
-			await quiet();
-			return since( cleared ).length ? `Clearing the search asked for ${ since( cleared ).join( ', ' ).slice( 0, 240 ) }` : true;
-		} );
-
-		await explorer( 'file-range', 'A PDF is served in the byte ranges a viewer asks for: 206 with those bytes, and 416 for bytes the file does not hold', async () => {
-			const got = await page.evaluate( async ( url ) => {
-				const ask = async ( range ) => {
-					const response = await fetch( url, { cache: 'no-store', headers: range ? { Range: range } : {} } );
-					return { status: response.status, range: response.headers.get( 'content-range' ), accepts: response.headers.get( 'accept-ranges' ), kept: response.headers.get( 'cache-control' ), tag: response.headers.get( 'etag' ), bytes: [ ...new Uint8Array( await response.arrayBuffer() ) ].join( ' ' ) };
-				};
-				const whole = await ask( '' );
-				const all = whole.bytes.split( ' ' );
-				const size = all.length;
-				const unchanged = await fetch( url, { cache: 'no-store', headers: { 'If-None-Match': whole.tag } } );
-				return { whole, size, all, middle: await ask( 'bytes=10-29' ), tail: await ask( 'bytes=-7' ), rest: await ask( `bytes=${ size - 5 }-` ), past: await ask( `bytes=${ size }-` ), unchanged: unchanged.status };
-			}, site + third );
-			const { whole, size, all } = got;
-			if ( whole.status !== 200 || whole.accepts !== 'bytes' || ! /private/.test( whole.kept || '' ) || ! whole.tag || got.unchanged !== 304 ) {
-				return `The whole file came back ${ whole.status } with Accept-Ranges "${ whole.accepts }", Cache-Control "${ whole.kept }" and ETag ${ whole.tag }; asked again with that ETag it came back ${ got.unchanged }.`;
-			}
-			const wrong = [
-				[ 'bytes=10-29', got.middle, 10, 29 ],
-				[ 'bytes=-7', got.tail, size - 7, size - 1 ],
-				[ `bytes=${ size - 5 }-`, got.rest, size - 5, size - 1 ],
-			].filter( ( [ , part, first, last ] ) => part.status !== 206 || part.range !== `bytes ${ first }-${ last }/${ size }` || part.bytes !== all.slice( first, last + 1 ).join( ' ' ) );
-			if ( wrong.length ) {
-				const [ asked1, part ] = wrong[ 0 ];
-				return `"${ asked1 }" of a ${ size }-byte file came back ${ part.status } with Content-Range "${ part.range }" and ${ part.bytes ? part.bytes.split( ' ' ).length : 0 } bytes${ part.status === 206 ? ', not the bytes asked for' : '' }.`;
-			}
-			return got.past.status === 416 && got.past.range === `bytes */${ size }` ? true : `Bytes past the end came back ${ got.past.status } with Content-Range "${ got.past.range }".`;
-		} );
+		// That a search is one request, and how a PDF is served in byte ranges, are checked by tests/screen/requests.spec.mjs.
 
 		await explorer( 'explorer-large', `A case of ${ LARGE_PAPERS.toLocaleString( 'en-US' ) } papers keeps at most ${ MAX_ROW_NODES } rows in the page, and its last paper is reached by scrolling and by the arrow keys`, async () => {
 			const start = Date.now();
@@ -1790,73 +1732,7 @@ const onScreen = async () => {
 			return true;
 		} );
 
-		await explorer( 'reread-waiting', 'A paper read before that waits for an updated reader says it is being read again and that its words can be searched, in its row, its name and the line under the list; none says "not read", and the end is said as papers read again', async () => {
-			const fresh = await browser.newPage();
-			try {
-				await fresh.setViewport( { ...WINDOW, deviceScaleFactor: 1 } );
-				// What the page says aloud, written down from before anything is drawn.
-				await fresh.evaluateOnNewDocument( () => {
-					window.spoken = [];
-					new MutationObserver( ( changes ) => {
-						for ( const change of changes ) {
-							for ( const node of change.addedNodes ) {
-								if ( ( node.nodeType === 1 ? node : node.parentElement )?.closest( '[role="alert"], [role="status"]' ) && node.textContent ) {
-									window.spoken.push( node.textContent );
-								}
-							}
-						}
-					} ).observe( document, { childList: true, subtree: true } );
-				} );
-				await fresh.goto( `${ site }/`, { waitUntil: 'domcontentloaded' } );
-				await fresh.waitForSelector( '.lexbunker-row' );
-				// The New York case, whichever case the page opened on.
-				const caseId = String( await fresh.evaluate( async () => ( await ( await fetch( `${ window.lexbunker.rest }/cases`, { headers: { 'X-WP-Nonce': window.lexbunker.nonce } } ) ).json() ).find( ( one ) => /\/nyscef$/.test( one.folder ) ).id ) );
-				// Every request to read a paper again is kept from the site until the screen has been looked at with every paper still waiting.
-				const held = [];
-				let holding = true;
-				await fresh.setRequestInterception( true );
-				fresh.on( 'request', ( request ) => {
-					if ( holding && request.method() === 'POST' && decodeURIComponent( request.url() ).includes( '/lexbunker/v1/import/read' ) ) {
-						held.push( request );
-						return;
-					}
-					request.continue();
-				} );
-				const began = Date.now();
-				await fresh.goto( `${ site }/?${ OLDER_READER }=${ caseId }`, { waitUntil: 'domcontentloaded' } );
-				await fresh.waitForSelector( '.lexbunker-row' );
-				await fresh.select( '.lexbunker-case', caseId );
-				await fresh.waitForFunction( () => [ ...document.querySelectorAll( '.lexbunker-flag' ) ].some( ( flag ) => flag.textContent === 'rereading' ), { timeout: STEP_MS } );
-				const until = Date.now() + STEP_MS;
-				while ( ! held.length && Date.now() < until ) {
-					await pause( 50 );
-				}
-				const waiting = await fresh.evaluate( () => {
-					const rows = [ ...document.querySelectorAll( '.lexbunker-row:not(.is-mail)' ) ];
-					const flags = rows.map( ( row ) => row.querySelector( '.lexbunker-flag' )?.textContent || '' );
-					return {
-						rows: rows.length,
-						again: flags.filter( ( flag ) => flag === 'rereading' ).length,
-						unread: flags.filter( ( flag ) => flag === 'not read' ).length,
-						name: rows.find( ( row ) => row.querySelector( '.lexbunker-flag' )?.textContent === 'rereading' )?.ariaLabel || '',
-						line: document.querySelector( '.lexbunker-reading' ).textContent,
-					};
-				} );
-				const hit = await fresh.evaluate( async ( id ) => ( await ( await fetch( `${ window.lexbunker.rest }/papers${ window.lexbunker.rest.includes( '?' ) ? '&' : '?' }case=${ id }&q=custody`, { headers: { 'X-WP-Nonce': window.lexbunker.nonce } } ) ).json() ).passages.length, caseId );
-				holding = false;
-				await Promise.all( held.map( ( request ) => request.continue() ) );
-				if ( ! waiting.again || waiting.unread || ! /, read, and being read again after an update; its words can be searched meanwhile$/.test( waiting.name ) || ! /^Rereading after an update/.test( waiting.line ) || ! hit ) {
-					return `While they wait, ${ waiting.again } of ${ waiting.rows } rows are flagged "rereading" and ${ waiting.unread } "not read"; one is said as "${ waiting.name }"; the line reads "${ waiting.line }"; a search finds ${ hit } pages.`;
-				}
-				await fresh.waitForFunction( () => ! document.querySelector( '.lexbunker-reading' ).textContent && ! [ ...document.querySelectorAll( '.lexbunker-flag' ) ].some( ( flag ) => flag.textContent === 'rereading' ), { timeout: OCR_WAIT_MS } );
-				const said = await fresh.evaluate( () => window.spoken );
-				// Progress is said as it starts and then only every so often, not once a paper: the first line, and one more for each pause the reading outlasted.
-				const progress = said.filter( ( one ) => /^Rereading after an update/.test( one ) ).length;
-				return said.filter( ( one ) => one === 'The papers have been read again.' ).length === 1 && ! said.includes( 'The folder has been read.' ) && progress >= 1 && progress <= 1 + Math.ceil( ( Date.now() - began ) / PROGRESS_PAUSE_MS ) ? true : `Said while the papers were read again: ${ said.join( ' | ' ) || 'nothing' }.`;
-			} finally {
-				await fresh.close();
-			}
-		}, 'Reading a case' );
+		// What the screen shows and says while papers are read again after an update is checked by tests/screen/reread.spec.mjs.
 
 		await reaching( 'contrast', `Every colour token meets WCAG AAA in the light theme and the dark: text ${ TEXT_CONTRAST }:1, controls and focus ${ PART_CONTRAST }:1`, async () => {
 			const { under } = contrastCheck();

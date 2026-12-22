@@ -21,8 +21,8 @@ from here.
   `docs.mjs` writes `docs/`; `pii-scan.mjs` is the privacy scan.
 - `tests/screen/`: the tests of the screen that run alone or side by side,
   with Playwright Test: each has a case of its own in a throwaway WordPress.
-  The Mail dialog's, what an agent has read, the list's and most of the
-  keyboard's are here; the scorecard's other checks of the screen move here in time.
+  The Mail dialog's, what an agent has read, the list's, what a search asks
+  for, papers read again and most of the keyboard's are here; the scorecard's other checks of the screen move here in time.
 - `docs/`: written from the comments in the code by `node bin/docs.mjs`,
   except `docs/accessibility.md`, which is the standard and is written by hand.
 

@@ -28,6 +28,8 @@ export const STEP_MS = 60 * 1000;
 const QUIET_MS = 750;
 const QUIET_WAIT_MS = 30 * 1000;
 const SIGN_IN = { user: 'admin', password: 'password' };
+/** A page asked for with this in its address, set to a case's id, has every paper of that case marked as read by an older reader, as an update leaves them. */
+export const OLDER_READER = 'screen-older-reader';
 
 export { expect };
 
@@ -54,6 +56,11 @@ export const test = base.extend( {
 						step: 'writeFile',
 						path: '/wordpress/wp-content/mu-plugins/screen-mail-store.php',
 						data: `<?php add_filter( 'lexbunker_mail_store', static fn () => WP_CONTENT_DIR . '/screen-mail' ); add_filter( 'lexbunker_mail_zone', static fn () => new DateTimeZone( 'America/New_York' ) );`,
+					},
+					{
+						step: 'writeFile',
+						path: '/wordpress/wp-content/mu-plugins/screen-older-reader.php',
+						data: `<?php add_action( 'wp_loaded', static function () { foreach ( isset( $_GET['${ OLDER_READER }'] ) ? lexbunker_paper_ids( (int) $_GET['${ OLDER_READER }'] ) : array() as $id ) { update_post_meta( $id, '_lexbunker_reader', 'older' ); } } );`,
 					},
 					// The site's copies of a message stay on disk when it is removed here: this WordPress answers with several PHP workers, and one does not see that another deleted a file (bin/scorecard.mjs says more). That the copies go is checked in bin/scorecard.php.
 					{
