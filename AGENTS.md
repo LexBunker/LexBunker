@@ -40,6 +40,7 @@ accessibility assertion is never loosened to make a check pass.
 composer install && npm ci   # npm ci also turns on the pre-commit hook
 composer phpcs
 node bin/scorecard.mjs       # about a quarter of an hour; needs Node 24.18 or later
+npm run lint                 # no name used in bin/ or tests/ that is not defined
 npm run screen               # a few minutes; the Chrome on this machine, nothing downloaded
 ```
 

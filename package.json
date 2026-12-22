@@ -11,6 +11,7 @@
 		"scorecard": "node bin/scorecard.mjs",
 		"a11y": "node bin/a11y-check.mjs",
 		"screen": "playwright test",
+		"lint": "eslint bin tests playwright.config.mjs eslint.config.mjs",
 		"reflow": "node bin/reflow-check.mjs",
 		"prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
 		"scan": "node bin/pii-scan.mjs"
@@ -24,6 +25,8 @@
 	"devDependencies": {
 		"@playwright/test": "1.66.1",
 		"axe-core": "^4.14.1",
+		"eslint": "10.17.0",
+		"globals": "17.15.1",
 		"puppeteer-core": "^26.1.0"
 	}
 }
