@@ -387,3 +387,93 @@ test( "By keys alone: a scanned paper is opened, \"Check the words\" puts the ke
 	} )();
 	expect( said ).toBe( true );
 } );
+
+test( "By keys alone, what the screen shows is also said, once it has settled and never as a failure: a page put back as OCR read it and saved again, how many pages a search found, that no page uses the words, and how many files the case holds when the search is cleared", async ( { page, keyed, quiet } ) => {
+	const { on, pressTo, spokenSo, spoken, hears } = keyed;
+	const said = await ( async () => {
+		/** How many times a line was said since a place in the list of what was. */
+		const times = async ( since, line ) => ( await spoken( since ) ).filter( ( said ) => said === line ).length;
+		// The scan, once it has been read in the browser, opened by keys and corrected, so that there is a correction to put back.
+		await page.waitForFunction( () => ! document.querySelector( '.lexbunker-row .is-unread' ) && ! document.querySelector( '.lexbunker-reading' ).textContent, undefined, { timeout: OCR_WAIT_MS } );
+		await quiet();
+		await page.$eval( '.lexbunker-viewer', ( frame ) => frame.addEventListener( 'load', () => ( frame.dataset.loaded = frame.getAttribute( 'src' ) ) ) );
+		await pressTo( 'Tab', onSelector, '.lexbunker-list' );
+		for ( let press = 0; press < 9; press++ ) {
+			await page.keyboard.press( 'ArrowDown' );
+		}
+		await page.waitForFunction( () => {
+			const frame = document.querySelector( '.lexbunker-viewer' );
+			return document.querySelector( '.lexbunker-opened' ).textContent.includes( 'NYSCEF Doc. No. 9 ·' ) && frame.dataset.loaded === frame.getAttribute( 'src' );
+		}, undefined, { timeout: STEP_MS } );
+		await quiet();
+		await pressTo( 'Tab', onText, 'Check the words', VIEWER_PRESSES );
+		await page.keyboard.press( 'Enter' );
+		await page.waitForFunction( () => document.querySelector( '.lexbunker-words-box' ).offsetParent, undefined, { timeout: STEP_MS } );
+		const first = await spokenSo();
+		await page.keyboard.type( 'zz ' );
+		await hears( first, /^Saved$/ );
+		await quiet();
+		const from = await spokenSo();
+		await pressTo( 'Tab', onText, 'Put back what OCR read' );
+		await page.keyboard.press( 'Enter' );
+		// Putting back asks first, with the keyboard on "Keep it": the answer that puts it back is the next button.
+		await page.waitForFunction( () => document.querySelector( '.lexbunker-ask' )?.matches( ':modal' ), undefined, { timeout: STEP_MS } );
+		await page.keyboard.press( 'Tab' );
+		await on( 'With the question asked', 'Put it back' );
+		await page.keyboard.press( 'Enter' );
+		await hears( from, /^Put back as OCR read it$/ );
+		await on( 'With the page put back', 'The words on this page' );
+		// The correction is made again, so the paper is left as it was found.
+		const again = await spokenSo();
+		await page.keyboard.type( 'zz ' );
+		await hears( again, /^Saved$/ );
+		await quiet();
+		if ( ( await times( from, 'Put back as OCR read it' ) ) !== 1 || ( await times( again, 'Saved' ) ) !== 1 ) {
+			return `In the words pane this was said: ${ ( await spoken( from ) ).join( ' | ' ) }.`;
+		}
+		await page.keyboard.press( 'Escape' );
+		await page.waitForFunction( () => ! document.querySelector( '.lexbunker-words' ).offsetParent, undefined, { timeout: STEP_MS } );
+
+		const finding = await spokenSo();
+		await page.keyboard.press( '/' );
+		await on( 'After "/"', 'Search every page of this case' );
+		await page.keyboard.type( 'temporary custody' );
+		await page.waitForSelector( '.lexbunker-hit', { timeout: STEP_MS } );
+		await quiet();
+		const found = await page.$eval( '.lexbunker-count', ( n ) => n.textContent );
+		const counts = ( await spoken( finding ) ).filter( ( said ) => /^[\d,]+ pages?$/.test( said ) );
+		if ( counts.length !== 1 || counts[ 0 ] !== found ) {
+			return `The list says "${ found }"; said while it was searched: ${ ( await spoken( finding ) ).join( ' | ' ) || 'nothing' }.`;
+		}
+
+		/** Empties the search box a key at a time, as a reader would. */
+		const empty = async ( typed ) => {
+			for ( let press = 0; press < typed.length; press++ ) {
+				await page.keyboard.press( 'Backspace' );
+			}
+		};
+		await empty( 'temporary custody' );
+		const none = await spokenSo();
+		await page.keyboard.type( 'zzqxv' );
+		await page.waitForSelector( '.lexbunker-list .lexbunker-empty', { timeout: STEP_MS } );
+		await quiet();
+		if ( ( await times( none, 'No page uses those words.' ) ) !== 1 ) {
+			return `With no page found this was said: ${ ( await spoken( none ) ).join( ' | ' ) || 'nothing' }.`;
+		}
+
+		const cleared = await spokenSo();
+		await empty( 'zzqxv' );
+		await page.waitForFunction( () => document.querySelector( '.lexbunker-search' ).value === '' && document.querySelector( '.lexbunker-row' ), undefined, { timeout: STEP_MS } );
+		await quiet();
+		const files = await page.$eval( '.lexbunker-count', ( n ) => n.textContent );
+		if ( ! /^[\d,]+ files?/.test( files ) || ( await times( cleared, files ) ) !== 1 ) {
+			return `With the search cleared the list says "${ files }"; said: ${ ( await spoken( cleared ) ).join( ' | ' ) || 'nothing' }.`;
+		}
+		const urgent = await page.evaluate( ( at ) => window.spoken.slice( at ).filter( ( one ) => one.urgent ).map( ( one ) => one.text ), from );
+		if ( urgent.length ) {
+			return `Said as a failure, which interrupts: ${ urgent.join( ' | ' ) }.`;
+		}
+		return true;
+	} )();
+	expect( said ).toBe( true );
+} );
