@@ -17,6 +17,10 @@ const HELP_SCROLLS = 200;
 const chooserDialog = '.lexbunker-dialog:not(.lexbunker-connect)';
 /** The most presses of the down arrow that may be needed to reach a folder among those every test has copied. */
 const FOLDER_PRESSES = 200;
+/** The most presses of Tab that may be needed to pass through the PDF viewer's own toolbar. */
+const VIEWER_PRESSES = 24;
+/** How long the scan in the made-up case may take to be read in the browser. */
+const OCR_WAIT_MS = 4 * 60 * 1000;
 
 /** A test here is given `keyed`: the page on this test's case, the keyboard's helpers and what has been said. */
 const test = base.extend( {
@@ -324,6 +328,62 @@ test( "A failure is said at once: a folder that cannot be opened interrupts with
 		await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, chooserDialog );
 		await on( 'After Escape', 'More' );
 		return urgent.join( ' | ' ) === 'That folder cannot be opened.' ? true : `Said at once: ${ urgent.join( ' | ' ) || 'nothing' }.`;
+	} )();
+	expect( said ).toBe( true );
+} );
+
+test( "By keys alone: a scanned paper is opened, \"Check the words\" puts the keyboard in the words, \"Saved\" is said, and Done or Escape returns to \"Check the words\"", async ( { page, keyed, quiet } ) => {
+	const { on, pressTo, tree, spokenSo, hears, activeRow, frameTitle } = keyed;
+	const said = await ( async () => {
+		// The reader's frame says when a PDF has loaded in it, so that Tab is pressed through a viewer that has all of its toolbar.
+		await page.$eval( '.lexbunker-viewer', ( frame ) => frame.addEventListener( 'load', () => ( frame.dataset.loaded = frame.getAttribute( 'src' ) ) ) );
+		// The scan is read in the browser as the page opens; its row then says so.
+		await page.waitForFunction( () => ! document.querySelector( '.lexbunker-row .is-unread' ) && ! document.querySelector( '.lexbunker-reading' ).textContent, undefined, { timeout: OCR_WAIT_MS } );
+		await quiet();
+		// Tab to the papers, where nine presses of the down arrow are paper 9.
+		await pressTo( 'Tab', onSelector, '.lexbunker-list' );
+		for ( let press = 0; press < 9; press++ ) {
+			await page.keyboard.press( 'ArrowDown' );
+		}
+		await page.waitForFunction( () => document.querySelector( '.lexbunker-opened' ).textContent.includes( 'NYSCEF Doc. No. 9 ·' ), undefined, { timeout: STEP_MS } );
+		await page.waitForFunction( () => {
+			const frame = document.querySelector( '.lexbunker-viewer' );
+			return frame.dataset.loaded === frame.getAttribute( 'src' );
+		}, undefined, { timeout: STEP_MS } );
+		await quiet();
+		const row = await activeRow();
+		if ( ( await frameTitle() ) !== 'NYSCEF Doc. No. 9, page 1' || ! /^Document 9, .*, read by OCR$/.test( row.name ) ) {
+			return `With paper 9 open the frame is titled "${ await frameTitle() }" and its row is said as "${ row.name }".`;
+		}
+		await on( 'With paper 9 chosen by the arrows', 'Papers' );
+		await pressTo( 'Tab', onText, 'Check the words', VIEWER_PRESSES );
+		await on( 'Tabbed to the reader\'s line', 'Check the words' );
+		await page.keyboard.press( 'Enter' );
+		await page.waitForFunction( () => document.querySelector( '.lexbunker-words-box' ).offsetParent, undefined, { timeout: STEP_MS } );
+		await on( 'With the words open', 'The words on this page' );
+		const nodes = await tree();
+		if ( ! nodes.some( ( node ) => node.role === 'region' && node.name === 'Words' ) || ! nodes.some( ( node ) => node.role === 'heading' && /^Words on page 1 of 1$/.test( node.name ) ) ) {
+			return 'The words pane is not a region named Words with a heading that says which page it holds.';
+		}
+		const from = await spokenSo();
+		await page.keyboard.type( 'zz ' );
+		await hears( from, /^Saved$/ );
+		await pressTo( 'Tab', onText, 'Done' );
+		await on( 'Tabbed to Done', 'Done' );
+		await page.keyboard.press( 'Enter' );
+		await page.waitForFunction( () => ! document.querySelector( '.lexbunker-words' ).offsetParent, undefined, { timeout: STEP_MS } );
+		await on( 'After Done', 'Check the words' );
+		const corrected = await activeRow();
+		if ( ! /, corrected$/.test( corrected.name ) ) {
+			return `After a correction paper 9 is said as "${ corrected.name }".`;
+		}
+		await page.keyboard.press( 'Enter' );
+		await page.waitForFunction( () => document.querySelector( '.lexbunker-words-box' ).offsetParent, undefined, { timeout: STEP_MS } );
+		await on( 'With the words open again', 'The words on this page' );
+		await page.keyboard.press( 'Escape' );
+		await page.waitForFunction( () => ! document.querySelector( '.lexbunker-words' ).offsetParent, undefined, { timeout: STEP_MS } );
+		await on( 'After Escape', 'Check the words' );
+		return true;
 	} )();
 	expect( said ).toBe( true );
 } );
