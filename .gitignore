@@ -3,6 +3,7 @@ node_modules/
 assets/vendor/
 build/
 .scorecard/
+.screen/
 .DS_Store
 .claude/
 CLAUDE.local.md

@@ -19,6 +19,10 @@ from here.
   WordPress and Chrome; `a11y-check.mjs`, `reflow-check.mjs` and
   `contrast.mjs` judge a screen; `try.mjs` starts a throwaway site;
   `docs.mjs` writes `docs/`; `pii-scan.mjs` is the privacy scan.
+- `tests/screen/`: the tests of the screen that run alone or side by side,
+  with Playwright Test: each has a case of its own in a throwaway WordPress.
+  The Mail dialog's are here; the scorecard's other checks of the screen move
+  here in time.
 - `docs/`: written from the comments in the code by `node bin/docs.mjs`,
   except `docs/accessibility.md`, which is the standard and is written by hand.
 
@@ -36,7 +40,13 @@ accessibility assertion is never loosened to make a check pass.
 composer install && npm ci   # npm ci also turns on the pre-commit hook
 composer phpcs
 node bin/scorecard.mjs       # about a quarter of an hour; needs Node 24.18 or later
+npm run screen               # a few minutes; the Chrome on this machine, nothing downloaded
 ```
+
+`npm run screen -- --grep busy` runs the tests whose names say "busy". A test
+that fails leaves a trace in `.screen/`, opened with `npx playwright
+show-trace`; `SCREEN_WORKERS=2` runs two at once, each on a WordPress of its
+own.
 
 While working, `node bin/scorecard.mjs --only=host` (or `release`,
 `wordpress`, `screen`, or several with commas) runs a part of it; the whole
