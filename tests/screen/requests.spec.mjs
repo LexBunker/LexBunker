@@ -1,5 +1,8 @@
 /**
  * What the screen asks of the site, counted, and how the site serves a PDF.
+ *
+ * The scorecard still counts what choosing a paper costs (click-one-request,
+ * click-kept) until its walk no longer needs the paper those leave open.
  */
 import { test, expect, STEP_MS } from './site.mjs';
 
@@ -61,4 +64,42 @@ test( 'A PDF is served in the byte ranges a viewer asks for: 206 with those byte
 		expect( part.bytes, `the bytes of ${ asked }` ).toBe( all.slice( first, last + 1 ).join( ' ' ) );
 	}
 	expect( { status: got.past.status, range: got.past.range }, 'bytes past the end' ).toEqual( { status: 416, range: `bytes */${ size }` } );
+} );
+
+test( 'Choosing a paper asks the site for its PDF and nothing else, and choosing it a second time transfers nothing: the browser shows the copy it kept', async ( { page, site, roe, quiet } ) => {
+	// What the site answered, as Chrome itself reports it, with whether the browser had the answer already. The screen's own ask for what an agent has read is not counted.
+	const chrome = await page.context().newCDPSession( page );
+	await chrome.send( 'Network.enable' );
+	const answered = [];
+	const kept = new Set();
+	chrome.on( 'Network.requestServedFromCache', ( event ) => kept.add( event.requestId ) );
+	chrome.on( 'Network.responseReceived', ( { requestId, response } ) => {
+		const path = decodeURIComponent( response.url.split( '#' )[ 0 ] );
+		if ( path.startsWith( site.url ) && ! /[/=]lexbunker\/v1\/reads(?:[?&]|$)/.test( path ) ) {
+			answered.push( { id: requestId, path: path.slice( site.url.length ), status: response.status, disk: response.fromDiskCache } );
+		}
+	} );
+	const choose = async ( number ) => {
+		await page.click( `.lexbunker-row:nth-child(${ number })` );
+		await page.waitForFunction( ( wanted ) => document.querySelector( '.lexbunker-opened' ).textContent.includes( `NYSCEF Doc. No. ${ wanted } ·` ), number, { timeout: STEP_MS } );
+		await quiet();
+	};
+	/** Where the reader's PDF comes from, without the site's address or the page it is opened at. */
+	const readerFile = async () => decodeURIComponent( ( await page.$eval( '.lexbunker-viewer', ( frame ) => frame.src.split( '#' )[ 0 ] ) ).slice( site.url.length ) );
+	// The case's scan is read in the browser as the page opens, and what was read is sent to the site: counting begins once that is over.
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-row .is-unread' ) && ! document.querySelector( '.lexbunker-reading' ).textContent, undefined, { timeout: OCR_WAIT_MS } );
+	await quiet();
+
+	let from = answered.length;
+	await choose( 3 );
+	const third = await readerFile();
+	expect( answered.slice( from ).map( ( answer ) => answer.path ), 'what choosing paper 3 asked for' ).toEqual( [ third ] );
+
+	await choose( 4 );
+	from = answered.length;
+	await choose( 3 );
+	expect( await readerFile(), 'the reader after the second choosing' ).toBe( third );
+	const again = answered.slice( from );
+	expect( again.filter( ( answer ) => answer.path !== third ).map( ( answer ) => answer.path ), 'what else the second choosing asked for' ).toEqual( [] );
+	expect( again.filter( ( answer ) => ! answer.disk && ! kept.has( answer.id ) && answer.status !== 304 ).map( ( answer ) => `${ answer.status } ${ answer.path }` ), 'what the second choosing was sent' ).toEqual( [] );
 } );
