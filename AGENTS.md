@@ -15,14 +15,15 @@ from here.
 - `assets/`: plain ES modules and CSS, no build step. `explorer.js` and
   `explorer.css` are the one screen; `mail.js`, `reads.js`, `connect.js` and
   the rest are its parts.
-- `bin/`: the checks. `scorecard.mjs` runs everything in a throwaway
-  WordPress and Chrome; `a11y-check.mjs`, `reflow-check.mjs` and
+- `bin/`: the checks. `scorecard.mjs` runs everything but the tests of the
+  screen, in a throwaway WordPress; `a11y-check.mjs`, `reflow-check.mjs` and
   `contrast.mjs` judge a screen; `try.mjs` starts a throwaway site;
   `docs.mjs` writes `docs/`; `pii-scan.mjs` is the privacy scan.
 - `tests/screen/`: the tests of the screen that run alone or side by side,
   with Playwright Test: each has a case of its own in a throwaway WordPress.
-  The Mail dialog's, what an agent has read, the list's, what a search asks
-  for, papers read again and most of the keyboard's are here; the scorecard's other checks of the screen move here in time.
+  Every check of the screen is here but the two accessibility scripts, which
+  the scorecard runs; the tests also take the pictures the scorecard's card
+  shows.
 - `docs/`: written from the comments in the code by `node bin/docs.mjs`,
   except `docs/accessibility.md`, which is the standard and is written by hand.
 
@@ -39,9 +40,9 @@ accessibility assertion is never loosened to make a check pass.
 ```sh
 composer install && npm ci   # npm ci also turns on the pre-commit hook
 composer phpcs
-node bin/scorecard.mjs       # about a quarter of an hour; needs Node 24.18 or later
+node bin/scorecard.mjs       # several minutes; needs Node 24.18 or later
 npm run lint                 # no name used in bin/ or tests/ that is not defined
-npm run screen               # a few minutes; the Chrome on this machine, nothing downloaded
+npm run screen               # about a quarter of an hour; the Chrome on this machine, nothing downloaded
 ```
 
 `npm run screen -- --grep busy` runs the tests whose names say "busy". A test

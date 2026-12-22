@@ -8,7 +8,7 @@
  * in and showing it. Nothing a test does to its case is seen by another.
  */
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,6 +30,25 @@ const QUIET_WAIT_MS = 30 * 1000;
 const SIGN_IN = { user: 'admin', password: 'password' };
 /** A page asked for with this in its address, set to a case's id, has every paper of that case marked as read by an older reader, as an update leaves them. */
 export const OLDER_READER = 'screen-older-reader';
+/** A page asked for with this in its address is on a site where application passwords are turned off. */
+export const PASSWORDS_OFF = 'screen-passwords=off';
+/** While the browser holds a cookie of this name, one request reads one file of a folder, so a test can stand between two of them. */
+export const ONE_FILE_A_READ = 'screen_one_file_a_read';
+/** The made-up large case tests/screen/seed.php writes: its name and how many papers it holds. */
+export const LARGE = { name: 'Large v. Case', papers: 5000 };
+/** The key the page keeps the last case shown under (LAST_CASE_KEY in assets/explorer.js). */
+const LAST_CASE_KEY = 'lexbunker-case';
+
+/**
+ * Keeps a picture of the page for the scorecard's card (.scorecard/index.html), which shows it under the name given.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @param {string}                          name The picture's name, without `.png`.
+ */
+export const picture = async ( page, name ) => {
+	mkdirSync( resolve( plugin, '.scorecard' ), { recursive: true } );
+	await page.screenshot( { path: resolve( plugin, '.scorecard', `${ name }.png` ) } );
+};
 
 export { expect };
 
@@ -61,6 +80,16 @@ export const test = base.extend( {
 						step: 'writeFile',
 						path: '/wordpress/wp-content/mu-plugins/screen-older-reader.php',
 						data: `<?php add_action( 'wp_loaded', static function () { foreach ( isset( $_GET['${ OLDER_READER }'] ) ? lexbunker_paper_ids( (int) $_GET['${ OLDER_READER }'] ) : array() as $id ) { update_post_meta( $id, '_lexbunker_reader', 'older' ); } } );`,
+					},
+					{
+						step: 'writeFile',
+						path: '/wordpress/wp-content/mu-plugins/screen-passwords-off.php',
+						data: `<?php add_filter( 'wp_is_application_passwords_available', static fn ( $available ) => isset( $_GET['${ PASSWORDS_OFF.split( '=' )[ 0 ] }'] ) ? false : $available );`,
+					},
+					{
+						step: 'writeFile',
+						path: '/wordpress/wp-content/mu-plugins/screen-one-file-a-read.php',
+						data: `<?php add_filter( 'lexbunker_import_box', static fn ( $box ) => isset( $_COOKIE['${ ONE_FILE_A_READ }'] ) ? 0 : $box );`,
 					},
 					// The site's copies of a message stay on disk when it is removed here: this WordPress answers with several PHP workers, and one does not see that another deleted a file (bin/scorecard.mjs says more). That the copies go is checked in bin/scorecard.php.
 					{
@@ -141,15 +170,44 @@ export const test = base.extend( {
 		} );
 	},
 
-	/** The made-up New York case, this test's own, on a page signed in and showing it: its `id`; `pick( files )`, which chooses it again and waits for its list, and for it to count that many files when a number is given; `visit()`, which opens the site afresh; and `open( files )`, which does both and waits for the page to be quiet. */
-	roe: async ( { page, site, addCase, quiet }, use ) => {
+	/** The page signed in and on the site, showing whichever case the site chooses. */
+	signedIn: async ( { page, site }, use ) => {
 		// Signed in by the form's own request, whose cookies the page then has: the sign-in page is WordPress's, and not what is tested here.
-		const signedIn = await page.request.post( `${ site.url }/wp-login.php`, { form: { log: SIGN_IN.user, pwd: SIGN_IN.password }, maxRedirects: 0 } );
-		if ( signedIn.status() !== 302 ) {
-			throw new Error( `Signing in answered ${ signedIn.status() }.` );
+		const answer = await page.request.post( `${ site.url }/wp-login.php`, { form: { log: SIGN_IN.user, pwd: SIGN_IN.password }, maxRedirects: 0 } );
+		if ( answer.status() !== 302 ) {
+			throw new Error( `Signing in answered ${ answer.status() }.` );
 		}
 		await page.goto( `${ site.url }/`, { waitUntil: 'domcontentloaded' } );
 		await page.waitForFunction( () => window.lexbunker );
+		await use( true );
+	},
+
+	/** Opens the site afresh on the case of the id given, as a person who had it open last finds it, and waits for its list. */
+	visitCase: async ( { page, site, signedIn }, use ) => {
+		await use( async ( id ) => {
+			await page.evaluate( ( [ key, value ] ) => localStorage.setItem( key, value ), [ LAST_CASE_KEY, String( id ) ] );
+			await page.goto( `${ site.url }/`, { waitUntil: 'domcontentloaded' } );
+			await page.waitForFunction( ( wanted ) => document.querySelector( '.lexbunker-row' ) && document.querySelector( '.lexbunker-case' ).value === wanted, String( id ), { timeout: STEP_MS } );
+		} );
+	},
+
+	/** Chooses the case whose name begins with the words given and waits for its list, and for it to count that many files when a number is given. */
+	choose: async ( { page }, use ) => {
+		await use( async ( label, files ) => {
+			// The page lists its cases a moment after it opens.
+			await page.waitForFunction( ( wanted ) => [ ...document.querySelectorAll( '.lexbunker-case option' ) ].some( ( o ) => o.textContent.startsWith( wanted ) ) && document.querySelector( '.lexbunker-row' ), label, { timeout: STEP_MS } );
+			await page.evaluate( ( wanted ) => {
+				const select = document.querySelector( '.lexbunker-case' );
+				document.querySelector( '.lexbunker-list' ).replaceChildren();
+				select.value = [ ...select.options ].find( ( o ) => o.textContent.startsWith( wanted ) ).value;
+				select.dispatchEvent( new Event( 'change' ) );
+			}, label );
+			await page.waitForFunction( ( n ) => document.querySelector( '.lexbunker-row' ) && ( ! n || document.querySelector( '.lexbunker-count' ).textContent.replace( /\D/g, '' ) === String( n ) ), files, { timeout: STEP_MS } );
+		} );
+	},
+
+	/** The made-up New York case, this test's own, on a page signed in and showing it: its `id`; `pick( files )`, which chooses it again and waits for its list, and for it to count that many files when a number is given; `visit()`, which opens the site afresh; and `open( files )`, which does both and waits for the page to be quiet. */
+	roe: async ( { page, site, signedIn, addCase, quiet }, use ) => {
 		const id = await addCase( 'nyscef' );
 		const pick = async ( files ) => {
 			await page.evaluate( ( wanted ) => {
