@@ -1661,88 +1661,11 @@ const onScreen = async () => {
 			return row ? { name: row.ariaLabel || '', at: row.ariaRowIndex, of: document.querySelector( '.lexbunker-list' ).ariaRowCount } : { name: '', missing: id || 'no row' };
 		} );
 		const frameTitle = () => page.$eval( '.lexbunker-viewer', ( frame ) => frame.title );
-		const dialogName = async ( selector ) => ( await tree( selector ) )[ 0 ];
 		const MORE = '.lexbunker-more';
 		const chooserDialog = '.lexbunker-dialog:not(.lexbunker-connect)';
-		/** A word Help explains, the start of what it says of it, and the most presses of the down arrow that may be needed to reach it. */
-		const HELP_WORD = 'OCR';
-		const HELP_MEANS = /^Optical character recognition/;
-		const HELP_SCROLLS = 200;
 		const still = await places( behind );
 
-		await reaching( 'keys-structure', 'A screen reader finds a main landmark headed by the case, the search, the papers and the document as named parts, and every paper as an option that names its parts', async () => {
-			const nodes = await tree();
-			const has = ( role, name ) => nodes.some( ( node ) => node.role === role && ( name === undefined || ( name instanceof RegExp ? name.test( node.name || '' ) : node.name === name ) ) );
-			const lacks = [ [ 'main' ], [ 'search' ], [ 'region', 'Papers' ], [ 'region', 'Document' ], [ 'heading', /^Jane Q Roe/ ], [ 'grid', 'Papers' ] ].filter( ( [ role, name ] ) => ! has( role, name ) );
-			if ( lacks.length ) {
-				return `The accessibility tree has no ${ lacks.map( ( [ role, name ] ) => `${ role }${ name ? ` named ${ name }` : '' }` ).join( ', ' ) }.`;
-			}
-			if ( nodes.filter( ( node ) => node.role === 'heading' && node.level === 1 ).length !== 1 ) {
-				return 'The page does not have exactly one level-1 heading.';
-			}
-			const options = flat( nodes.find( ( node ) => node.role === 'grid' && node.name === 'Papers' ) ).filter( isOption ).map( ( node ) => node.name );
-			const drawn = await page.$$eval( '.lexbunker-row', ( rows ) => rows.map( ( row ) => ( {
-				name: row.ariaLabel || '',
-				number: row.querySelector( '.lexbunker-no' ).textContent,
-				filed: row.querySelector( '.lexbunker-filed' ).textContent,
-				title: row.querySelector( '.lexbunker-title-text' ).textContent,
-				pages: parseInt( row.querySelector( '.lexbunker-pages' ).textContent, 10 ) || 0,
-				place: `${ row.ariaRowIndex } of ${ document.querySelector( '.lexbunker-list' ).ariaRowCount }`,
-			} ) ) );
-			if ( options.length !== 11 || options.join( '|' ) !== drawn.map( ( row ) => row.name ).join( '|' ) ) {
-				return `The list's 11 papers are ${ options.length } options in the accessibility tree: ${ options.join( ' | ' ).slice( 0, 160 ) }`;
-			}
-			const unlabelled = drawn.filter( ( row, index ) =>
-				row.place !== `${ index + 1 } of 11` ||
-				! row.name.includes( row.title ) ||
-				( row.number && ! row.name.startsWith( `Document ${ row.number }, ` ) ) ||
-				( row.filed && ( row.name.includes( row.filed ) || ! /, filed [A-Z][a-z]+ \d{1,2}, \d{4}/.test( row.name ) ) ) ||
-				( row.pages && ! new RegExp( `, ${ row.pages } pages?(,|$)` ).test( row.name ) )
-			);
-			if ( unlabelled.length ) {
-				return `A row is said as "${ unlabelled[ 0 ].name }", ${ unlabelled[ 0 ].place }.`;
-			}
-			if ( ! drawn[ 4 ].name.startsWith( 'Document 5, DECISION + ORDER ON MOTION, filed May 20, 2024, ' ) ) {
-				return `Paper 5 is said as "${ drawn[ 4 ].name }".`;
-			}
-			return ( await frameTitle() ) === 'No paper is open' ? true : `With nothing open the frame is titled "${ await frameTitle() }".`;
-		} );
-
-		await reaching( 'keys-search', 'By keys alone: "/" goes to search, the settled count is said once, the down arrow opens a found page, and the frame is titled with it', async () => {
-			const from = await spokenSo();
-			await page.keyboard.press( '/' );
-			await on( 'After "/"', 'Search every page of this case' );
-			await page.keyboard.type( 'temporary custody granted' );
-			await page.waitForSelector( '.lexbunker-hit', { timeout: STEP_MS } );
-			await quiet();
-			const counts = ( await spoken( from ) ).filter( ( said ) => /^\d+ pages?$/.test( said ) );
-			const shown = await page.$eval( '.lexbunker-count', ( n ) => n.textContent );
-			if ( counts.length !== 1 || counts[ 0 ] !== shown ) {
-				return `The list says "${ shown }"; said aloud while it was typed for: ${ ( await spoken( from ) ).join( ' | ' ) || 'nothing' }.`;
-			}
-			await page.keyboard.press( 'ArrowDown' );
-			await page.waitForFunction( () => /#page=\d+/.test( document.querySelector( '.lexbunker-viewer' ).src ), { timeout: STEP_MS } );
-			await on( 'With a found page opened by the down arrow', 'Search every page of this case' );
-			const row = await activeRow();
-			const title = await frameTitle();
-			if ( ! /^NYSCEF Doc\. No\. \d+, page \d+, .+: .*(temporary|custody|granted)/i.test( row.name ) ) {
-				return `The found page is said as "${ row.name }"${ row.missing ? ` (the list names ${ row.missing }, which is not in the page)` : '' }.`;
-			}
-			if ( ! /^NYSCEF Doc\. No\. \d+, page \d+$/.test( title ) || ! row.name.startsWith( `${ title }, ` ) ) {
-				return `With "${ row.name.slice( 0, 60 ) }" open, the frame is titled "${ title }".`;
-			}
-			const found = ( await tree( '.lexbunker-list' ) ).filter( isOption );
-			if ( ! found.length || found.some( ( node ) => ! / page \d+.*: /.test( node.name ) ) ) {
-				return `The found pages are ${ found.length } options, said as: ${ found.map( ( node ) => node.name ).join( ' | ' ).slice( 0, 160 ) }`;
-			}
-			const cleared = await spokenSo();
-			for ( let press = 0; press < 'temporary custody granted'.length; press++ ) {
-				await page.keyboard.press( 'Backspace' );
-			}
-			await hears( cleared, /^11 files$/ );
-			await on( 'With the search cleared', 'Search every page of this case' );
-			return true;
-		} );
+		// What a screen reader finds on the screen, search by keys, and the Connect and Help dialogs by keys are checked by tests/screen/keys.spec.mjs, as the More menu is there too; it is also checked below, because the words' check begins where it leaves the list.
 
 		await reaching( 'keys-chosen', `In a case of ${ LARGE_PAPERS.toLocaleString( 'en-US' ) } papers, the row the list names to a screen reader stays in the page, in its place, however far the list is scrolled from it`, async () => {
 			await pick( 'Large v. Case', LARGE_PAPERS );
@@ -1922,70 +1845,6 @@ const onScreen = async () => {
 			// Back to the reader's line, where the next check starts from.
 			await pressTo( 'Tab', onText, 'Check the words', VIEWER_PRESSES );
 			await on( 'Tabbed back to the reader\'s line', 'Check the words' );
-			return true;
-		} );
-
-		await reaching( 'keys-connect', 'By keys alone: "Connect an agent…" opens a dialog named by its heading with the keyboard on its one button, moves nothing, and Escape returns to the menu button', async () => {
-			// Forward, round the end of the page to its start: back from the reader's line lies the PDF viewer's own toolbar.
-			await pressTo( 'Tab', onSelector, MORE );
-			await page.keyboard.press( 'Enter' );
-			await pressTo( 'ArrowDown', onText, 'Connect an agent…' );
-			await page.keyboard.press( 'Enter' );
-			await page.waitForSelector( `${ dialog }[open]` );
-			const named = await dialogName( dialog );
-			if ( named.role !== 'dialog' || named.name !== 'Connect an agent' ) {
-				return `The dialog is a ${ named.role } named "${ named.name }".`;
-			}
-			await on( 'With the dialog open', 'Make the settings for your agent' );
-			if ( ( await places( behind ) ) !== still ) {
-				return `The dialog moved the screen: ${ still } became ${ await places( behind ) }.`;
-			}
-			await page.keyboard.press( 'Escape' );
-			await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, {}, dialog );
-			await on( 'After Escape', 'More' );
-			return true;
-		} );
-
-		await reaching( 'keys-help', 'By keys alone: "Help…" opens a dialog named by its heading with the keyboard on its text, the keys that scroll bring a word and what it means into view, and Escape returns to the menu button', async () => {
-			const helpDialog = '.lexbunker-help';
-			await pressTo( 'Tab', onSelector, MORE );
-			await page.keyboard.press( 'Enter' );
-			await pressTo( 'ArrowDown', onText, 'Help…' );
-			await page.keyboard.press( 'Enter' );
-			await page.waitForSelector( `${ helpDialog }[open]` );
-			const named = await dialogName( helpDialog );
-			if ( named.role !== 'dialog' || named.name !== 'Help' ) {
-				return `The dialog is a ${ named.role } named "${ named.name }".`;
-			}
-			await on( 'With help open', 'Help' );
-			if ( ( await places( behind ) ) !== still ) {
-				return `The dialog moved the screen: ${ still } became ${ await places( behind ) }.`;
-			}
-			// The word and the whole of what it means, inside the part of the text that shows.
-			const shown = () => page.evaluate( ( word ) => {
-				const box = document.querySelector( '.lexbunker-help-box' ).getBoundingClientRect();
-				const term = [ ...document.querySelectorAll( '.lexbunker-help-terms dt' ) ].find( ( dt ) => dt.textContent === word );
-				const meaning = term?.nextElementSibling;
-				const within = ( node ) => node.getBoundingClientRect().top >= box.top && node.getBoundingClientRect().bottom <= box.bottom;
-				return term && meaning && within( term ) && within( meaning ) ? meaning.textContent : '';
-			}, HELP_WORD );
-			if ( await shown() ) {
-				return `"${ HELP_WORD }" shows before any key is pressed, so the keys were not tried.`;
-			}
-			let meaning = '';
-			for ( let press = 0; press < HELP_SCROLLS && ! meaning; press++ ) {
-				await page.keyboard.press( 'ArrowDown' );
-				await page.evaluate( () => new Promise( requestAnimationFrame ) );
-				meaning = await shown();
-			}
-			if ( ! HELP_MEANS.test( meaning ) ) {
-				return `After ${ HELP_SCROLLS } presses of the down arrow, "${ HELP_WORD }" and what it means ${ meaning ? `read "${ meaning }"` : 'are not in view' }.`;
-			}
-			await page.keyboard.press( 'Tab' );
-			await on( 'After Tab from the text', 'Close' );
-			await page.keyboard.press( 'Escape' );
-			await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, {}, helpDialog );
-			await on( 'After Escape', 'More' );
 			return true;
 		} );
 

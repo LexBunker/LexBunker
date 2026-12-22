@@ -33,14 +33,21 @@ export async function keysOf( page ) {
 		return nodes[ 0 ] ? { role: nodes[ 0 ].role?.value || '', name: nodes[ 0 ].name?.value || '' } : null;
 	};
 
-	/** The accessibility tree under an element, every node in order, each with its `role` and `name`. */
+	/** The accessibility tree under an element, or of the whole page when none is named: every node in order, each with its `role` and `name`, and a heading with its `level`. */
 	const tree = async ( selector ) => {
-		const { result } = await chrome.send( 'Runtime.evaluate', { expression: `document.querySelector( ${ JSON.stringify( selector ) } )` } );
-		const { node } = await chrome.send( 'DOM.describeNode', { objectId: result.objectId } );
 		const { nodes } = await chrome.send( 'Accessibility.getFullAXTree' );
 		const byId = new Map( nodes.map( ( one ) => [ one.nodeId, one ] ) );
-		const root = nodes.find( ( one ) => one.backendDOMNodeId === node.backendNodeId );
-		return ( root ? under( byId, root ) : [] ).filter( ( one ) => ! one.ignored ).map( ( one ) => ( { role: one.role?.value || '', name: one.name?.value || '' } ) );
+		let root = nodes.find( ( one ) => ! one.parentId );
+		if ( selector ) {
+			const { result } = await chrome.send( 'Runtime.evaluate', { expression: `document.querySelector( ${ JSON.stringify( selector ) } )` } );
+			const { node } = await chrome.send( 'DOM.describeNode', { objectId: result.objectId } );
+			root = nodes.find( ( one ) => one.backendDOMNodeId === node.backendNodeId );
+		}
+		return ( root ? under( byId, root ) : [] ).filter( ( one ) => ! one.ignored ).map( ( one ) => ( {
+			role: one.role?.value || '',
+			name: one.name?.value || '',
+			level: one.properties?.find( ( property ) => property.name === 'level' )?.value?.value,
+		} ) );
 	};
 
 	/** What has the keyboard: its role and name in the accessibility tree, and whether it shows a ring (a text box shows its caret). */
@@ -93,3 +100,34 @@ export async function keysOf( page ) {
 /** For pressTo: whether the keyboard is on what a selector matches, or on what reads as a text. */
 export const onSelector = ( selector ) => document.activeElement.matches( selector );
 export const onText = ( text ) => document.activeElement.textContent === text;
+
+/**
+ * Writes down everything said aloud on a page from here on: each line added
+ * to a place a screen reader listens to.
+ *
+ * @param {import('@playwright/test').Page} page The page, already showing the screen.
+ * @return {Promise<Object>} `spokenSo()`, how many lines have been said; `spoken( from )`, what has been said since, not as a failure; `hears( from, pattern )`, which waits for a line since that matches.
+ */
+export async function listenTo( page ) {
+	await page.evaluate( () => {
+		window.spoken = [];
+		new MutationObserver( ( changes ) => {
+			for ( const change of changes ) {
+				for ( const node of change.addedNodes ) {
+					const region = ( node.nodeType === 1 ? node : node.parentElement )?.closest( '[role="log"], [role="alert"], [role="status"], [aria-live]' );
+					if ( region && node.textContent ) {
+						window.spoken.push( { urgent: region.matches( '[role="alert"], [aria-live="assertive"]' ), text: node.textContent } );
+					}
+				}
+			}
+		} ).observe( document.body, { childList: true, subtree: true } );
+	} );
+	return {
+		spokenSo: () => page.evaluate( () => window.spoken.length ),
+		spoken: ( from = 0 ) => page.evaluate( ( at ) => window.spoken.slice( at ).filter( ( one ) => ! one.urgent ).map( ( one ) => one.text ), from ),
+		hears: ( from, pattern, timeout = 60 * 1000 ) => page.waitForFunction( ( [ at, source ] ) => window.spoken.slice( at ).some( ( one ) => new RegExp( source ).test( one.text ) ), [ from, pattern.source ], { timeout } ),
+	};
+}
+
+/** Whether a node of the accessibility tree is one of a list's choices. */
+export const isOption = ( node ) => /^(option|listboxoption|row)$/i.test( node.role );
