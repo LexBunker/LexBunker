@@ -611,6 +611,7 @@ const onScreen = async () => {
 		await page.type( '#user_login', SIGN_IN.user );
 		await page.type( '#user_pass', SIGN_IN.password );
 		await Promise.all( [ page.waitForNavigation( { waitUntil: 'domcontentloaded' } ), page.click( '#wp-submit' ) ] );
+		const rows = () => page.$$eval( '.lexbunker-row', ( nodes ) => nodes.map( ( n ) => n.innerText.replace( /\s+/g, ' ' ) ) );
 		// Chooses a case and waits for its list: the line under it counts `files`, and rows are drawn.
 		const pick = async ( label, files ) => {
 			await page.evaluate( ( wanted ) => {
