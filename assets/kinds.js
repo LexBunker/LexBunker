@@ -111,7 +111,7 @@ export function kindSetter( set ) {
 	let open = 0;
 	/** What the paper is, as one of the select's values. */
 	let stands = '';
-	/** True from a press inside the control until the keyboard's leaving the select has been heard, so pressing "Set" is not taken for going elsewhere. */
+	/** True from a press on one of the buttons until the keyboard's leaving the select has been heard, so pressing "Set" is not taken for going elsewhere. */
 	let pressing = false;
 	const putBack = () => {
 		select.value = stands;
@@ -127,7 +127,8 @@ export function kindSetter( set ) {
 	};
 	select.addEventListener( 'change', () => ( keep.disabled = select.value === stands ) );
 	select.addEventListener( 'keydown', ( event ) => event.key === 'Escape' && putBack() );
-	node.addEventListener( 'pointerdown', () => ( pressing = true ) );
+	// Heard on the two buttons, each of which the keyboard reaches too, and not on what holds them.
+	[ keep, back ].forEach( ( button ) => button.addEventListener( 'pointerdown', () => ( pressing = true ) ) );
 	node.addEventListener( 'focusout', ( event ) => {
 		if ( ! pressing && ! node.contains( event.relatedTarget ) ) {
 			putBack();
