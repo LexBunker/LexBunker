@@ -71,8 +71,8 @@ const counted = el( 'p', { className: 'lexbunker-reads-count', hidden: true } );
 const rows = el( 'ol', { className: 'lexbunker-reads-list' } );
 const none = el( 'p', { className: 'lexbunker-reads-none', textContent: 'Your agent has read nothing yet.', hidden: true } );
 const said = el( 'span', { className: 'lexbunker-said' } );
-// Clearing cannot be undone and is seldom wanted: it stands apart from Close, at the row's other end, as words alone.
-const clear = el( 'button', { className: 'lexbunker-button is-quiet lexbunker-dialog-aside', type: 'button', textContent: 'Clear the list', hidden: ! api.canWrite } );
+// Clearing cannot be undone and is seldom wanted: it stands apart from Close, at the row's other end, and asks before it clears.
+const clear = el( 'button', { className: 'lexbunker-button lexbunker-dialog-aside', type: 'button', textContent: 'Clear the list', hidden: ! api.canWrite } );
 const keepIt = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Keep it', hidden: true } );
 const clearIt = el( 'button', { className: 'lexbunker-button is-primary', type: 'button', textContent: 'Clear it', hidden: true } );
 const close = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Close', onclick: () => reads.close() } );

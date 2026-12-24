@@ -193,17 +193,6 @@ body {
 	background: var(--lexbunker-accent-strong);
 }
 
-/* A button for what is seldom wanted and cannot be undone: words alone until the pointer or the keyboard is on it, so it does not stand level with the button beside it. */
-.lexbunker-button.is-quiet {
-	border-color: transparent;
-	background: none;
-	color: var(--lexbunker-quiet);
-}
-
-.lexbunker-button.is-quiet:hover:not(:disabled) {
-	color: var(--lexbunker-ink);
-}
-
 .lexbunker-button.is-large {
 	min-height: calc(var(--lexbunker-control-height) + var(--lexbunker-gap));
 	padding: 0 calc(2 * var(--lexbunker-gap));
