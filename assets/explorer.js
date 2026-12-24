@@ -61,7 +61,7 @@ const AGAIN_TIP = 'Read before. An update changed how papers are read, so this p
 const SCANS_READ = 'The scanned pages have been read.';
 
 /** `papers` is the open case's papers, held for as long as the case is open; `rows` is what the list shows, those papers or a search's passages; `open` is the paper in the reader, by id, and the page it was opened at. */
-const state = { cases: [], caseId: 0, papers: [], papersOf: 0, rows: [], chosen: -1, query: '', kind: '', folder: null, reading: 0, open: null };
+const state = { cases: [], caseId: 0, papers: [], papersOf: 0, rows: [], chosen: -1, query: '', kind: '', asked: 0, folder: null, reading: 0, open: null };
 
 // One address per file, whatever the page, so the browser keeps the file and a second opening costs nothing.
 const fileUrl = ( id, page ) => `${ paperUrl( id ) }#page=${ page }&navpanes=0`;
@@ -690,6 +690,8 @@ const openPaper = ( id, page = 1 ) => {
 		state.kind = '';
 		state.rows = listed();
 		draw();
+		// The list has changed under the person, so its count is said, as it is when they change the kind themselves.
+		speak( count.textContent );
 	}
 	const index = state.rows.findIndex( ( paper ) => paper.id === id );
 	if ( index >= 0 ) {
@@ -845,7 +847,13 @@ const showPaper = ( paper ) => {
 	if ( index < 0 ) {
 		return;
 	}
+	const was = state.papers[ index ].paper_kind;
 	state.papers[ index ] = paper;
+	// A search kept to a kind this paper has come into or gone out of found the papers as they were: it is made again, kept to the kind if any paper is still of it.
+	if ( state.query && state.kind && was !== paper.paper_kind && [ was, paper.paper_kind ].includes( state.kind ) ) {
+		listed();
+		loadPapers().catch( listFailed );
+	}
 	redrawPaper();
 	if ( state.open?.id === paper.id ) {
 		showOpen();
@@ -872,8 +880,13 @@ const setKind = async ( id, kind ) => {
 		}
 		speak( `${ paper.cite || paper.title }: ${ kindSaid( paper ) }.` );
 	} catch ( error ) {
-		showOpen();
-		fail( opened, error.message );
+		// The refusal is written in the line of the paper it is about; with another paper opened since, it is only said.
+		if ( state.open?.id === id ) {
+			showOpen();
+			fail( opened, error.message );
+		} else {
+			speak( error.message, true );
+		}
 	}
 };
 
@@ -980,6 +993,7 @@ const closePaper = () => {
 
 /** Shows the open case: its papers, or with words in the search box the passages that use them. A search is one request; the papers themselves are asked for only when they are not already held. */
 const loadPapers = async ( fresh = false ) => {
+	const asked = ++state.asked;
 	const { caseId, query } = state;
 	const held = ! fresh && state.papersOf === caseId;
 	// Another case's list starts at every paper.
@@ -1003,7 +1017,8 @@ const loadPapers = async ( fresh = false ) => {
 		state.papers = fetched.papers;
 		state.papersOf = caseId;
 	}
-	if ( query !== state.query || kind !== state.kind ) {
+	// Nor a search asked for before the latest: the same search asked twice is answered by the later asking, which is of the papers as they now are.
+	if ( query !== state.query || kind !== state.kind || ( query && asked !== state.asked ) ) {
 		return;
 	}
 	state.rows = query ? found.passages : listed();
