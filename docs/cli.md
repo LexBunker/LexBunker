@@ -23,6 +23,7 @@ that holds one case it can be left out.
 | [`document`](#wp-lexbunker-document) | Prints one page of one paper, word for word. |
 | [`forget`](#wp-lexbunker-forget) | Removes a case from the record. |
 | [`import`](#wp-lexbunker-import) | Reads a folder of PDFs into its case. |
+| [`kind`](#wp-lexbunker-kind) | Shows what a paper is, sets it, or goes back to what the court gives. |
 | [`mail`](#wp-lexbunker-mail) | Finds mail in Apple Mail to or from an address, and adds the messages chosen to a case. |
 | [`ocr`](#wp-lexbunker-ocr) | Reads, on this computer, the scanned pages nothing has read yet. |
 | [`orders`](#wp-lexbunker-orders) | Lists the court's orders, oldest first, with the notices of entry tied to each. |
@@ -242,6 +243,38 @@ wp lexbunker import <folder>
 ```
 $ wp lexbunker import ~/Cases/Roe
 Success: Jane Q Roe v. John Q Public: 11 added, 0 changed, 0 kept, 1 page unread.
+```
+
+## wp lexbunker kind
+
+Shows what a paper is, sets it, or goes back to what the court gives.
+
+A paper's kind is read from the document type the court's Document List
+gives it, or, for a number the list has no entry for, from the name of
+the court's download. A type that is none of the kinds leaves a paper
+with none. What is set here is kept as a person's word, outranks both,
+and stands when the folder is read again or the list changes.
+
+```
+wp lexbunker kind <paper> [<kind>] [--court] [--case=<case>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `<paper>` | The paper: its document number, or its file's name for a paper with none. |  |  |
+| `[<kind>]` | What the paper is: order, proposed-order, order-to-show-cause, proposed-order-to-show-cause, notice-of-entry, service, net-worth, trial-exhibit-list, trial-witness-list, trial-stipulated-facts, trial-minutes or transcript; or none, for a paper that is none of them. Left out, the kind is only shown. |  |  |
+| `[--court]` | Drop what was set and go back to what the court's list or the download's name gives. |  |  |
+| `[--case=<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case. |  |  |
+
+```
+$ wp lexbunker kind 5
+NYSCEF Doc. No. 5 is order, from the court's Document List.
+
+$ wp lexbunker kind 12 trial-exhibit-list
+Success: NYSCEF Doc. No. 12 is trial-exhibit-list, set by a person.
+
+$ wp lexbunker kind 12 --court
+Success: NYSCEF Doc. No. 12 has no kind.
 ```
 
 ## wp lexbunker mail

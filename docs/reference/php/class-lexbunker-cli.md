@@ -130,6 +130,23 @@ kinds.
 - `array $args`: The case, when given.
 - `array $assoc_args`: The kinds and the format.
 
+### Lexbunker_CLI::kind()
+
+```php
+public function kind( array $args, array $assoc_args ): void
+```
+
+Shows what a paper is, sets it, or goes back to what the court gives.
+
+A paper's kind is read from the document type the court's Document List
+gives it, or, for a number the list has no entry for, from the name of
+the court's download. A type that is none of the kinds leaves a paper
+with none. What is set here is kept as a person's word, outranks both,
+and stands when the folder is read again or the list changes.
+
+- `array $args`: The paper and, to set it, the kind.
+- `array $assoc_args`: The case, and whether to go back to the court's.
+
 ### Lexbunker_CLI::search()
 
 ```php

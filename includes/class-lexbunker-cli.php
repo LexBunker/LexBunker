@@ -298,6 +298,68 @@ class Lexbunker_CLI {
 	}
 
 	/**
+	 * Shows what a paper is, sets it, or goes back to what the court gives.
+	 *
+	 * A paper's kind is read from the document type the court's Document List
+	 * gives it, or, for a number the list has no entry for, from the name of
+	 * the court's download. A type that is none of the kinds leaves a paper
+	 * with none. What is set here is kept as a person's word, outranks both,
+	 * and stands when the folder is read again or the list changes.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <paper>
+	 * : The paper: its document number, or its file's name for a paper with none.
+	 *
+	 * [<kind>]
+	 * : What the paper is: order, proposed-order, order-to-show-cause, proposed-order-to-show-cause, notice-of-entry, service, net-worth, trial-exhibit-list, trial-witness-list, trial-stipulated-facts, trial-minutes or transcript; or none, for a paper that is none of them. Left out, the kind is only shown.
+	 *
+	 * [--court]
+	 * : Drop what was set and go back to what the court's list or the download's name gives.
+	 *
+	 * [--case=<case>]
+	 * : The case: its name, case number, slug or id. Not needed when the site holds one case.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker kind 5
+	 *     NYSCEF Doc. No. 5 is order, from the court's Document List.
+	 *
+	 *     $ wp lexbunker kind 12 trial-exhibit-list
+	 *     Success: NYSCEF Doc. No. 12 is trial-exhibit-list, set by a person.
+	 *
+	 *     $ wp lexbunker kind 12 --court
+	 *     Success: NYSCEF Doc. No. 12 has no kind.
+	 *
+	 * @param array $args       The paper and, to set it, the kind.
+	 * @param array $assoc_args The case, and whether to go back to the court's.
+	 */
+	public function kind( array $args, array $assoc_args ): void {
+		$case  = self::answer( lexbunker_tool_case( array( 'case' => $assoc_args['case'] ?? '' ) ) );
+		$named = null === lexbunker_number_from( $args[0] ) ? 'file' : 'number';
+		$paper = self::answer( lexbunker_tool_paper( $case, array( $named => $args[0] ) ) );
+		$set   = ! empty( $assoc_args['court'] ) ? LEXBUNKER_KIND_COURT : ( $args[1] ?? '' );
+		if ( '' !== $set ) {
+			$paper = self::answer( lexbunker_set_paper_kind( $paper['id'], $set ) );
+		}
+		$from = array(
+			'person' => 'set by a person',
+			'list'   => 'from the court\'s Document List',
+			'name'   => 'from the name of the court\'s download',
+			'pages'  => 'told by its pages',
+		);
+		$cite = lexbunker_tool_cite_of( $case, $paper );
+		$said = '' === $paper['paper_kind']
+			? ( 'person' === $paper['kind_source'] ? "{$cite} has no kind, set by a person." : "{$cite} has no kind." )
+			: "{$cite} is {$paper['paper_kind']}, {$from[ $paper['kind_source'] ]}.";
+		if ( '' !== $set ) {
+			WP_CLI::success( $said );
+		} else {
+			WP_CLI::line( $said );
+		}
+	}
+
+	/**
 	 * Searches a case: titles first, then every page that uses all the words.
 	 *
 	 * A row whose `page` is empty is a paper whose title uses the words. Every

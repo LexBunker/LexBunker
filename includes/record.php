@@ -401,6 +401,10 @@ function lexbunker_paper_meta(): array {
 			'type'        => 'string',
 			'description' => 'What the paper is, where that is known: `transcript` for a court reporter\'s transcript, told by the numbered lines down most of its pages together with a reporter\'s cover or certificate (`lexbunker_is_transcript()`), and `mail` for a mail message a person added to the case. Not kept on any other paper.',
 		),
+		'_lexbunker_kind_set'    => array(
+			'type'        => 'string',
+			'description' => 'What a person said the paper is, at the screen or with `wp lexbunker kind`: one of the kinds in `LEXBUNKER_KINDS`, or `none` for a paper they said is none of them. Only on a paper a person has said this of, and nothing else writes it, so it stands when the folder is read again or the court\'s list changes. The kind the court\'s list or a download\'s name gives is not kept at all: it is worked out each time the paper is listed (`lexbunker_paper_kind()`).',
+		),
 		'_lexbunker_hearing'     => array(
 			'type'        => 'string',
 			'description' => 'Only on a transcript: the day the proceeding was held, as yyyy-mm-dd, from its cover. Not kept when the cover names no judge it was held before (a deposition), or more than one day; nor for a file that holds several days\' transcripts. A cover that writes no day at all leaves the day the file\'s name gives, if any, marked by `_lexbunker_heard_by`.',

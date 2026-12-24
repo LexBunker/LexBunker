@@ -43,6 +43,14 @@ const LEXBUNKER_KIND_NONE = 'none';
 
 What a person's choice is kept as when they say a paper is none of the kinds.
 
+### LEXBUNKER_KIND_COURT
+
+```php
+const LEXBUNKER_KIND_COURT = 'court';
+```
+
+What is said, in place of a kind, to drop a person's choice and go back to what the court's list or the download's name gives.
+
 ### LEXBUNKER_KIND_SOURCES
 
 ```php
@@ -228,4 +236,52 @@ function lexbunker_kind_filter_says(): string
 ```
 
 What a tool's `paper_kind` filter says of itself, the kinds listed.
+
+### lexbunker_set_paper_kind()
+
+```php
+function lexbunker_set_paper_kind( int $paper_id, string $kind )
+```
+
+Keeps what a person says a paper is, or drops what they said. Their word
+is kept under LEXBUNKER_KIND_SET_KEY and nothing else writes that key, so
+reading the folder again or a new Document List leaves it as it is.
+
+- `int $paper_id`: The paper.
+- `string $kind`: One of LEXBUNKER_KINDS; LEXBUNKER_KIND_NONE for a paper that is none of them; or LEXBUNKER_KIND_COURT to drop the choice.
+- Returns `array|WP_Error`: The paper, as lexbunker_paper_row() gives it.
+
+### lexbunker_can_set_kind()
+
+```php
+function lexbunker_can_set_kind( $request = null )
+```
+
+Who may say what a paper is: someone who may change the record
+(lexbunker_can_write()), in person, which is signed in to this site in a
+browser on a request the screen signed. An application password is what
+an agent has, and an agent's tools only read.
+
+- `WP_REST_Request|null $request`: The request.
+- Returns `bool|WP_Error`
+
+### lexbunker_register_kind_routes()
+
+```php
+function lexbunker_register_kind_routes(): void
+```
+
+Registers the route the screen sets a paper's kind by.
+
+### lexbunker_route_set_kind()
+
+```php
+function lexbunker_route_set_kind( WP_REST_Request $request )
+```
+
+Keeps what a person at the screen says a paper is
+(lexbunker_set_paper_kind()), and answers with the paper as it now is.
+
+- `WP_REST_Request $request`: The request, with the paper's `id` and the `kind`.
+- Returns `array{paper: array}|WP_Error`
 

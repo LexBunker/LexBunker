@@ -286,6 +286,20 @@ Permission: `lexbunker_can_read()`. Who may read a case: someone signed in who c
 
 Answered by `lexbunker_route_papers()`.
 
+## POST `/lexbunker/v1/papers/<id>/kind`
+
+Keeps what a person at the screen says a paper is
+(lexbunker_set_paper_kind()), and answers with the paper as it now is.
+
+Permission: `lexbunker_can_set_kind()`. Who may say what a paper is: someone who may change the record (lexbunker_can_write()), in person, which is signed in to this site in a browser on a request the screen signed.
+
+| Argument | Type | In the | Required | Default | What it is |
+| --- | --- | --- | --- | --- | --- |
+| `id` | integer | address |  |  | The paper, by id. |
+| `kind` | string | request | yes |  | What the paper is: one of `LEXBUNKER_KINDS`, `none` for a paper that is none of them, or `court` to drop the choice and go back to what the court's list or the download's name gives. |
+
+Answered by `lexbunker_route_set_kind()`.
+
 ## POST `/lexbunker/v1/papers/<id>/pages/<page>`
 
 Keeps the words the browser's OCR read from one page, and answers with

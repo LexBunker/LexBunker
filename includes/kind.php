@@ -23,6 +23,8 @@ declare( strict_types = 1 );
 
 defined( 'ABSPATH' ) || exit;
 
+add_action( 'rest_api_init', 'lexbunker_register_kind_routes' );
+
 /**
  * The kinds, and the NYSCEF document types each is read from. A type is
  * matched as the first whole words of a paper's type once both are read by
@@ -80,6 +82,9 @@ const LEXBUNKER_KINDS = array(
 
 /** What a person's choice is kept as when they say a paper is none of the kinds. */
 const LEXBUNKER_KIND_NONE = 'none';
+
+/** What is said, in place of a kind, to drop a person's choice and go back to what the court's list or the download's name gives. */
+const LEXBUNKER_KIND_COURT = 'court';
 
 /** Where a kind came from: a person's choice, the court's Document List, the name of the court's download, or the paper's pages (a transcript's alone). */
 const LEXBUNKER_KIND_SOURCES = array( 'person', 'list', 'name', 'pages' );
@@ -310,4 +315,87 @@ function lexbunker_of_kinds( array $papers, array $kinds ): array {
 /** What a tool's `paper_kind` filter says of itself, the kinds listed. */
 function lexbunker_kind_filter_says(): string {
 	return 'Only papers of this kind: one or more of `' . implode( '`, `', array_keys( LEXBUNKER_KINDS ) ) . '`, with commas between them. A kind is read from the document type the court\'s Document List gives the paper, or, for a number the list has no entry for, from the name of the court\'s download; a `transcript` is also told by its pages; and a person at the screen can say what a paper is, which outranks the rest. No paper\'s words are read to decide one except a transcript\'s. A paper whose type is none of these has no kind, which is not a mistake, and is left out, as is every mail message. In a federal case only a transcript, or a paper a person set, has a kind. A paper that has a kind says so in `paper_kind`, with `kind_source`: `person`, `list`, `name` or `pages`.';
+}
+
+/**
+ * Keeps what a person says a paper is, or drops what they said. Their word
+ * is kept under LEXBUNKER_KIND_SET_KEY and nothing else writes that key, so
+ * reading the folder again or a new Document List leaves it as it is.
+ *
+ * @param int    $paper_id The paper.
+ * @param string $kind     One of LEXBUNKER_KINDS; LEXBUNKER_KIND_NONE for a paper that is none of them; or LEXBUNKER_KIND_COURT to drop the choice.
+ * @return array|WP_Error The paper, as lexbunker_paper_row() gives it.
+ */
+function lexbunker_set_paper_kind( int $paper_id, string $kind ) {
+	if ( LEXBUNKER_PAPER !== get_post_type( $paper_id ) ) {
+		return new WP_Error( 'lexbunker_no_paper', __( 'That paper is not in the record.', 'lexbunker' ), array( 'status' => 404 ) );
+	}
+	if ( LEXBUNKER_KIND_MAIL === (string) get_post_meta( $paper_id, '_lexbunker_kind', true ) || (int) get_post_meta( $paper_id, '_lexbunker_mail_of', true ) ) {
+		return new WP_Error( 'lexbunker_kind_not_for_mail', __( 'A mail message, or a PDF that came with one, has no kind.', 'lexbunker' ), array( 'status' => 400 ) );
+	}
+	if ( LEXBUNKER_KIND_COURT === $kind ) {
+		delete_post_meta( $paper_id, LEXBUNKER_KIND_SET_KEY );
+	} elseif ( LEXBUNKER_KIND_NONE === $kind || isset( LEXBUNKER_KINDS[ $kind ] ) ) {
+		update_post_meta( $paper_id, LEXBUNKER_KIND_SET_KEY, $kind );
+	} else {
+		/* translators: 1: the kinds there are, with commas between them. 2: what was given. */
+		return new WP_Error( 'lexbunker_no_such_kind', sprintf( __( 'A kind is one of %1$s, or "none", or "court" to go back to what the court gives. "%2$s" is none of them.', 'lexbunker' ), implode( ', ', array_keys( LEXBUNKER_KINDS ) ), $kind ), array( 'status' => 400 ) );
+	}
+	return lexbunker_paper_row( $paper_id );
+}
+
+/**
+ * Who may say what a paper is: someone who may change the record
+ * (lexbunker_can_write()), in person, which is signed in to this site in a
+ * browser on a request the screen signed. An application password is what
+ * an agent has, and an agent's tools only read.
+ *
+ * @param WP_REST_Request|null $request The request.
+ * @return bool|WP_Error
+ */
+function lexbunker_can_set_kind( $request = null ) {
+	if ( ! lexbunker_can_write() ) {
+		return false;
+	}
+	$mark = $request instanceof WP_REST_Request ? (string) $request->get_header( 'x_wp_nonce' ) : '';
+	if ( null !== rest_get_authenticated_app_password() || ! wp_verify_nonce( $mark, 'wp_rest' ) ) {
+		return new WP_Error( 'lexbunker_kind_in_person', __( 'What a paper is can be set only by a person signed in to this site in a browser. An application password may not set it.', 'lexbunker' ), array( 'status' => 403 ) );
+	}
+	return true;
+}
+
+/** Registers the route the screen sets a paper's kind by. */
+function lexbunker_register_kind_routes(): void {
+	register_rest_route(
+		LEXBUNKER_REST,
+		'/papers/(?P<id>\d+)/kind',
+		array(
+			'methods'             => 'POST',
+			'permission_callback' => 'lexbunker_can_set_kind',
+			'callback'            => 'lexbunker_route_set_kind',
+			'args'                => array(
+				'id'   => array(
+					'type'        => 'integer',
+					'description' => 'The paper, by id.',
+				),
+				'kind' => array(
+					'type'        => 'string',
+					'required'    => true,
+					'description' => 'What the paper is: one of `LEXBUNKER_KINDS`, `none` for a paper that is none of them, or `court` to drop the choice and go back to what the court\'s list or the download\'s name gives.',
+				),
+			),
+		)
+	);
+}
+
+/**
+ * Keeps what a person at the screen says a paper is
+ * (lexbunker_set_paper_kind()), and answers with the paper as it now is.
+ *
+ * @param WP_REST_Request $request The request, with the paper's `id` and the `kind`.
+ * @return array{paper: array}|WP_Error
+ */
+function lexbunker_route_set_kind( WP_REST_Request $request ) {
+	$paper = lexbunker_set_paper_kind( (int) $request['id'], (string) $request['kind'] );
+	return is_wp_error( $paper ) ? $paper : array( 'paper' => $paper );
 }

@@ -735,8 +735,8 @@ $check(
 				}
 			}
 		}
-		// Adding mail to a case and taking it out again are guarded by something tighter still (the `mail-in-person` check).
-		$loose = array_keys( array_filter( $writes, static fn ( $may ): bool => ! in_array( $may, array( 'lexbunker_can_write', 'lexbunker_can_import', 'lexbunker_can_mail', 'lexbunker_can_clear_reads' ), true ) ) );
+		// Adding mail to a case and taking it out again are guarded by something tighter still (the `mail-in-person` check), and so is saying what a paper is (the `kind-in-person` check).
+		$loose = array_keys( array_filter( $writes, static fn ( $may ): bool => ! in_array( $may, array( 'lexbunker_can_write', 'lexbunker_can_import', 'lexbunker_can_mail', 'lexbunker_can_clear_reads', 'lexbunker_can_set_kind' ), true ) ) );
 		if ( $loose || count( $writes ) < 5 ) {
 			return $loose ? 'Guarded by something else: ' . implode( ', ', $loose ) . '.' : 'Only ' . count( $writes ) . ' writing routes were found.';
 		}

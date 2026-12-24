@@ -351,6 +351,172 @@ $check(
 	}
 );
 
+// Asks the screen's route to set a paper's kind, signed as the screen signs its requests or not.
+$kind_ask = static function ( int $paper, string $kind, bool $signed = true ): WP_REST_Response {
+	$request = new WP_REST_Request( 'POST', '/' . LEXBUNKER_REST . "/papers/{$paper}/kind" );
+	$request->set_body_params( array( 'kind' => $kind ) );
+	if ( $signed ) {
+		$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+	}
+	return rest_do_request( $request );
+};
+
+$check(
+	'kind-person',
+	'Kinds',
+	'What a person says a paper is outranks the court\'s list and the name, may be no kind at all, stands when the list is replaced or removed and when the folder is read again, and once dropped gives way to the court\'s',
+	static function () use ( $kind_case, $kind_list, $kind_said, $kind_first ) {
+		$nine  = lexbunker_paper_by_number( $kind_case, 9 )['id'];
+		$five  = lexbunker_paper_by_number( $kind_case, 5 )['id'];
+		$set   = array( lexbunker_set_paper_kind( $nine, 'trial-exhibit-list' ), lexbunker_set_paper_kind( $five, LEXBUNKER_KIND_NONE ) );
+		$pick  = static fn (): array => array_intersect_key( $kind_said(), array_flip( array( 5, 9 ) ) );
+		$steps = array( 'set' => $pick() );
+		$kind_list(
+			array(
+				5 => 'ORDER',
+				9 => 'ORDER - OTHER',
+			)
+		);
+		$steps['a new list'] = $pick();
+		$kind_list( array() );
+		$steps['no list'] = $pick();
+		$kind_list( $kind_first );
+		$steps['the list back'] = $pick();
+		$kept                   = array(
+			5 => 'person',
+			9 => 'trial-exhibit-list person',
+		);
+		foreach ( $steps as $step => $said ) {
+			if ( $kept !== $said ) {
+				return "With {$step} the two papers a person set were " . wp_json_encode( $said ) . '.';
+			}
+		}
+		if ( is_wp_error( $set[0] ) || 'trial-exhibit-list' !== $set[0]['paper_kind'] || 'person' !== $set[1]['kind_source'] ) {
+			return 'Setting a kind answered ' . wp_json_encode( $set ) . '.';
+		}
+		$wrong = lexbunker_set_paper_kind( $nine, 'filing' );
+		if ( ! is_wp_error( $wrong ) || 'lexbunker_no_such_kind' !== $wrong->get_error_code() || $kept !== $pick() ) {
+			return 'A kind there is none of was kept, or changed what was: ' . wp_json_encode( $pick() ) . '.';
+		}
+		lexbunker_set_paper_kind( $nine, LEXBUNKER_KIND_COURT );
+		lexbunker_set_paper_kind( $five, LEXBUNKER_KIND_COURT );
+		$court = array(
+			5 => 'order list',
+			9 => '',
+		);
+		if ( $court !== $pick() || metadata_exists( 'post', $nine, LEXBUNKER_KIND_SET_KEY ) ) {
+			return 'With the choice dropped the two papers were ' . wp_json_encode( $pick() ) . '.';
+		}
+
+		// A real folder, read again: the paper's file is made to look unread, so its pages are read afresh.
+		$read = lexbunker_import_folder( '/cases/touched' );
+		if ( is_wp_error( $read ) ) {
+			return $read->get_error_message();
+		}
+		$paper = lexbunker_paper_by_number( $read['case'], 5 );
+		$was   = array( $paper['paper_kind'], $paper['kind_source'] );
+		lexbunker_set_paper_kind( $paper['id'], 'net-worth' );
+		delete_post_meta( $paper['id'], '_lexbunker_mark' );
+		delete_post_meta( $paper['id'], '_lexbunker_hash' );
+		$again = lexbunker_import_folder( '/cases/touched' );
+		$now   = lexbunker_paper_by_number( $read['case'], 5 );
+		$back  = lexbunker_set_paper_kind( $paper['id'], LEXBUNKER_KIND_COURT );
+		lexbunker_forget_case( $read['case'] );
+		if ( is_wp_error( $again ) || ! in_array( $paper['id'], $again['read'], true ) || array( 'net-worth', 'person' ) !== array( $now['paper_kind'], $now['kind_source'] ) ) {
+			return 'Read again, the paper a person set is ' . wp_json_encode( array( $now['paper_kind'], $now['kind_source'] ) ) . ', and the papers read were ' . wp_json_encode( is_wp_error( $again ) ? $again->get_error_message() : $again['read'] ) . '.';
+		}
+		return array( 'order', 'order' ) === array( $was[0], $back['paper_kind'] ) ? true : 'The order was ' . wp_json_encode( $was ) . ' before a person set it and ' . wp_json_encode( array( $back['paper_kind'], $back['kind_source'] ) ) . ' after they dropped it.';
+	}
+);
+
+$check(
+	'kind-in-person',
+	'Kinds',
+	'A kind is set by a person at the screen: an application password is refused, so is a request the screen did not sign, and no tool sets one',
+	static function () use ( $kind_case, $kind_ask, $kind_said ) {
+		global $wp_rest_application_password_uuid;
+		$guards = array();
+		foreach ( rest_get_server()->get_routes( LEXBUNKER_REST ) as $route => $handlers ) {
+			foreach ( str_ends_with( $route, '/kind' ) ? $handlers : array() as $handler ) {
+				$guards[] = $route . ' ' . implode( '+', array_keys( $handler['methods'] ) ) . ' ' . $handler['permission_callback'];
+			}
+		}
+		if ( array( '/' . LEXBUNKER_REST . '/papers/(?P<id>\d+)/kind POST lexbunker_can_set_kind' ) !== $guards ) {
+			return 'The kind route and its guard are: ' . implode( '; ', $guards ) . '.';
+		}
+		$tools = array_filter( lexbunker_tool_names(), static fn ( string $name ): bool => str_contains( $name, 'kind' ) );
+		if ( $tools || SCORECARD_TOOLS !== array_values( array_intersect( SCORECARD_TOOLS, lexbunker_tool_names() ) ) || count( SCORECARD_TOOLS ) !== count( lexbunker_tool_names() ) ) {
+			return 'The tools are ' . implode( ', ', lexbunker_tool_names() ) . '.';
+		}
+		$nine = lexbunker_paper_by_number( $kind_case, 9 )['id'];
+		$said = array();
+		try {
+			// As WordPress marks a request that signed in with an application password, which is what an agent has.
+			$wp_rest_application_password_uuid = 'scorecard';
+			$said['application password']      = $kind_ask( $nine, 'order' )->get_status();
+		} finally {
+			$wp_rest_application_password_uuid = null;
+		}
+		$said['not signed']       = $kind_ask( $nine, 'order', false )->get_status();
+		$said['kept after those'] = $kind_said()[9];
+		$said['signed']           = array_intersect_key( (array) ( $kind_ask( $nine, 'trial-minutes' )->get_data()['paper'] ?? array() ), array_flip( array( 'number', 'paper_kind', 'kind_source' ) ) );
+		$said['signed, none']     = (string) ( $kind_ask( $nine, LEXBUNKER_KIND_NONE )->get_data()['paper']['kind_source'] ?? '' );
+		$said['signed, wrong']    = $kind_ask( $nine, 'filing' )->get_status();
+		$said['signed, court']    = (string) ( $kind_ask( $nine, LEXBUNKER_KIND_COURT )->get_data()['paper']['kind_source'] ?? 'no answer' );
+		$want                     = array(
+			'application password' => 403,
+			'not signed'           => 403,
+			'kept after those'     => '',
+			'signed'               => array(
+				'number'      => 9,
+				'paper_kind'  => 'trial-minutes',
+				'kind_source' => 'person',
+			),
+			'signed, none'         => 'person',
+			'signed, wrong'        => 400,
+			'signed, court'        => '',
+		);
+		return $want === $said ? true : 'The route answered ' . wp_json_encode( $said ) . '.';
+	}
+);
+
+$check(
+	'cli-kind',
+	'Command line',
+	'wp lexbunker kind shows what a paper is and where that came from, sets it, sets none, and with --court goes back to what the court gives',
+	static function () use ( $wp, $kind_name ) {
+		$case = ' --case="' . $kind_name . '"';
+		$said = array_map(
+			static fn ( string $command ): string => trim( $wp( $command . $case )->stdout ),
+			array(
+				'shown'  => 'kind 5',
+				'none'   => 'kind 1',
+				'pages'  => 'kind "Trial volume.pdf"',
+				'name'   => 'kind 8',
+				'set'    => 'kind 1 trial-witness-list',
+				'after'  => 'kind 1',
+				'unset'  => 'kind 1 none',
+				'court'  => 'kind 1 --court',
+			)
+		);
+		$want = array(
+			'shown' => 'NYSCEF Doc. No. 5 is order, from the court\'s Document List.',
+			'none'  => 'NYSCEF Doc. No. 1 has no kind.',
+			'pages' => 'Trial volume.pdf is transcript, told by its pages.',
+			'name'  => 'NYSCEF Doc. No. 8 is transcript, from the name of the court\'s download.',
+			'set'   => 'Success: NYSCEF Doc. No. 1 is trial-witness-list, set by a person.',
+			'after' => 'NYSCEF Doc. No. 1 is trial-witness-list, set by a person.',
+			'unset' => 'Success: NYSCEF Doc. No. 1 has no kind, set by a person.',
+			'court' => 'Success: NYSCEF Doc. No. 1 has no kind.',
+		);
+		if ( $want !== $said ) {
+			return 'It said ' . wp_json_encode( array_diff_assoc( $said, $want ) ) . '.';
+		}
+		$wrong = $wp( 'kind 1 filing' . $case );
+		return 0 !== $wrong->return_code && str_contains( $wrong->stderr, 'trial-minutes' ) ? true : "A kind there is none of ended with {$wrong->return_code}: {$wrong->stderr}";
+	}
+);
+
 if ( $kind_case ) {
 	lexbunker_forget_case( $kind_case );
 }
