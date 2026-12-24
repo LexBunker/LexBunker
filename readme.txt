@@ -16,7 +16,7 @@ LexBunker reads the PDFs you downloaded from NYSCEF or PACER, in the folder they
 
 It does two things with that record.
 
-* A file explorer. Each case's papers in the court's order, with the document number, the filed date from the stamp, and the PDF beside the list. One search box looks through every page, scanned pages included, and opens the paper at the page it found.
+* A file explorer. Each case's papers in the court's order, with the document number, the filed date from the stamp, and the PDF beside the list. One search box looks through every page, scanned pages included, and opens the paper at the page it found. Where the court's document type says what a paper is (an order, a notice of entry, a statement of net worth, a trial exhibit list and so on), the list can be kept to papers of that kind, and you can say what a paper is yourself.
 * Nine MCP tools. An agent can ask where the case stands, search it, read any page word for word, list what was filed and what was heard between two days, list the court's orders with the notices of entry the court's Document List ties to them, get a citation written the way the court writes it, and read the case's mail: the messages, a whole thread, and how much of each address has been added. The tools only read.
 * What your agent has read. While an agent is reading the case, the mark at the top of the screen lights and a line beside it says what was read; press the line for the list. The list keeps what was asked and the page it led to, never the words of the answer, and it stays on your site.
 
