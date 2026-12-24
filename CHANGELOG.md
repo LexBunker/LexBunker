@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Every control a pointer presses is now 44 by 44 pixels or more. The line in the bar that says what an agent last read, "Remove from this case" and the name of a PDF under an open message, "Done" in the words pane and the To and Cc tick boxes of the Mail dialog were smaller. A new test, `tests/screen/targets.spec.mjs`, measures every control in each state of the screen at 1288 and 390 wide.
+- The kept addresses are all in the Mail dialog to be read, where two of them showed in a box of their own, and the row that closes the dialog stays on screen in a window of any height.
+- In a narrow window a paper or a message pressed in the list is brought into the window; it used to open below the fold.
+- A status line keeps its words off its edges when they take two lines, and in a narrow window its buttons go under the words.
+- In a narrow Mail dialog each field has the whole width under its label. What else the address field takes is said under it, and "Tick all" no longer touches the list.
+- Every message's subject begins at one place down the list.
+- "Clear the list" is a boxed button, as Close beside it is.
+
 ## 0.3.0
 
 - A ninth tool, orders, and `wp lexbunker orders` list the court's orders oldest first, each with the notices of entry tied to it. A notice is tied only when the court's Document List puts it under a motion number with exactly one order filed on or before it; every other notice is listed untied, with its motion. Under each notice are the affidavits and affirmations of service the list puts under the same motion on or after the notice's day, without saying what each served. No paper's words are read, and no deadline is given. The answer says what an order with no notice rests on: how far the court's list runs, or, without it, how many numbers the folder lacks. A federal case lists its orders alone.
