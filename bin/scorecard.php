@@ -9,14 +9,15 @@
  */
 
 /**
- * Papers in the made-up large case, and the most queries listing it and
- * searching it may make. The host is a slow one on a busy machine, so the
+ * Papers in the made-up large case, and the most queries listing it,
+ * searching it and listing its orders may make. The host is a slow one on a busy machine, so the
  * measure is the queries, which a per-paper query would multiply by the
  * papers; the time is only a ceiling against something pathological.
  */
 const SCORECARD_LARGE_PAPERS   = 5000;
 const SCORECARD_LIST_QUERIES   = 12;
 const SCORECARD_SEARCH_QUERIES = 16;
+const SCORECARD_ORDERS_QUERIES = 16;
 const SCORECARD_CEILING_MS     = 20000;
 /** Rows written by one statement when the large case is made. */
 const SCORECARD_SEED_ROWS = 500;
@@ -37,6 +38,7 @@ const SCORECARD_TOOLS = array(
 	'lexbunker/email-coverage',
 	'lexbunker/email-thread',
 	'lexbunker/emails',
+	'lexbunker/orders',
 	'lexbunker/search',
 	'lexbunker/timeline',
 );
@@ -3130,7 +3132,7 @@ $check(
 		if ( array_filter( lexbunker_papers( $mail_case ), static fn ( array $paper ): bool => (bool) $paper['mail'] ) ) {
 			return 'A refused request added a message.';
 		}
-		// The tools are the eight there are, which only read: none takes the ids of messages to add or names the store.
+		// The tools are the nine there are, which only read: none takes the ids of messages to add or names the store.
 		$tools = lexbunker_tools();
 		$takes = array_merge( ...array_values( array_map( static fn ( array $tool ): array => array_keys( $tool['input_schema']['properties'] ?? array() ), $tools ) ) );
 		$named = array_keys( $tools );
@@ -3498,6 +3500,8 @@ require __DIR__ . '/lib/mail-never-checks.php';
 require __DIR__ . '/lib/reread-checks.php';
 require __DIR__ . '/lib/utf8-checks.php';
 require __DIR__ . '/lib/missing-checks.php';
+// The court's orders and the notices of entry its list ties to them.
+require __DIR__ . '/lib/orders-checks.php';
 
 // How search finds, ranks and quotes, on mail of its own.
 require __DIR__ . '/lib/search-checks.php';
@@ -3555,7 +3559,7 @@ $check(
 $check(
 	'large-case',
 	'Large cases',
-	sprintf( 'A case of %s papers lists in at most %d queries and searches in at most %d, however many papers it has', number_format( SCORECARD_LARGE_PAPERS ), SCORECARD_LIST_QUERIES, SCORECARD_SEARCH_QUERIES ),
+	sprintf( 'A case of %s papers lists in at most %d queries, searches in at most %d and lists its orders in at most %d, however many papers it has', number_format( SCORECARD_LARGE_PAPERS ), SCORECARD_LIST_QUERIES, SCORECARD_SEARCH_QUERIES, SCORECARD_ORDERS_QUERIES ),
 	static function () use ( $run ) {
 		global $wpdb;
 		$term = wp_insert_term( 'Large v. Case', LEXBUNKER_CASE );
@@ -3612,6 +3616,10 @@ $check(
 			)
 		);
 		$search = $wpdb->num_queries - $asked;
+		wp_cache_flush();
+		$asked  = $wpdb->num_queries;
+		$orders = $run( 'lexbunker/orders', array( 'case' => (string) $id ) );
+		$listed = $wpdb->num_queries - $asked;
 		$took   = (int) round( 1000 * ( microtime( true ) - $start ) );
 		if ( SCORECARD_LARGE_PAPERS !== count( $rows ) || 2 !== count( $found['passages'] ) ) {
 			return 'Listed ' . count( $rows ) . ' papers and found ' . count( $found['passages'] ) . ' pages.';
@@ -3619,8 +3627,8 @@ $check(
 		if ( SCORECARD_LARGE_PAPERS !== $rows[ SCORECARD_LARGE_PAPERS - 1 ]['number'] || 'NYSCEF Doc. No. 777 at 1' !== $found['passages'][0]['cite'] ) {
 			return "The last paper listed is number {$rows[ SCORECARD_LARGE_PAPERS - 1 ]['number']} and the first page found is {$found['passages'][0]['cite']}.";
 		}
-		if ( $list > SCORECARD_LIST_QUERIES || $search > SCORECARD_SEARCH_QUERIES ) {
-			return "The list made {$list} queries and the search {$search}.";
+		if ( $list > SCORECARD_LIST_QUERIES || $search > SCORECARD_SEARCH_QUERIES || $listed > SCORECARD_ORDERS_QUERIES || ! is_array( $orders ) || array() !== $orders['orders'] ) {
+			return "The list made {$list} queries, the search {$search} and the orders {$listed}.";
 		}
 		return $took <= SCORECARD_CEILING_MS ? true : "The list and the search made {$list} and {$search} queries, and together took {$took} ms.";
 	}

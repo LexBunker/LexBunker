@@ -180,7 +180,7 @@ $check(
 	static function () {
 		$want = array( 'lexbunker/emails', 'lexbunker/email-thread', 'lexbunker/email-coverage' );
 		$have = array_intersect( $want, lexbunker_tool_names() );
-		if ( count( $have ) !== count( $want ) || 8 !== count( lexbunker_tool_names() ) ) {
+		if ( count( $have ) !== count( $want ) || count( SCORECARD_TOOLS ) !== count( lexbunker_tool_names() ) ) {
 			return 'The tools are ' . implode( ', ', lexbunker_tool_names() ) . '.';
 		}
 		$line = lexbunker_read_line( 'emails', array(), array( 'total' => 3 ) );

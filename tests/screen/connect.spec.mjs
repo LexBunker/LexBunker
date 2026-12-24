@@ -54,7 +54,7 @@ const asks = ( id ) => [
 	[ 'tools/call', { name: 'lexbunker-case-status', arguments: { case: String( id ) } } ],
 ];
 
-test( 'The MCP endpoint lists the eight read-only tools and answers a call', async ( { page, roe } ) => {
+test( 'The MCP endpoint lists the nine read-only tools and answers a call', async ( { page, roe } ) => {
 	const [ hello, listed, called ] = await mcp( page, asks( roe.id ) );
 	expect( hello.status, `initialize: ${ JSON.stringify( hello.body ).slice( 0, 160 ) }` ).toBe( 200 );
 	expect( answersWell( listed.body.result, called.body.result ) ).toBe( true );

@@ -34,8 +34,8 @@ export const mcp = ( page, asks ) => page.evaluate( async ( [ wanted, protocol ]
 	return answers;
 }, [ asks, MCP_PROTOCOL ] );
 
-/** The eight tools the site offers an agent. */
-export const TOOL_NAMES = [ 'case-status', 'cite', 'document', 'email-coverage', 'email-thread', 'emails', 'search', 'timeline' ].map( ( name ) => `lexbunker-${ name }` );
+/** The nine tools the site offers an agent. */
+export const TOOL_NAMES = [ 'case-status', 'cite', 'document', 'email-coverage', 'email-thread', 'emails', 'orders', 'search', 'timeline' ].map( ( name ) => `lexbunker-${ name }` );
 
 /** How long the bridge an agent's app runs may take to answer, and how long to wait to learn whether this machine is online. */
 const BRIDGE_MS = 3 * 60 * 1000;
