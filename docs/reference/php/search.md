@@ -33,6 +33,14 @@ const LEXBUNKER_SEARCH_NEAR = 8;
 
 How many words beyond those searched for may lie between them on a page that holds them close together.
 
+### LEXBUNKER_SEARCH_BROKEN
+
+```php
+const LEXBUNKER_SEARCH_BROKEN = "%-\n%";
+```
+
+What a page holds, to LIKE, when a line of it ends in a hyphen: only such a page can have a word broken in two.
+
 ### LEXBUNKER_SEARCH_BATCH
 
 ```php

@@ -198,10 +198,6 @@ $check(
 	}
 );
 
-if ( $missing_case ) {
-	lexbunker_forget_case( $missing_case );
-}
-
 /** How many more messages the case is given before its status is asked for again. */
 const MISSING_MORE_MESSAGES = 25;
 
@@ -214,10 +210,14 @@ $check(
 		$asked = static function () use ( $missing_run, $wpdb ): int {
 			wp_cache_flush();
 			$before = $wpdb->num_queries;
-			$missing_run( 'case-status' );
-			return $wpdb->num_queries - $before;
+			$status = $missing_run( 'case-status' );
+			// A status that is an error, or that names no missing paper, never reads the mail, and would count nothing.
+			return is_wp_error( $status ) || empty( $status['missing_numbers'] ) ? -1 : $wpdb->num_queries - $before;
 		};
 		$few   = $asked();
+		if ( $few < 0 ) {
+			return 'The case gave no status with a missing paper, so its mail was not read.';
+		}
 		for ( $i = 0; $i < MISSING_MORE_MESSAGES; $i++ ) {
 			lexbunker_keep_message(
 				$missing_case,
@@ -241,6 +241,13 @@ $check(
 			);
 		}
 		$many = $asked();
-		return $many <= $few ? true : sprintf( 'With %d more messages the status took %d queries, not the %d it took before.', MISSING_MORE_MESSAGES, $many, $few );
+		if ( count( lexbunker_mail_case_index( $missing_case ) ) < MISSING_MORE_MESSAGES ) {
+			return 'The messages added were not kept.';
+		}
+		return $many >= 0 && $many <= $few ? true : sprintf( 'With %d more messages the status took %d queries, not the %d it took before.', MISSING_MORE_MESSAGES, $many, $few );
 	}
 );
+
+if ( $missing_case ) {
+	lexbunker_forget_case( $missing_case );
+}

@@ -29,6 +29,9 @@ defined( 'ABSPATH' ) || exit;
 /** How many words beyond those searched for may lie between them on a page that holds them close together. */
 const LEXBUNKER_SEARCH_NEAR = 8;
 
+/** What a page holds, to LIKE, when a line of it ends in a hyphen: only such a page can have a word broken in two. */
+const LEXBUNKER_SEARCH_BROKEN = "%-\n%";
+
 /** How many pages a search reads from the database at a time. */
 const LEXBUNKER_SEARCH_BATCH = 2000;
 
@@ -388,7 +391,8 @@ function lexbunker_search_pages( array $papers, array $terms, int $limit, int $o
 	$ids    = array_map( 'intval', array_keys( $papers ) );
 	$found  = array();
 	$bodies = array();
-	$from   = 0;
+	// The last page read, so the next batch begins after it and no page is gone over twice.
+	$after = array( 0, 0 );
 	// Only the pages that hold every run of letters asked for are read: a word broken at a line's end, or at the end of a line a reply quotes, is joined first, so it is not missed.
 	$likes = array();
 	foreach ( array_merge( $terms['phrases'], $terms['words'] ) as $term => $words ) {
@@ -404,20 +408,21 @@ function lexbunker_search_pages( array $papers, array $terms, int $limit, int $o
 	}
 	$likes = array_values( array_unique( $likes ) );
 	$asks  = array();
+	// A page with no line that ends in a hyphen is as it is, so only the rest are joined before they are looked in: joining every page of a large case cost more than the looking.
 	foreach ( $likes as $like ) {
-		array_push( $asks, "-\n> ", '', "-\n", '', $like );
+		array_push( $asks, $like, LEXBUNKER_SEARCH_BROKEN, "-\n> ", '', "-\n", '', $like );
 	}
 	do {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; a search is asked once, in words no earlier search need have used.
 		$rows  = $ids ? $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT paper_id, page, body FROM %i WHERE paper_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')' . implode( '', array_fill( 0, count( $likes ), ' AND REPLACE(REPLACE(body, %s, %s), %s, %s) LIKE %s' ) ) . ' ORDER BY paper_id, page LIMIT %d OFFSET %d',
-				array_merge( array( lexbunker_pages_table() ), $ids, $asks, array( LEXBUNKER_SEARCH_BATCH, $from ) )
+				'SELECT paper_id, page, body FROM %i WHERE paper_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')' . implode( '', array_fill( 0, count( $likes ), ' AND (body LIKE %s OR (body LIKE %s AND REPLACE(REPLACE(body, %s, %s), %s, %s) LIKE %s))' ) ) . ' AND (paper_id > %d OR (paper_id = %d AND page > %d)) ORDER BY paper_id, page LIMIT %d',
+				array_merge( array( lexbunker_pages_table() ), $ids, $asks, array( $after[0], $after[0], $after[1], LEXBUNKER_SEARCH_BATCH ) )
 			),
 			ARRAY_A
 		) : array();
-		$from += LEXBUNKER_SEARCH_BATCH;
 		$read  = count( $rows );
+		$after = $read ? array( (int) $rows[ $read - 1 ]['paper_id'], (int) $rows[ $read - 1 ]['page'] ) : $after;
 		foreach ( $rows as $row ) {
 			$paper = $papers[ (int) $row['paper_id'] ];
 			$lines = LEXBUNKER_KIND_TRANSCRIPT === $paper['kind'];

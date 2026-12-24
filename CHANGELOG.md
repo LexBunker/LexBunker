@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A search of a large case is quicker, and finds the same pages. Only a page with a line that ends in a hyphen is joined before it is looked in, where every page was; and the pages found are read a batch after the last, where each batch went over the earlier ones again.
 - Where a case stands (case-status) and the answer for a paper the folder lacks no longer ask the database once for each mail message: a case's messages are read together, in a query or two however many there are.
 - Every control a pointer presses is now 44 by 44 pixels or more. The line in the bar that says what an agent last read, "Remove from this case" and the name of a PDF under an open message, "Done" in the words pane and the To and Cc tick boxes of the Mail dialog were smaller. A new test, `tests/screen/targets.spec.mjs`, measures every control in each state of the screen at 1288 and 390 wide.
 - The kept addresses are all in the Mail dialog to be read, where two of them showed in a box of their own, and the row that closes the dialog stays on screen in a window of any height.

@@ -3616,6 +3616,17 @@ $check(
 			)
 		);
 		$search = $wpdb->num_queries - $asked;
+		// A word on every page is read in several batches: every page is found, and none twice.
+		$every = $run(
+			'lexbunker/search',
+			array(
+				'case'  => (string) $id,
+				'query' => 'affirms',
+			)
+		);
+		if ( is_wp_error( $every ) || 2 * SCORECARD_LARGE_PAPERS !== (int) ( $every['total'] ?? 0 ) || SCORECARD_LARGE_PAPERS !== (int) ( $every['total_papers'] ?? 0 ) ) {
+			return 'A word on every page of the large case was found on ' . ( is_wp_error( $every ) ? $every->get_error_message() : "{$every['total']} pages of {$every['total_papers']} papers" ) . ', not on all ' . ( 2 * SCORECARD_LARGE_PAPERS ) . ' of ' . SCORECARD_LARGE_PAPERS . '.';
+		}
 		wp_cache_flush();
 		$asked  = $wpdb->num_queries;
 		$orders = $run( 'lexbunker/orders', array( 'case' => (string) $id ) );
