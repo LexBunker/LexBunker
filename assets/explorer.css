@@ -495,7 +495,13 @@ body {
 	border-left: 1px solid var(--lexbunker-line);
 }
 
-/* Nothing to keep yet: the button holds its place, dimmed as every idle button is, and does not answer the pointer. */
+/* "Set" is a boxed button as the bar's are, in the line's small type, stood off the choice it keeps; idle it is dimmed as every idle button is. */
+.lexbunker-kind-of > .lexbunker-button {
+	align-self: center;
+	margin: 0 var(--lexbunker-gap);
+}
+
+/* While a choice is being kept the way back is idle too, and does not answer the pointer. */
 .lexbunker-segment:disabled:hover {
 	background: none;
 }

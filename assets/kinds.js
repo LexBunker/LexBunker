@@ -99,29 +99,49 @@ export function kindFilter( chosen ) {
  * or pointer gone elsewhere, puts the choice back and keeps nothing, so
  * an arrow key that steps through the choices writes nothing. For a paper
  * a person has set, a second button goes back to what the court gives.
+ * While a choice is being kept the three controls are idle.
  *
  * @param {Function} set Called with the paper's id and what to keep: a kind, `none` or `court`. It answers when the paper has been shown as it then is.
  * @return {Object} `node`, and `show( paper )`, which fills it for a paper, or with none puts it out of the page.
  */
 export function kindSetter( set ) {
 	const select = el( 'select', { className: 'lexbunker-select', ariaLabel: 'What this paper is' } );
-	const keep = el( 'button', { className: 'lexbunker-link lexbunker-segment', type: 'button', textContent: 'Set', disabled: true } );
+	// A boxed button, as the bar's are: idle it is dimmed and still a button, where one that reads as words would look like an empty field.
+	const keep = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Set', disabled: true } );
 	const back = el( 'button', { className: 'lexbunker-link lexbunker-segment lexbunker-kind-back', type: 'button', textContent: 'Go back to the court’s', hidden: true } );
 	const node = el( 'span', { className: 'lexbunker-kind-of', hidden: true }, [ select, keep, back ] );
 	let open = 0;
 	/** What the paper is, as one of the select's values. */
 	let stands = '';
+	/** The paper last shown, its kind and where that came from: a paper shown again as it was keeps a choice not yet set. */
+	let shown = '';
 	/** True from a press on one of the buttons until the keyboard's leaving the select has been heard, so pressing "Set" is not taken for going elsewhere. */
 	let pressing = false;
+	/** True while a choice is being kept: nothing more is taken until the site has answered, so two answers cannot arrive out of order. */
+	let saving = false;
 	const putBack = () => {
 		select.value = stands;
 		keep.disabled = true;
 	};
 	const save = async ( what ) => {
+		if ( saving ) {
+			return;
+		}
 		const within = node.contains( document.activeElement );
-		await set( open, what );
-		// The button pressed is now idle or gone, so the keyboard goes to the choice it sits beside.
-		if ( within && ! node.hidden ) {
+		saving = true;
+		select.disabled = true;
+		keep.disabled = true;
+		back.disabled = true;
+		try {
+			await set( open, what );
+		} finally {
+			saving = false;
+			select.disabled = false;
+			back.disabled = false;
+		}
+		// The keyboard goes to the choice when it was here and still is, or is on nothing because the button it was on went idle or out of the page. Gone elsewhere meanwhile, it is left where the person put it.
+		const now = document.activeElement;
+		if ( within && ! node.hidden && ( node.contains( now ) || ! now || now === document.body ) ) {
 			select.focus();
 		}
 	};
@@ -130,7 +150,8 @@ export function kindSetter( set ) {
 	// Heard on the two buttons, each of which the keyboard reaches too, and not on what holds them.
 	[ keep, back ].forEach( ( button ) => button.addEventListener( 'pointerdown', () => ( pressing = true ) ) );
 	node.addEventListener( 'focusout', ( event ) => {
-		if ( ! pressing && ! node.contains( event.relatedTarget ) ) {
+		// While a choice is being kept the controls go idle under the keyboard, which is not the person going elsewhere.
+		if ( ! pressing && ! saving && ! node.contains( event.relatedTarget ) ) {
 			putBack();
 		}
 		pressing = false;
@@ -141,9 +162,14 @@ export function kindSetter( set ) {
 		open = paper ? paper.id : 0;
 		node.hidden = ! paper;
 		if ( ! paper ) {
+			shown = '';
 			return;
 		}
 		const mine = paper.kind_source === 'person';
+		const is = `${ paper.id } ${ paper.paper_kind } ${ paper.kind_source }`;
+		// A paper shown again as it was, as each page OCR reads of it does, keeps a choice made and not yet set. An answer to a choice being kept, kept or refused, starts afresh.
+		const chosen = ! saving && is === shown && select.value !== stands ? select.value : null;
+		shown = is;
 		// A paper nothing gives a kind shows that as a choice of its own; "None of these" is a person saying so.
 		const options = paper.paper_kind || mine ? [] : [ [ '', kindChoice( paper ) ] ];
 		for ( const [ name, label ] of Object.entries( KINDS ) ) {
@@ -154,6 +180,10 @@ export function kindSetter( set ) {
 		stands = paper.paper_kind || ( mine ? NONE : '' );
 		back.hidden = ! mine;
 		putBack();
+		if ( null !== chosen ) {
+			select.value = chosen;
+			keep.disabled = false;
+		}
 	};
 	return { node, show };
 }
