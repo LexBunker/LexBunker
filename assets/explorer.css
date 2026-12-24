@@ -477,15 +477,14 @@ body {
 	gap: var(--lexbunker-gap);
 }
 
-/* A button that reads as words, for a line too low for a button's box. One that stands by itself in a line is still as tall as a target; one among a message's own words is a link in running text. */
-.lexbunker-link {
-	display: inline-flex;
-	align-items: center;
-	min-height: var(--lexbunker-target);
-}
-
+/* A button that reads as words, for a line too low for a button's box. It stands by itself in its line, so it is as tall and as wide as a target however short its word is. */
 .lexbunker-link,
 .lexbunker-message-link {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: var(--lexbunker-target);
+	min-height: var(--lexbunker-target);
 	padding: 0;
 	border: 0;
 	background: none;
@@ -1022,8 +1021,13 @@ body {
 	list-style: none;
 }
 
+/* One attachment to a line, as tall as the button that opens it. */
 .lexbunker-message-attached li {
-	padding: var(--lexbunker-nudge) 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--lexbunker-nudge);
+	min-height: var(--lexbunker-target);
 }
 
 .lexbunker-message-attached small,
@@ -1034,6 +1038,8 @@ body {
 
 .lexbunker-message-foot {
 	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
 	gap: var(--lexbunker-gap);
 	margin: calc(2 * var(--lexbunker-gap)) 0 0;
 }
@@ -1093,11 +1099,12 @@ body {
 	color: var(--lexbunker-quiet);
 }
 
-/* A tick box is pressed by its label, which is as tall as a target. */
+/* A tick box is pressed by its label, which is as tall and as wide as a target however short its word is. */
 .lexbunker-mail-roles label,
 .lexbunker-mail-update label,
 .lexbunker-kept-roles label,
 .lexbunker-kept-choice {
+	min-width: var(--lexbunker-target);
 	min-height: var(--lexbunker-target);
 }
 
@@ -1173,7 +1180,6 @@ body {
 	display: flex;
 	gap: var(--lexbunker-nudge);
 	align-items: center;
-	min-width: var(--lexbunker-target);
 }
 
 .lexbunker-mail > .lexbunker-kept-list {
@@ -1651,9 +1657,10 @@ body {
 	}
 }
 
-/* The line beside the mark: a button that reads as words. It keeps one width whatever it says, so the bar beside it stays where it is as the words change, and is cut short where they do not fit. The width is the window's to set and never the words': 27ch, which holds "Your agent last read 2 hours ago", where the line first shows, and up to 36ch, which holds the longest thing it says while nothing is being read, in a window with the room. */
+/* The line beside the mark: a button that reads as words. It keeps one width whatever it says, so the bar beside it stays where it is as the words change, and is cut short where they do not fit. It is as tall as the bar's other controls, which leaves the bar as tall as it was. The width is the window's to set and never the words': 27ch, which holds "Your agent last read 2 hours ago", where the line first shows, and up to 36ch, which holds the longest thing it says while nothing is being read, in a window with the room. */
 .lexbunker-agent-line {
 	width: var(--lexbunker-agent-line);
+	min-height: var(--lexbunker-control-height);
 	padding: 0;
 	border: 0;
 	border-radius: var(--lexbunker-nudge);
@@ -1818,11 +1825,14 @@ body {
 }
 
 @media (max-width: 900px) {
-	/* No room for the line beside the mark: the mark alone opens the list, and the line is still read out. */
+	/* No room for the line beside the mark: the mark alone opens the list, and the line is still read out. The line lies over the mark, about its middle, as large as a target. */
 	.lexbunker-agent-line {
 		position: absolute;
-		width: var(--lexbunker-mark-size);
-		height: var(--lexbunker-mark-size);
+		top: 50%;
+		left: calc(var(--lexbunker-mark-size) / 2);
+		width: var(--lexbunker-target);
+		height: var(--lexbunker-target);
+		translate: -50% -50%;
 	}
 
 	.lexbunker-agent .lexbunker-agent-line,
