@@ -42,8 +42,10 @@ function lexbunker_missing_notices( int $case_id ): array {
 				continue;
 			}
 			// The attachment keeps the name the court gave it, which may lack the leading document number the reader expects, and a copy named by the site adds a short code after the number.
-			$name = (string) preg_replace( '/ [0-9a-f]+-\d+(\.pdf)$/i', '$1', '' !== $one['name'] ? $one['name'] : basename( $one['file'] ) );
-			$said = lexbunker_read_name( $name ) ?? lexbunker_read_name( '0_' . $name );
+			// The name is read as it is first, since a federal name ends as that short code does (" 5-1.pdf").
+			$name = '' !== $one['name'] ? $one['name'] : basename( $one['file'] );
+			$bare = (string) preg_replace( '/ [0-9a-f]+-\d+(\.pdf)$/i', '$1', $name );
+			$said = lexbunker_read_name( $name ) ?? lexbunker_read_name( '0_' . $name ) ?? lexbunker_read_name( $bare ) ?? lexbunker_read_name( '0_' . $bare );
 			if ( ! $said || '' === $mine || $squash( $said['case_number'] ) !== $mine ) {
 				continue;
 			}
