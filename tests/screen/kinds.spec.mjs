@@ -225,15 +225,26 @@ test( 'While a kind is being kept the control takes nothing more, the keyboard i
 } );
 
 test( 'A list kept to a kind stays true to its control: a paper of another kind asked for gives the whole list back, a kind set during a search makes the search again, and a paper whose pages change into a transcript is offered as a kind', async ( { page, roe } ) => {
-	// An agent reads paper 1, a summons, which is no order.
-	await mcp( page, [ [ 'tools/call', { name: 'lexbunker-document', arguments: { case: String( roe.id ), number: 1 } } ] ] );
+	// An agent reads paper 1, a summons, which is no order, and paper 5, which is one.
+	await mcp( page, [ 1, 5 ].map( ( number ) => [ 'tools/call', { name: 'lexbunker-document', arguments: { case: String( roe.id ), number } } ] ) );
 	await page.waitForSelector( '.lexbunker-agent-line:not([hidden])', { state: 'attached', timeout: STEP_MS } );
+	/** Opens a paper from the list of what the agent has read. */
+	const openRead = async ( number ) => {
+		await page.evaluate( () => document.querySelector( '.lexbunker-agent-line' ).click() );
+		await page.waitForFunction( ( wanted ) => [ ...document.querySelectorAll( '.lexbunker-reads[open] .lexbunker-read-link' ) ].some( ( link ) => link.textContent.includes( `Doc. No. ${ wanted }` ) ), number, { timeout: STEP_MS } );
+		await page.evaluate( ( wanted ) => [ ...document.querySelectorAll( '.lexbunker-reads .lexbunker-read-link' ) ].find( ( link ) => link.textContent.includes( `Doc. No. ${ wanted }` ) ).click(), number );
+		await page.waitForFunction( ( wanted ) => document.querySelector( '.lexbunker-opened' ).textContent.includes( `Doc. No. ${ wanted } ·` ), number, { timeout: STEP_MS } );
+	};
 	await page.selectOption( FILTER, 'order' );
 	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( /^Order: \d+ of 11 files$/ );
-	await page.evaluate( () => document.querySelector( '.lexbunker-agent-line' ).click() );
-	await page.waitForSelector( '.lexbunker-reads[open]' );
-	await page.click( '.lexbunker-read-link' );
-	await page.waitForFunction( () => document.querySelector( '.lexbunker-opened' ).textContent.includes( 'Doc. No. 1 ·' ), undefined, { timeout: STEP_MS } );
+	// During a search, a paper of the kind asked for ends the search and leaves the list kept to the kind.
+	await page.locator( '.lexbunker-search' ).pressSequentially( 'custody' );
+	await page.waitForFunction( () => /^Order: \d+ pages?$/.test( document.querySelector( '.lexbunker-count' ).textContent ), undefined, { timeout: STEP_MS } );
+	await openRead( 5 );
+	expect( await page.$eval( FILTER, ( select ) => select.value ) ).toBe( 'order' );
+	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( /^Order: \d+ of 11 files$/ );
+	await expect( page.locator( '.lexbunker-row.is-chosen .lexbunker-no' ) ).toHaveText( '5' );
+	await openRead( 1 );
 	expect( await page.$eval( FILTER, ( select ) => select.value ) ).toBe( '' );
 	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( '11 files' );
 	await expect( page.locator( '.lexbunker-row.is-chosen .lexbunker-no' ) ).toHaveText( '1' );
@@ -248,11 +259,30 @@ test( 'A list kept to a kind stays true to its control: a paper of another kind 
 	await page.click( SET );
 	await page.waitForFunction( () => ! [ ...document.querySelectorAll( '.lexbunker-hit' ) ].some( ( hit ) => hit.textContent.includes( 'Doc. No. 5 ' ) ), undefined, { timeout: STEP_MS } );
 	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( /^Order: \d+ pages?$|^No page/ );
+	// The paper's line still names the paper and what it now is: no refusal is written over it.
+	await page.waitForFunction( ( selector ) => document.querySelector( selector ).selectedOptions[ 0 ].textContent === 'No kind (set by you)', SETTER, { timeout: STEP_MS } );
+	await expect( page.locator( '.lexbunker-opened' ) ).toContainText( 'Doc. No. 5 ·' );
+	// The last paper of the kind set to another: no kind is left to keep the search to, and the control says so.
 	const orders = await page.$$eval( `${ FILTER } option`, ( options ) => options.map( ( option ) => option.textContent ).find( ( text ) => text.startsWith( 'Order (' ) ) );
-	await page.click( BACK );
-	await page.waitForFunction( ( [ selector, before ] ) => [ ...document.querySelectorAll( `${ selector } option` ) ].some( ( option ) => option.textContent.startsWith( 'Order (' ) && option.textContent !== before ), [ FILTER, orders ], { timeout: STEP_MS } );
+	expect( orders ).toBe( 'Order (1)' );
 	await page.fill( '.lexbunker-search', '' );
-	await page.selectOption( FILTER, '' );
+	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( 'Order: 1 of 11 files' );
+	const last = await page.$eval( '.lexbunker-row .lexbunker-no', ( node ) => node.textContent );
+	await openNumber( page, last );
+	await page.locator( '.lexbunker-search' ).pressSequentially( 'the' );
+	await page.waitForFunction( () => /^Order: \d+ pages?$/.test( document.querySelector( '.lexbunker-count' ).textContent ), undefined, { timeout: STEP_MS } );
+	await page.selectOption( SETTER, 'none' );
+	await page.click( SET );
+	await page.waitForFunction( ( selector ) => document.querySelector( selector ).value === '' && /^[\d,]+ pages?$/.test( document.querySelector( '.lexbunker-count' ).textContent ), FILTER, { timeout: STEP_MS } );
+	expect( await page.$$eval( `${ FILTER } option`, ( options ) => options.map( ( option ) => option.value ) ) ).not.toContain( 'order' );
+	// Both go back to what the court gives.
+	await page.click( BACK );
+	await page.waitForFunction( ( selector ) => [ ...document.querySelectorAll( `${ selector } option` ) ].some( ( option ) => option.textContent === 'Order (1)' ), FILTER, { timeout: STEP_MS } );
+	await page.fill( '.lexbunker-search', '' );
+	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( '11 files' );
+	await openNumber( page, 5 );
+	await page.click( BACK );
+	await page.waitForFunction( ( selector ) => [ ...document.querySelectorAll( `${ selector } option` ) ].some( ( option ) => option.textContent === 'Order (2)' ), FILTER, { timeout: STEP_MS } );
 	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( '11 files' );
 
 	// A paper's pages change, here by a word corrected in the scan, and the site's answer is made to say the paper is now a transcript, as the site says when a page's words show it.
