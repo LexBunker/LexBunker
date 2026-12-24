@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A search looks through a copy of each page's words kept for it, in one case of letter and with the words a line's end broke already joined, so the database no longer joins and compares every page as it is asked. The copy is written whenever a page's words are; pages already in the record are given theirs a few at a time on the site's next loads, and are searched as before until then (`wp lexbunker doctor` says how many wait).
+- A word broken at a line's end is now found where spaces follow the hyphen, where the next line is indented or quoted more than once, and in a transcript where a line number stands between its halves. The database's shortlist left such pages out.
 - A search of a large case is quicker, and finds the same pages. Only a page with a line that ends in a hyphen is joined before it is looked in, where every page was; and the pages found are read a batch after the last, where each batch went over the earlier ones again.
 - Where a case stands (case-status) and the answer for a paper the folder lacks no longer ask the database once for each mail message: a case's messages are read together, in a query or two however many there are.
 - Every control a pointer presses is now 44 by 44 pixels or more. The line in the bar that says what an agent last read, "Remove from this case" and the name of a PDF under an open message, "Done" in the words pane and the To and Cc tick boxes of the Mail dialog were smaller. A new test, `tests/screen/targets.spec.mjs`, measures every control in each state of the screen at 1288 and 390 wide.

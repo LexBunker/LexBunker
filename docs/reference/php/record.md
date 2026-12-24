@@ -33,7 +33,7 @@ The taxonomy whose terms are the cases; a paper is in the case whose folder hold
 ### LEXBUNKER_SCHEMA
 
 ```php
-const LEXBUNKER_SCHEMA = '3';
+const LEXBUNKER_SCHEMA = '4';
 ```
 
 The version of what the record keeps, held in the option `lexbunker_schema`.
@@ -88,6 +88,30 @@ const LEXBUNKER_KIND_MAIL = 'mail';
 
 A paper's kind when it is a mail message a person added to the case (includes/mail.php).
 
+### LEXBUNKER_FOLD_SECONDS
+
+```php
+const LEXBUNKER_FOLD_SECONDS = 2.0;
+```
+
+How long one load of the site spends folding the pages written before a search had its own copy of them.
+
+### LEXBUNKER_FOLD_BATCH
+
+```php
+const LEXBUNKER_FOLD_BATCH = 200;
+```
+
+How many pages are read at a time to be folded.
+
+### LEXBUNKER_FOLD_BREAK
+
+```php
+const LEXBUNKER_FOLD_BREAK = '-\h*\n[\h>]*';
+```
+
+What a line's end is, with what may stand before a word that was broken there: spaces after the hyphen, and at the next line's start spaces and the ">" of a quoted reply.
+
 ### LEXBUNKER_FIRST_PAGES_BATCH
 
 ```php
@@ -135,6 +159,51 @@ function lexbunker_maybe_install(): void
 ```
 
 Runs lexbunker_install() when the record's shape is newer than the one this site recorded.
+
+### lexbunker_fold()
+
+```php
+function lexbunker_fold( string $body ): string
+```
+
+A page's words as a search looks through them: every letter in the one
+case a search in any case finds (as the `i` of a pattern does), and, for a
+page with a word broken by a hyphen at a line's end, the words again with
+the broken ones joined, and once more with a transcript's line number
+taken from between the halves. The words as they are stay first, so
+nothing on the page is lost to the joining: a search's run of letters or
+figures that the page's pattern (lexbunker_search_pattern()) can find is
+in what this gives.
+
+- `string $body`: The page's words.
+
+### lexbunker_write_page()
+
+```php
+function lexbunker_write_page( int $paper_id, int $page, array $fields, bool $whole = false ): void
+```
+
+Writes a page, and with its words the copy of them a search looks through
+(lexbunker_fold()). Every writing of a page's words goes through here, so
+the two cannot differ.
+
+- `int $paper_id`: The paper.
+- `int $page`: The page, the first being 1.
+- `array<string, string|null> $fields`: The columns to write: `source`, `body`, `original`.
+- `bool $whole`: Whether the page is written over whatever row it had, with every column not given left at its default; otherwise only the columns given change, on a row that is there.
+
+### lexbunker_fold_waiting()
+
+```php
+function lexbunker_fold_waiting( float $seconds ): int
+```
+
+Folds pages written before a search had its own copy of them, for as long
+as `$seconds`, and says how many still wait. A page written meanwhile has
+its copy already and is left alone.
+
+- `float $seconds`: How long to go on.
+- Returns `int`: How many pages still have no copy.
 
 ### lexbunker_case_meta()
 

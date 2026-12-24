@@ -403,20 +403,19 @@ function lexbunker_search_pages( array $papers, array $terms, int $limit, int $o
 		}
 		preg_match_all( '/[\p{L}\p{N}]{2,}/u', $words, $runs );
 		foreach ( $runs[0] as $run ) {
-			$likes[] = '%' . $wpdb->esc_like( $run ) . '%';
+			$likes[ $run ] = '%' . $wpdb->esc_like( $run ) . '%';
 		}
 	}
-	$likes = array_values( array_unique( $likes ) );
-	$asks  = array();
-	// A page with no line that ends in a hyphen is as it is, so only the rest are joined before they are looked in: joining every page of a large case cost more than the looking.
-	foreach ( $likes as $like ) {
-		array_push( $asks, $like, LEXBUNKER_SEARCH_BROKEN, "-\n> ", '', "-\n", '', $like );
+	$asks = array();
+	// The run is looked for in the page's folded copy (lexbunker_fold()), which is in one case of letter and has its broken words joined. A page written before it had one is looked in as it is, and joined first where a line of it ends in a hyphen.
+	foreach ( $likes as $run => $like ) {
+		array_push( $asks, '%' . $wpdb->esc_like( mb_convert_case( (string) $run, MB_CASE_FOLD_SIMPLE, 'UTF-8' ) ) . '%', $like, LEXBUNKER_SEARCH_BROKEN, "-\n> ", '', "-\n", '', $like );
 	}
 	do {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; a search is asked once, in words no earlier search need have used.
 		$rows  = $ids ? $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT paper_id, page, body FROM %i WHERE paper_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')' . implode( '', array_fill( 0, count( $likes ), ' AND (body LIKE %s OR (body LIKE %s AND REPLACE(REPLACE(body, %s, %s), %s, %s) LIKE %s))' ) ) . ' AND (paper_id > %d OR (paper_id = %d AND page > %d)) ORDER BY paper_id, page LIMIT %d',
+				'SELECT paper_id, page, body FROM %i WHERE paper_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')' . implode( '', array_fill( 0, count( $likes ), ' AND (folded LIKE %s OR (folded IS NULL AND (body LIKE %s OR (body LIKE %s AND REPLACE(REPLACE(body, %s, %s), %s, %s) LIKE %s))))' ) ) . ' AND (paper_id > %d OR (paper_id = %d AND page > %d)) ORDER BY paper_id, page LIMIT %d',
 				array_merge( array( lexbunker_pages_table() ), $ids, $asks, array( $after[0], $after[0], $after[1], LEXBUNKER_SEARCH_BATCH ) )
 			),
 			ARRAY_A

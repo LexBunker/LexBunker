@@ -28,7 +28,7 @@ const LEXBUNKER_CASE = 'lexbunker_case';
  * Bumped when the pages table changes shape or a paper keeps something new
  * about its pages; lexbunker_install() runs again on the next load.
  */
-const LEXBUNKER_SCHEMA = '3';
+const LEXBUNKER_SCHEMA = '4';
 
 /** A page's source when its words are the PDF's own text layer: the court's text, never changed. */
 const LEXBUNKER_READ_TEXT = 'text';
@@ -87,6 +87,10 @@ function lexbunker_pages_columns(): array {
 			'sql'         => 'longtext',
 			'description' => 'On a corrected page, what OCR read before the correction, so it can be put back; null on every other page.',
 		),
+		'folded'   => array(
+			'sql'         => 'longblob',
+			'description' => 'The page\'s words as a search looks through them (lexbunker_fold()): in one case of letter, and again with the words a line\'s end broke joined. Written whenever `body` is (lexbunker_write_page()); null on a page written before the column was, until it is folded.',
+		),
 	);
 }
 
@@ -110,6 +114,8 @@ function lexbunker_install(): void {
 	foreach ( $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT paper_id FROM %i WHERE source <> %s', $table, LEXBUNKER_READ_TEXT ) ) as $paper_id ) {
 		lexbunker_tally_paper( (int) $paper_id );
 	}
+	// The pages written before a search had its own copy of them are given one, a few at a time.
+	update_option( 'lexbunker_unfolded', '1', false );
 	// The version is recorded only once the table is there, so a site where it could not be made tries again on its next load.
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- asks the database itself whether the plugin's own table exists; asked once, when the record changes shape.
 	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
@@ -123,6 +129,97 @@ function lexbunker_maybe_install(): void {
 	if ( LEXBUNKER_SCHEMA !== get_option( 'lexbunker_schema' ) ) {
 		lexbunker_install();
 	}
+	if ( get_option( 'lexbunker_unfolded' ) && LEXBUNKER_SCHEMA === get_option( 'lexbunker_schema' ) && 0 === lexbunker_fold_waiting( LEXBUNKER_FOLD_SECONDS ) ) {
+		delete_option( 'lexbunker_unfolded' );
+	}
+}
+
+/** How long one load of the site spends folding the pages written before a search had its own copy of them. */
+const LEXBUNKER_FOLD_SECONDS = 2.0;
+
+/** How many pages are read at a time to be folded. */
+const LEXBUNKER_FOLD_BATCH = 200;
+
+/** What a line's end is, with what may stand before a word that was broken there: spaces after the hyphen, and at the next line's start spaces and the ">" of a quoted reply. */
+const LEXBUNKER_FOLD_BREAK = '-\h*\n[\h>]*';
+
+/**
+ * A page's words as a search looks through them: every letter in the one
+ * case a search in any case finds (as the `i` of a pattern does), and, for a
+ * page with a word broken by a hyphen at a line's end, the words again with
+ * the broken ones joined, and once more with a transcript's line number
+ * taken from between the halves. The words as they are stay first, so
+ * nothing on the page is lost to the joining: a search's run of letters or
+ * figures that the page's pattern (lexbunker_search_pattern()) can find is
+ * in what this gives.
+ *
+ * @param string $body The page's words.
+ */
+function lexbunker_fold( string $body ): string {
+	$plain = mb_convert_case( $body, MB_CASE_FOLD_SIMPLE, 'UTF-8' );
+	$forms = array( $plain );
+	if ( str_contains( $plain, '-' ) ) {
+		foreach ( array( '', '(?:\d{1,2}(?=\s))?\h*' ) as $number ) {
+			$joined = preg_replace( '/' . LEXBUNKER_FOLD_BREAK . $number . '/u', '', $plain );
+			if ( is_string( $joined ) && ! in_array( $joined, $forms, true ) ) {
+				$forms[] = $joined;
+			}
+		}
+	}
+	return implode( "\n\f\n", $forms );
+}
+
+/**
+ * Writes a page, and with its words the copy of them a search looks through
+ * (lexbunker_fold()). Every writing of a page's words goes through here, so
+ * the two cannot differ.
+ *
+ * @param int                        $paper_id The paper.
+ * @param int                        $page     The page, the first being 1.
+ * @param array<string, string|null> $fields   The columns to write: `source`, `body`, `original`.
+ * @param bool                       $whole    Whether the page is written over whatever row it had, with every column not given left at its default; otherwise only the columns given change, on a row that is there.
+ */
+function lexbunker_write_page( int $paper_id, int $page, array $fields, bool $whole = false ): void {
+	global $wpdb;
+	if ( isset( $fields['body'] ) ) {
+		$fields['folded'] = lexbunker_fold( (string) $fields['body'] );
+	}
+	$key = array(
+		'paper_id' => $paper_id,
+		'page'     => $page,
+	);
+	if ( $whole ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; nothing of it is kept in the cache, so there is nothing to clear.
+		$wpdb->replace( lexbunker_pages_table(), $key + $fields, array_merge( array( '%d', '%d' ), array_fill( 0, count( $fields ), '%s' ) ) );
+		return;
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as above.
+	$wpdb->update( lexbunker_pages_table(), $fields, $key, array_fill( 0, count( $fields ), '%s' ), array( '%d', '%d' ) );
+}
+
+/**
+ * Folds pages written before a search had its own copy of them, for as long
+ * as `$seconds`, and says how many still wait. A page written meanwhile has
+ * its copy already and is left alone.
+ *
+ * @param float $seconds How long to go on.
+ * @return int How many pages still have no copy.
+ */
+function lexbunker_fold_waiting( float $seconds ): int {
+	global $wpdb;
+	$table = lexbunker_pages_table();
+	$until = microtime( true ) + $seconds;
+	do {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; asked while the record changes shape.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT paper_id, page, body FROM %i WHERE folded IS NULL LIMIT %d', $table, LEXBUNKER_FOLD_BATCH ), ARRAY_A );
+		foreach ( (array) $rows as $row ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as above.
+			$wpdb->query( $wpdb->prepare( 'UPDATE %i SET folded = %s WHERE paper_id = %d AND page = %d AND folded IS NULL', $table, lexbunker_fold( (string) $row['body'] ), $row['paper_id'], $row['page'] ) );
+		}
+		$read = count( (array) $rows );
+	} while ( LEXBUNKER_FOLD_BATCH === $read && microtime( true ) < $until );
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as above.
+	return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE folded IS NULL', $table ) );
 }
 
 /**

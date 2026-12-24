@@ -194,15 +194,7 @@ function lexbunker_save_words( int $paper_id, int $page, string $words ) {
 		if ( ! $edited ) {
 			$now['original'] = $had['body'];
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; nothing of it is kept in the cache, so there is nothing to clear.
-		$wpdb->update(
-			lexbunker_pages_table(),
-			$now,
-			array(
-				'paper_id' => $paper_id,
-				'page'     => $page,
-			)
-		);
+		lexbunker_write_page( $paper_id, $page, $now );
 		// Only how the paper's pages were read is counted again: what a person typed is not the court's stamp, so it neither numbers nor dates the paper.
 		lexbunker_tally_paper( $paper_id );
 	}
@@ -225,18 +217,14 @@ function lexbunker_put_back_words( int $paper_id, int $page ) {
 	}
 	if ( LEXBUNKER_READ_EDITED === $had['source'] ) {
 		$original = (string) $had['original'];
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; nothing of it is kept in the cache, so there is nothing to clear.
-		$wpdb->update(
-			lexbunker_pages_table(),
+		lexbunker_write_page(
+			$paper_id,
+			$page,
 			array(
 				// A page corrected while it waited for OCR, with no words or with the court's stamp alone, waits again.
 				'source'   => lexbunker_page_is_scan( (string) get_post_meta( $paper_id, '_lexbunker_path', true ), $page, $original ) ? LEXBUNKER_READ_NONE : LEXBUNKER_READ_OCR,
 				'body'     => $original,
 				'original' => null,
-			),
-			array(
-				'paper_id' => $paper_id,
-				'page'     => $page,
 			)
 		);
 		lexbunker_refresh_paper( $paper_id, $page );

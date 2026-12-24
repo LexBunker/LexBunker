@@ -85,9 +85,10 @@ Kept in the table `{prefix}lexbunker_pages`, where `{prefix}` is the site's tabl
 | `source` | `varchar(8) NOT NULL DEFAULT 'text'` | How the words were read: `text` (the PDF's own text layer), `ocr`, `edited` (a person corrected what OCR read) or `none` (not read yet). |
 | `body` | `longtext NOT NULL` | The words on the page as search and the tools quote them; empty for a page not read. |
 | `original` | `longtext` | On a corrected page, what OCR read before the correction, so it can be put back; null on every other page. |
+| `folded` | `longblob` | The page's words as a search looks through them (lexbunker_fold()): in one case of letter, and again with the words a line's end broke joined. Written whenever `body` is (lexbunker_write_page()); null on a page written before the column was, until it is folded. |
 
 ## Schema version
 
-`LEXBUNKER_SCHEMA` is `3`. The version of what the record keeps, held in the option `lexbunker_schema`.
+`LEXBUNKER_SCHEMA` is `4`. The version of what the record keeps, held in the option `lexbunker_schema`.
 Bumped when the pages table changes shape or a paper keeps something new
 about its pages; lexbunker_install() runs again on the next load.

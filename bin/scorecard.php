@@ -2488,7 +2488,7 @@ if ( ! is_wp_error( $loose ) ) {
 /* ---- The command line ---- */
 
 /** The keys lexbunker_doctor() answers with, in its order. */
-const SCORECARD_DOCTOR_KEYS = array( 'php', 'wordpress', 'pdftotext', 'pdftoppm', 'tesseract', 'passwords', 'mcp', 'table', 'schema', 'cases', 'papers', 'unread_pages' );
+const SCORECARD_DOCTOR_KEYS = array( 'php', 'wordpress', 'pdftotext', 'pdftoppm', 'tesseract', 'passwords', 'mcp', 'table', 'schema', 'cases', 'papers', 'unread_pages', 'unfolded' );
 
 // One command, run in this WordPress as WP-CLI runs it, and what it printed: `stdout`, `stderr` and `return_code`.
 $wp = static function ( string $command ): object {
@@ -3505,6 +3505,8 @@ require __DIR__ . '/lib/orders-checks.php';
 
 // How search finds, ranks and quotes, on mail of its own.
 require __DIR__ . '/lib/search-checks.php';
+// The copy of a page's words a search looks through, and the one place a page is written.
+require __DIR__ . '/lib/fold-checks.php';
 
 // The browser's half adds mail to the case it opens on, from the same store, made afresh.
 remove_filter( 'lexbunker_mail_store', $mail_store );
@@ -3863,6 +3865,23 @@ $check(
 			return "The settings would name the server {$connect['server']} at {$connect['address']}.";
 		}
 		return str_contains( $connect['blocked'], "define( 'WP_ENVIRONMENT_TYPE', 'local' );" ) && str_contains( $connect['blocked'], 'wp-config.php' ) ? true : "It says: \"{$connect['blocked']}\"";
+	}
+);
+
+$check(
+	'search-fold-true',
+	'Search',
+	'After every check above, no page left in the record has a copy of its words that differs from its words folded now',
+	static function () {
+		global $wpdb;
+		$wrong = 0;
+		$seen  = 0;
+		// phpcs:ignore -- the check reads the columns the plugin wrote.
+		foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT paper_id, page, body, folded FROM %i WHERE folded IS NOT NULL', lexbunker_pages_table() ), ARRAY_A ) as $row ) {
+			++$seen;
+			$wrong += lexbunker_fold( (string) $row['body'] ) === (string) $row['folded'] ? 0 : 1;
+		}
+		return $seen && ! $wrong ? true : "{$wrong} of {$seen} pages have a copy that is not their words folded.";
 	}
 );
 

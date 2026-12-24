@@ -283,17 +283,7 @@ function lexbunker_fill_page( int $paper_id, int $page, string $words ) {
 			lexbunker_keep_settled( $paper_id, array( $page ) );
 		}
 	}
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; nothing of it is kept in the cache, so there is nothing to clear.
-	$wpdb->update(
-		lexbunker_pages_table(),
-		$now,
-		array(
-			'paper_id' => $paper_id,
-			'page'     => $page,
-		),
-		array( '%s', '%s' ),
-		array( '%d', '%d' )
-	);
+	lexbunker_write_page( $paper_id, $page, $now );
 	lexbunker_refresh_paper( $paper_id, $page );
 	return lexbunker_paper_row( $paper_id );
 }

@@ -435,17 +435,7 @@ function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array 
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it.
 	$body = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT body FROM %i WHERE paper_id = %d AND page = 1', lexbunker_pages_table(), $paper_id ) );
 	$body = str_replace( array_map( static fn ( string $name ): string => $name . ' (not downloaded in Mail)', $mended ), $mended, $body );
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as above.
-	$wpdb->update(
-		lexbunker_pages_table(),
-		array( 'body' => $body ),
-		array(
-			'paper_id' => $paper_id,
-			'page'     => 1,
-		),
-		array( '%s' ),
-		array( '%d', '%d' )
-	);
+	lexbunker_write_page( $paper_id, 1, array( 'body' => $body ) );
 	lexbunker_tally_paper( $paper_id );
 }
 
@@ -644,16 +634,14 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
 		$lines[] = 'Attachments: ' . implode( ', ', array_map( static fn ( array $one ): string => $one['name'] . ( LEXBUNKER_ATTACHED_ABSENT === $one['state'] ? ' (not downloaded in Mail)' : '' ), $attachments ) );
 	}
 	// Written last: a message with its page is whole (lexbunker_mail_whole()).
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; nothing of it is kept in the cache, so there is nothing to clear.
-	$wpdb->replace(
-		lexbunker_pages_table(),
+	lexbunker_write_page(
+		$paper_id,
+		1,
 		array(
-			'paper_id' => $paper_id,
-			'page'     => 1,
-			'source'   => LEXBUNKER_READ_TEXT,
-			'body'     => lexbunker_plain_text( implode( "\n", $lines ) . "\n\n" . $read['text'] ),
+			'source' => LEXBUNKER_READ_TEXT,
+			'body'   => lexbunker_plain_text( implode( "\n", $lines ) . "\n\n" . $read['text'] ),
 		),
-		array( '%d', '%d', '%s', '%s' )
+		true
 	);
 	lexbunker_tally_paper( $paper_id );
 	return (int) $paper_id;

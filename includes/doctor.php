@@ -33,10 +33,12 @@ function lexbunker_doctor(): array {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- whether the plugin's own table is there is a question for the database, asked when someone runs the doctor.
 	$present = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table;
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; counted when someone runs the doctor, who wants the count as it is now.
-	$unread  = $present ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE source = %s', $table, LEXBUNKER_READ_NONE ) ) : 0;
-	$blocked = lexbunker_connect_blocked();
-	$schema  = (string) get_option( 'lexbunker_schema' );
-	$facts   = array(
+	$unread = $present ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE source = %s', $table, LEXBUNKER_READ_NONE ) ) : 0;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as above.
+	$unfolded = $present && LEXBUNKER_SCHEMA === get_option( 'lexbunker_schema' ) ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE folded IS NULL', $table ) ) : 0;
+	$blocked  = lexbunker_connect_blocked();
+	$schema   = (string) get_option( 'lexbunker_schema' );
+	$facts    = array(
 		'php'          => array( 'PHP', PHP_VERSION ),
 		'wordpress'    => array( 'WordPress', get_bloginfo( 'version' ) ),
 		'pdftotext'    => array( 'pdftotext (poppler), reads a PDF\'s text', lexbunker_doctor_program( 'pdftotext', __( 'not found; the reader that comes with the plugin is used instead', 'lexbunker' ) ) ),
@@ -49,8 +51,9 @@ function lexbunker_doctor(): array {
 		'cases'        => array( 'Cases', (string) count( lexbunker_cases() ) ),
 		'papers'       => array( 'Papers', (string) (int) ( wp_count_posts( LEXBUNKER_PAPER )->publish ?? 0 ) ),
 		'unread_pages' => array( 'Pages nothing has read', (string) $unread ),
+		'unfolded'     => array( 'Pages a search still looks through the slower way', (string) $unfolded ),
 	);
-	$rows    = array();
+	$rows     = array();
 	foreach ( $facts as $key => $fact ) {
 		$rows[] = array(
 			'key'    => $key,
