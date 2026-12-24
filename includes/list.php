@@ -91,9 +91,10 @@ function lexbunker_apply_court_list( int $case_id, ?array $paper_ids = null ): v
 		return;
 	}
 	$court  = (string) get_term_meta( $case_id, 'court', true );
+	$given  = null === $paper_ids ? array() : lexbunker_kind_given( $case_id );
 	$papers = null === $paper_ids
 		? lexbunker_papers( $case_id, true )
-		: array_map( static fn ( int $id ): array => lexbunker_paper_row( $id, $court, lexbunker_kind_given( $case_id ) ), $paper_ids );
+		: array_map( static fn ( int $id ): array => lexbunker_paper_row( $id, $court, $given ), $paper_ids );
 	foreach ( $papers as $paper ) {
 		if ( null === $paper['number'] ) {
 			continue;
