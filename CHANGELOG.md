@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - A ninth tool, orders, and `wp lexbunker orders` list the court's orders oldest first, each with the notices of entry tied to it. A notice is tied only when the court's Document List puts it under a motion number with exactly one order filed on or before it; every other notice is listed untied, with its motion. Under each notice are the affidavits and affirmations of service the list puts under the same motion on or after the notice's day, without saying what each served. No paper's words are read, and no deadline is given. The answer says what an order with no notice rests on: how far the court's list runs, or, without it, how many numbers the folder lacks. A federal case lists its orders alone.
 
