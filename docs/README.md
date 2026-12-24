@@ -19,7 +19,7 @@ feature that serves none of these does not belong here.
 
 |  |  |
 | --- | --- |
-| Version | 0.2.4 |
+| Version | 0.2.5 |
 | Requires WordPress | 7.2 |
 | Requires PHP | 8.4 |
 | License | GPL-2.0-or-later |

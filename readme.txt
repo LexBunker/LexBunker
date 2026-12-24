@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.2.4
+Stable tag: 0.2.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.2.5 =
+A paper the folder lacks is no longer called unknown when a copy of it came attached to the case's mail.
+
 = 0.2.4 =
 Fixes for work cut short: a message half added is finished when added again, a correction survives a reading that stops, and one bad PDF no longer holds up its folder.
 
@@ -113,6 +116,9 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.2.5 =
+* Asking for a paper number the folder lacks now names a copy attached to one of the case's messages, and the file to read it by.
 
 = 0.2.4 =
 * A message whose adding ended early is offered again and finished, with no second copy of its PDFs.

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.5
 
 - Asking for a paper number the folder lacks no longer says the case has nothing on file when a PDF attached to one of its messages carries the court's file name for that number and this case's number. The answer names the message, says the PDF is a copy that came with it and not the court's download, gives the `file` to read it by, and still says the paper itself must be downloaded and added. `missing_on_file` in case-status counts these numbers too.
 

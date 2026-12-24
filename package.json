@@ -1,6 +1,6 @@
 {
 	"name": "lexbunker-core",
-	"version": "0.2.4",
+	"version": "0.2.5",
 	"description": "What the LexBunker plugin's file explorer loads in the browser to read scanned pages.",
 	"license": "GPL-2.0-or-later",
 	"private": true,
