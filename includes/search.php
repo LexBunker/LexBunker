@@ -406,16 +406,33 @@ function lexbunker_search_pages( array $papers, array $terms, int $limit, int $o
 			$likes[ $run ] = '%' . $wpdb->esc_like( $run ) . '%';
 		}
 	}
-	$asks = array();
-	// The run is looked for in the page's folded copy (lexbunker_fold()), which is in one case of letter and has its broken words joined. A page written before it had one is looked in as it is, and joined first where a line of it ends in a hyphen.
+	$asks  = array();
+	$where = '';
+	$folds = lexbunker_folds();
+	// A page as it is, joined first where a line of it ends in a hyphen: joining every page of a large case cost more than the looking.
+	$as_is = '(body LIKE %s OR (body LIKE %s AND REPLACE(REPLACE(body, %s, %s), %s, %s) LIKE %s))';
 	foreach ( $likes as $run => $like ) {
-		array_push( $asks, '%' . $wpdb->esc_like( mb_convert_case( (string) $run, MB_CASE_FOLD_SIMPLE, 'UTF-8' ) ) . '%', $like, LEXBUNKER_SEARCH_BROKEN, "-\n> ", '', "-\n", '', $like );
+		$whole = array( $like, LEXBUNKER_SEARCH_BROKEN, "-\n> ", '', "-\n", '', $like );
+		if ( ! $folds ) {
+			$where .= ' AND ' . $as_is;
+			array_push( $asks, ...$whole );
+			continue;
+		}
+		// The run is looked for in the page's folded copy (lexbunker_fold()), a stretch of letters or of figures at a time (lexbunker_fold_asks()); a page written before it had a copy is looked in as it is.
+		$where .= ' AND ((folded IS NOT NULL';
+		foreach ( lexbunker_fold_asks( (string) $run ) as list( $stretch, $figures ) ) {
+			$where .= $figures ? ' AND (folded LIKE %s OR folded LIKE %s)' : ' AND folded LIKE %s';
+			array_push( $asks, ...array_merge( array( '%' . $wpdb->esc_like( $stretch ) . '%' ), $figures ? array( '%' . LEXBUNKER_FOLD_MANY ) : array() ) );
+		}
+		$where .= ') OR (folded IS NULL AND ' . $as_is . '))';
+		array_push( $asks, ...$whole );
 	}
 	do {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; a search is asked once, in words no earlier search need have used.
-		$rows  = $ids ? $wpdb->get_results(
+		$rows = $ids ? $wpdb->get_results(
 			$wpdb->prepare(
-				'SELECT paper_id, page, body FROM %i WHERE paper_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')' . implode( '', array_fill( 0, count( $likes ), ' AND (folded LIKE %s OR (folded IS NULL AND (body LIKE %s OR (body LIKE %s AND REPLACE(REPLACE(body, %s, %s), %s, %s) LIKE %s))))' ) ) . ' AND (paper_id > %d OR (paper_id = %d AND page > %d)) ORDER BY paper_id, page LIMIT %d',
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where is written above, of column names and placeholders alone.
+				'SELECT paper_id, page, body FROM %i WHERE paper_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')' . $where . ' AND (paper_id > %d OR (paper_id = %d AND page > %d)) ORDER BY paper_id, page LIMIT %d',
 				array_merge( array( lexbunker_pages_table() ), $ids, $asks, array( $after[0], $after[0], $after[1], LEXBUNKER_SEARCH_BATCH ) )
 			),
 			ARRAY_A

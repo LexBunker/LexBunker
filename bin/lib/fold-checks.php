@@ -24,10 +24,13 @@ const FOLD_CHECKS_PAGES = array(
 	"A co-\nop board, and a co-op elsewhere.",
 	"Mother's affidavit, and the mother’s reply.",
 	'Nothing that any search here asks for.',
+	" 1  It was marked Ex-\n 2  hibit-\n 12 that day.",
+	" 1  The index was 20-\n 3  24-\n 56 and no other.",
+	"A year broken: 20-\n31 was the year.",
 );
 
 /** What is searched for: each must find the pages the pattern finds, no fewer and no more. */
-const FOLD_CHECKS_QUERIES = array( 'adjourned', 'ADJOURNED', 'journed', '31', 'num31', 'custody', 'stipulation', 'Stipulation', '300 k', 'ΛΌΓΟΣ', 'λόγοσ', 'co-op', 'coop', "mother's", '"adjourned to March"', 'adjourned march', 'margin adjourned', 'zzqqxx', 'filing' );
+const FOLD_CHECKS_QUERIES = array( 'adjourned', 'ADJOURNED', 'journed', '31', 'num31', 'custody', 'stipulation', 'Stipulation', '300 k', 'ΛΌΓΟΣ', 'λόγοσ', 'co-op', 'coop', "mother's", '"adjourned to March"', 'adjourned march', 'margin adjourned', 'zzqqxx', 'filing', 'exhibit12', 'exhibit', '202456', '2024', '2031', 'ex2' );
 
 $fold_checks_term = wp_insert_term( 'Folded pages case', LEXBUNKER_CASE );
 $fold_checks_case = is_wp_error( $fold_checks_term ) ? 0 : (int) $fold_checks_term['term_id'];
@@ -43,7 +46,7 @@ if ( $fold_checks_case ) {
 			)
 		);
 		wp_set_object_terms( $paper, $fold_checks_case, LEXBUNKER_CASE );
-		foreach ( array( 'path' => "/cases/folded/{$n}.pdf", 'number' => $n + 1, 'filed' => '2031-01-02', 'pages' => 1, 'unread' => 0, 'kind' => 5 === $n ? LEXBUNKER_KIND_TRANSCRIPT : '' ) as $key => $value ) {
+		foreach ( array( 'path' => "/cases/folded/{$n}.pdf", 'number' => $n + 1, 'filed' => '2031-01-02', 'pages' => 1, 'unread' => 0, 'kind' => in_array( $n, array( 5, 13, 14 ), true ) ? LEXBUNKER_KIND_TRANSCRIPT : '' ) as $key => $value ) {
 			update_post_meta( $paper, "_lexbunker_{$key}", $value );
 		}
 		lexbunker_write_page(
@@ -98,9 +101,15 @@ $check(
 			}
 			$none += $all ? 0 : 1;
 		}
+		// The figures broken at a transcript's line numbers are found by the pattern at all, or the searches for them check nothing.
+		foreach ( array( 'exhibit12' => 14, '202456' => 15, '2031' => 16 ) as $query => $paper ) {
+			if ( array( $paper ) !== $fold_checks_both( (string) $query )[1] ) {
+				return "Read whole, “{$query}” is on papers " . wp_json_encode( $fold_checks_both( (string) $query )[1] ) . ", not on {$paper} alone.";
+			}
+		}
 		list( , $broken ) = $fold_checks_both( 'adjourned' );
 		// The check is of nothing unless the pattern itself finds the broken words, and most searches find a page.
-		return array( 1, 2, 3, 4, 5, 6 ) === $broken && $none <= 3 ? true : 'Read whole, “adjourned” is on papers ' . wp_json_encode( $broken ) . ", and {$none} searches found nothing.";
+		return array( 1, 2, 3, 4, 5, 6 ) === $broken && $none <= 4 ? true : 'Read whole, “adjourned” is on papers ' . wp_json_encode( $broken ) . ", and {$none} searches found nothing.";
 	}
 );
 

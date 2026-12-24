@@ -35,7 +35,7 @@ function lexbunker_doctor(): array {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; counted when someone runs the doctor, who wants the count as it is now.
 	$unread = $present ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE source = %s', $table, LEXBUNKER_READ_NONE ) ) : 0;
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as above.
-	$unfolded = $present && LEXBUNKER_SCHEMA === get_option( 'lexbunker_schema' ) ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE folded IS NULL', $table ) ) : 0;
+	$unfolded = $present && lexbunker_folds() ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE folded IS NULL', $table ) ) : 0;
 	$blocked  = lexbunker_connect_blocked();
 	$schema   = (string) get_option( 'lexbunker_schema' );
 	$facts    = array(

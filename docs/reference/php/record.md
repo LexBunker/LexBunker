@@ -88,6 +88,22 @@ const LEXBUNKER_KIND_MAIL = 'mail';
 
 A paper's kind when it is a mail message a person added to the case (includes/mail.php).
 
+### LEXBUNKER_FOLD_TURN
+
+```php
+const LEXBUNKER_FOLD_TURN = 60;
+```
+
+How long a load holds the turn to fold, in seconds, if it never gives it back.
+
+### LEXBUNKER_FOLD_MANY
+
+```php
+const LEXBUNKER_FOLD_MANY = "\n\f\f\n";
+```
+
+What ends the folded copy of a page on which two or more broken lines are followed by what may be a transcript's line number: a figure broken across both can be read too many ways to keep each, so a search for figures reads such a page itself.
+
 ### LEXBUNKER_FOLD_SECONDS
 
 ```php
@@ -99,7 +115,7 @@ How long one load of the site spends folding the pages written before a search h
 ### LEXBUNKER_FOLD_BATCH
 
 ```php
-const LEXBUNKER_FOLD_BATCH = 200;
+const LEXBUNKER_FOLD_BATCH = 50;
 ```
 
 How many pages are read at a time to be folded.
@@ -111,6 +127,14 @@ const LEXBUNKER_FOLD_BREAK = '-\h*\n[\h>]*';
 ```
 
 What a line's end is, with what may stand before a word that was broken there: spaces after the hyphen, and at the next line's start spaces and the ">" of a quoted reply.
+
+### LEXBUNKER_FOLD_NUMBER
+
+```php
+const LEXBUNKER_FOLD_NUMBER = '\d{1,2}(?=\s)';
+```
+
+What may be a transcript's line number after a broken line, as lexbunker_search_pattern() takes one.
 
 ### LEXBUNKER_FIRST_PAGES_BATCH
 
@@ -160,6 +184,17 @@ function lexbunker_maybe_install(): void
 
 Runs lexbunker_install() when the record's shape is newer than the one this site recorded.
 
+### lexbunker_folds()
+
+```php
+function lexbunker_folds(): bool
+```
+
+Whether pages have a folded copy on this site: the record is in this
+version's shape, so the column is there, and PHP can fold a letter's case
+(the mbstring extension itself; a stand-in for it has no simple folding).
+Where it is false a search looks through the pages as they are.
+
 ### lexbunker_fold()
 
 ```php
@@ -169,13 +204,29 @@ function lexbunker_fold( string $body ): string
 A page's words as a search looks through them: every letter in the one
 case a search in any case finds (as the `i` of a pattern does), and, for a
 page with a word broken by a hyphen at a line's end, the words again with
-the broken ones joined, and once more with a transcript's line number
-taken from between the halves. The words as they are stay first, so
+the broken ones joined, and once more with what may be a transcript's
+line number taken from between the halves. The words as they are stay first, so
 nothing on the page is lost to the joining: a search's run of letters or
 figures that the page's pattern (lexbunker_search_pattern()) can find is
 in what this gives.
 
 - `string $body`: The page's words.
+
+### lexbunker_fold_asks()
+
+```php
+function lexbunker_fold_asks( string $run ): array
+```
+
+What a search asks the folded copy for, to find a run of letters and
+figures: each stretch of two or more letters, and each of two or more
+figures, on its own. A stretch of letters broken across lines is in one
+of the copy's forms however it was broken; a stretch of figures is too,
+unless it was broken at two line numbers, which LEXBUNKER_FOLD_MANY
+marks.
+
+- `string $run`: The run, as the query has it.
+- Returns `list<array{0: string, 1: bool}>`: Each stretch, folded, and whether it is of figures.
 
 ### lexbunker_write_page()
 
@@ -203,7 +254,7 @@ as `$seconds`, and says how many still wait. A page written meanwhile has
 its copy already and is left alone.
 
 - `float $seconds`: How long to go on.
-- Returns `int`: How many pages still have no copy.
+- Returns `int`: How many pages still have no copy; -1 where the database could not say.
 
 ### lexbunker_case_meta()
 
