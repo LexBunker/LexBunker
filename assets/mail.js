@@ -79,13 +79,8 @@ const asking = el( 'form', { className: 'lexbunker-mail-ask' }, [
 
 /** The dialog itself, for the explorer to place. */
 export const mail = el( 'dialog', { className: 'lexbunker-dialog lexbunker-mail' }, [
-	title,
-	about,
-	asking,
-	all,
-	found,
-	note,
-	reads,
+	// Everything over the last row is one box, which scrolls when the window is too short for it: the row that closes the dialog stays on screen.
+	el( 'div', { className: 'lexbunker-mail-body' }, [ title, about, asking, all, found, note, reads ] ),
 	el( 'div', { className: 'lexbunker-dialog-row' }, [ updating, close, add ] ),
 	voice(),
 ] );

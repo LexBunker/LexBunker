@@ -64,9 +64,8 @@ body {
 	/* Help's text has a heading and one button around it, so it is given more of the window than a list is. */
 	--lexbunker-help-around: 14rem;
 	--lexbunker-help-tall: clamp(min(var(--lexbunker-folders-height), 50vh), 100vh - var(--lexbunker-help-around), 44rem);
-	/* The kept addresses: the least width of the field that keeps another beside its choices, and the least of the list that stays in sight when the window is short: two addresses. */
+	/* The kept addresses: the least width of the field that keeps another beside its choices. */
 	--lexbunker-kept-field-min: 16rem;
-	--lexbunker-kept-list-min: calc(2 * var(--lexbunker-hit-height));
 	/* A day and a time of day, "2031-03-10 14:32", in a list's column. */
 	--lexbunker-when-width: 16ch;
 	--lexbunker-other-case-width: 24ch;
@@ -80,6 +79,8 @@ body {
 	--lexbunker-outline-width: 3px;
 	/* How far a focus ring stands off the edge it rings. */
 	--lexbunker-focus-offset: 2px;
+	/* The room a focus ring takes outside its control. */
+	--lexbunker-ring-room: calc(var(--lexbunker-outline-width) + var(--lexbunker-focus-offset));
 	--lexbunker-mark-size: 32px;
 	--lexbunker-mark-large: 56px;
 	/* An agent reading: the lit slots' red, how long one pass of them takes, and how much of the bar the line beside the mark may take. */
@@ -1063,17 +1064,34 @@ body {
 	grid-column: 2 / -1;
 }
 
-/* The dialog is as tall as the window lets it be, and the list of what was found is the part that gives way, so the buttons under it are never pushed out of sight. */
+/* The dialog is as tall as the window lets it be and does not scroll: everything over its last row is one box that gives way, so the row that closes the dialog is on screen in a window of any height and lies over nothing. In that box the list of what was found is the part that gives way first; when the window is too short even so, the box scrolls. It keeps a ring's room about itself, so the ring of a control at its edge is not cut off. */
 .lexbunker-mail[open] {
 	display: flex;
 	flex-direction: column;
+	overflow: hidden;
 }
 
-.lexbunker-mail > * {
+.lexbunker-mail > *,
+.lexbunker-mail-body > * {
 	flex: none;
 }
 
-.lexbunker-mail > .lexbunker-found {
+.lexbunker-mail > .lexbunker-mail-body {
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: column;
+	min-height: 0;
+	margin: calc(-1 * var(--lexbunker-ring-room));
+	padding: var(--lexbunker-ring-room);
+	overflow-y: auto;
+	scroll-padding: var(--lexbunker-ring-room);
+}
+
+.lexbunker-mail > .lexbunker-dialog-row {
+	padding-top: var(--lexbunker-gap);
+}
+
+.lexbunker-mail-body > .lexbunker-found {
 	flex: 0 1 var(--lexbunker-list-tall);
 	height: auto;
 	min-height: calc(3 * var(--lexbunker-row-height));
@@ -1110,10 +1128,10 @@ body {
 
 /*
  * The kept addresses: a view of their own, shown in the place of everything
- * that finds messages. Each part stands in the dialog itself, so the dialog
- * is as tall as what they hold; when the window is too short for that, the
- * list is the part that gives way and scrolls, and the field that keeps an
- * address and the choices under the list stay in sight.
+ * that finds messages. Each part stands in the dialog itself and the list is
+ * as tall as its addresses, so every one of them is in the dialog to be read;
+ * when the window is too short for them all, they scroll over the row that
+ * closes the dialog.
  */
 .lexbunker-dialog .lexbunker-kept-title,
 .lexbunker-dialog .lexbunker-never-title,
@@ -1182,11 +1200,8 @@ body {
 	align-items: center;
 }
 
-.lexbunker-mail > .lexbunker-kept-list {
-	flex: 0 1 auto;
-	min-height: var(--lexbunker-kept-list-min);
+.lexbunker-mail-body > .lexbunker-kept-list {
 	padding: 0;
-	overflow-y: auto;
 	border: 1px solid var(--lexbunker-line);
 	border-radius: var(--lexbunker-radius);
 	list-style: none;
@@ -1196,9 +1211,14 @@ body {
 .lexbunker-dialog .lexbunker-kept-none {
 	max-width: none;
 	margin: 0 0 var(--lexbunker-gap);
-	padding: calc(2 * var(--lexbunker-gap)) var(--lexbunker-gap);
 	border: 1px solid var(--lexbunker-line);
 	border-radius: var(--lexbunker-radius);
+}
+
+/* A list of addresses that holds none says so in a line's room, not a pane's. */
+.lexbunker-dialog .lexbunker-kept-none,
+.lexbunker-never-list > .lexbunker-empty {
+	padding: calc(2 * var(--lexbunker-gap)) var(--lexbunker-gap);
 }
 
 /* One address: what the case holds of it, then its roles and its two buttons, which go under it when the dialog is narrow. */
@@ -1350,14 +1370,6 @@ body {
 	.lexbunker-kept-lead {
 		flex: none;
 		width: 100%;
-	}
-}
-
-/* In a window too short or too narrow to show more than an address or two in a box of its own, the list is as tall as it is and the dialog scrolls instead. */
-@media (max-height: 820px), (max-width: 600px) {
-	.lexbunker-mail > .lexbunker-kept-list {
-		flex: none;
-		overflow-y: visible;
 	}
 }
 
