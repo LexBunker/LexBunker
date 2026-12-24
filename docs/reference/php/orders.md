@@ -8,7 +8,7 @@ after each notice.
 
 It reads only what the court gave: a paper's title, document number, day
 and motion as the import kept them, and the court's Document List
-(includes/list.php). No paper's words are read. A notice is tied to an
+(includes/list.php), read into kinds by includes/kind.php. No paper's words are read. A notice is tied to an
 order only when the list puts both under one motion number and that
 motion has exactly one order filed on or before the notice; anything less
 certain is listed untied. It says no deadline and judges no paper: the
@@ -24,22 +24,6 @@ const LEXBUNKER_ORDERS_LIMIT = 200;
 
 Orders the tool answers with at most; untied notices, the notices of one order and the papers of service after one notice are each cut at as many.
 
-### LEXBUNKER_NOTICE_OF_ENTRY_TYPES
-
-```php
-const LEXBUNKER_NOTICE_OF_ENTRY_TYPES = array( 'NOTICE OF ENTRY' );
-```
-
-NYSCEF's document type for a notice of entry, matched as the first whole words of a paper's type.
-
-### LEXBUNKER_SERVICE_TYPES
-
-```php
-const LEXBUNKER_SERVICE_TYPES = array( 'AFFIDAVIT OF SERVICE', 'AFFIRMATION OF SERVICE', 'AFFIRMATION/AFFIDAVIT OF SERVICE' );
-```
-
-NYSCEF's document types for proof of service, matched as the first whole words of a type on the court's list.
-
 ### LEXBUNKER_ORDERS_RETURNED
 
 ```php
@@ -47,14 +31,6 @@ const LEXBUNKER_ORDERS_RETURNED = 'Returned For Correction';
 ```
 
 The status the court's list gives a filing it sent back, which the tool leaves out as a notice or as service.
-
-### LEXBUNKER_ORDERS_SPACES
-
-```php
-const LEXBUNKER_ORDERS_SPACES = '/\s+/';
-```
-
-Runs of space in a type, read as one space.
 
 ### LEXBUNKER_ORDERS_FROM_LIST
 
@@ -128,19 +104,6 @@ folder holds twice is one number, the first copy standing for it.
 - `array $papers`: The case's papers, as lexbunker_papers() gives them.
 - `array $listed`: The court's list, as lexbunker_court_list() gives it.
 - Returns `list<array{number: int|string, title: string, day: string, motion: int|null, status: string, filer: string, paper: array|null, list: array|null}>`
-
-### lexbunker_type_begins()
-
-```php
-function lexbunker_type_begins( string $title, array $types ): bool
-```
-
-Whether a court's type begins with one of the given types, as whole words:
-"NOTICE OF ENTRY" begins "NOTICE OF ENTRY (AMENDED)" and not "NOTICE OF
-ENTRYWAY".
-
-- `string $title`: The type, as the court's list or the download's name gives it.
-- `string[] $types`: The types, in capitals.
 
 ### lexbunker_notice_order()
 

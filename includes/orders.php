@@ -6,7 +6,7 @@
  *
  * It reads only what the court gave: a paper's title, document number, day
  * and motion as the import kept them, and the court's Document List
- * (includes/list.php). No paper's words are read. A notice is tied to an
+ * (includes/list.php), read into kinds by includes/kind.php. No paper's words are read. A notice is tied to an
  * order only when the list puts both under one motion number and that
  * motion has exactly one order filed on or before the notice; anything less
  * certain is listed untied. It says no deadline and judges no paper: the
@@ -22,17 +22,8 @@ defined( 'ABSPATH' ) || exit;
 /** Orders the tool answers with at most; untied notices, the notices of one order and the papers of service after one notice are each cut at as many. */
 const LEXBUNKER_ORDERS_LIMIT = 200;
 
-/** NYSCEF's document type for a notice of entry, matched as the first whole words of a paper's type. */
-const LEXBUNKER_NOTICE_OF_ENTRY_TYPES = array( 'NOTICE OF ENTRY' );
-
-/** NYSCEF's document types for proof of service, matched as the first whole words of a type on the court's list. */
-const LEXBUNKER_SERVICE_TYPES = array( 'AFFIDAVIT OF SERVICE', 'AFFIRMATION OF SERVICE', 'AFFIRMATION/AFFIDAVIT OF SERVICE' );
-
 /** The status the court's list gives a filing it sent back, which the tool leaves out as a notice or as service. */
 const LEXBUNKER_ORDERS_RETURNED = 'Returned For Correction';
-
-/** Runs of space in a type, read as one space. */
-const LEXBUNKER_ORDERS_SPACES = '/\s+/';
 
 /** Where a paper the folder lacks is known from. */
 const LEXBUNKER_ORDERS_FROM_LIST = 'the court\'s Document List';
@@ -99,8 +90,8 @@ function lexbunker_tool_orders( $input ) {
 	$untied  = array();
 	if ( ! $federal ) {
 		$kept     = static fn ( array $entry ): bool => LEXBUNKER_ORDERS_RETURNED !== $entry['status'];
-		$service  = array_filter( $entries, static fn ( array $entry ): bool => $kept( $entry ) && null !== $entry['motion'] && lexbunker_type_begins( $entry['title'], LEXBUNKER_SERVICE_TYPES ) );
-		$entered  = array_filter( $entries, static fn ( array $entry ): bool => $kept( $entry ) && lexbunker_type_begins( $entry['title'], LEXBUNKER_NOTICE_OF_ENTRY_TYPES ) );
+		$service  = array_filter( $entries, static fn ( array $entry ): bool => $kept( $entry ) && null !== $entry['motion'] && 'service' === lexbunker_type_kind( $entry['title'] ) );
+		$entered  = array_filter( $entries, static fn ( array $entry ): bool => $kept( $entry ) && 'notice-of-entry' === lexbunker_type_kind( $entry['title'] ) );
 		$by_order = array();
 		// Rows are made only for what is returned, and each list inside one is cut at the same limit, so a case of any size answers in bounded room.
 		$shown = array_fill_keys( array_map( 'strval', array_column( array_slice( $orders, 0, LEXBUNKER_ORDERS_LIMIT ), 'number' ) ), true );
@@ -199,25 +190,6 @@ function lexbunker_order_entries( array $papers, array $listed ): array {
 	$place   = static fn ( array $entry ): array => array( '' === $entry['day'] ? 1 : 0, $entry['day'], lexbunker_number_parts( $entry['number'] ) );
 	usort( $entries, static fn ( array $a, array $b ): int => $place( $a ) <=> $place( $b ) );
 	return $entries;
-}
-
-/**
- * Whether a court's type begins with one of the given types, as whole words:
- * "NOTICE OF ENTRY" begins "NOTICE OF ENTRY (AMENDED)" and not "NOTICE OF
- * ENTRYWAY".
- *
- * @param string   $title The type, as the court's list or the download's name gives it.
- * @param string[] $types The types, in capitals.
- */
-function lexbunker_type_begins( string $title, array $types ): bool {
-	$title = strtoupper( trim( (string) preg_replace( LEXBUNKER_ORDERS_SPACES, ' ', $title ) ) );
-	foreach ( $types as $type ) {
-		$rest = substr( $title, strlen( $type ) );
-		if ( str_starts_with( $title, $type ) && ( '' === $rest || ! ctype_alnum( $rest[0] ) ) ) {
-			return true;
-		}
-	}
-	return false;
 }
 
 /**

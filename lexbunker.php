@@ -44,6 +44,7 @@ if ( is_readable( __DIR__ . '/vendor/autoload.php' ) ) {
 
 require_once __DIR__ . '/includes/record.php';
 require_once __DIR__ . '/includes/read.php';
+require_once __DIR__ . '/includes/kind.php';
 require_once __DIR__ . '/includes/nyscef.php';
 require_once __DIR__ . '/includes/pacer.php';
 require_once __DIR__ . '/includes/list.php';

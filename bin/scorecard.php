@@ -3502,6 +3502,7 @@ require __DIR__ . '/lib/utf8-checks.php';
 require __DIR__ . '/lib/missing-checks.php';
 // The court's orders and the notices of entry its list ties to them.
 require __DIR__ . '/lib/orders-checks.php';
+require __DIR__ . '/lib/kind-checks.php';
 
 // How search finds, ranks and quotes, on mail of its own.
 require __DIR__ . '/lib/search-checks.php';

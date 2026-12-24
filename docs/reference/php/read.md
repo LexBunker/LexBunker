@@ -422,7 +422,7 @@ party NYSCEF itself wrote in capitals.
 
 - `string $basename`: The file's name, without its folder.
 - `string $defendant`: The defendant as the folder's names spell it, underscores kept; '' when not known.
-- Returns `array{court: string, number: int|string, title: string, case_number: string, caption: string}|null`
+- Returns `array{court: string, number: int|string, title: string, type_length: int, case_number: string, caption: string}|null`: `type_length` is how many characters the type has in a NYSCEF name, where a long one is cut short; 0 for a federal name, which holds no type.
 
 ### lexbunker_named_number()
 
@@ -557,7 +557,8 @@ function lexbunker_is_order( string $title ): bool
 ```
 
 Whether a paper, by its title, is the court's own order: a decision, an
-order or a judgment. An order to show cause is a party's motion, and a
+order or a judgment, which is the kind `order` (lexbunker_type_kind() in
+includes/kind.php). An order to show cause is a party's motion, and a
 proposed order is a party's draft, so neither counts.
 
 - `string $title`: The paper's title.

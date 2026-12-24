@@ -44,6 +44,7 @@ feature that serves none of these does not belong here.
 | [includes/doctor.php](reference/php/doctor.md) | What this computer and this site can do for the plugin, asked in one place: which programs read PDFs here, whether an agent can be given a password, where the MCP server answers, and how much the record holds. |
 | [includes/explorer.php](reference/php/explorer.md) | The file explorer: the site's front page. |
 | [includes/import.php](reference/php/import.md) | Import: a folder of PDFs becomes a case. |
+| [includes/kind.php](reference/php/kind.md) | What a paper is: its kind, from a short fixed list, and where the kind came from. |
 | [includes/list.php](reference/php/list.md) | The court's own list of a case's papers, whichever court kept it: NYSCEF's Document List or a federal docket sheet. |
 | [includes/mail-coverage.php](reference/php/mail-coverage.md) | How much of a mailbox a case holds, address by address. |
 | [includes/mail-export.php](reference/php/mail-export.md) | What a case's mail is written out as, for an exhibit: each message as a PDF with the message itself beside it, all of them as one PDF in the order they were sent, every file that was attached to them, and a list that says where each file came from. |

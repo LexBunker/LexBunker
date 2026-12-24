@@ -498,7 +498,7 @@ const LEXBUNKER_NYSCEF_NAME = '/^\d+_([A-Z]?\d{6,})_(.+?)_v_(.+)_(\d+)\.pdf$/';
  *
  * @param string $basename  The file's name, without its folder.
  * @param string $defendant The defendant as the folder's names spell it, underscores kept; '' when not known.
- * @return array{court: string, number: int|string, title: string, case_number: string, caption: string}|null
+ * @return array{court: string, number: int|string, title: string, type_length: int, case_number: string, caption: string}|null `type_length` is how many characters the type has in a NYSCEF name, where a long one is cut short; 0 for a federal name, which holds no type.
  */
 function lexbunker_read_name( string $basename, string $defendant = '' ): ?array {
 	if ( preg_match( LEXBUNKER_NYSCEF_NAME, $basename, $m ) ) {
@@ -517,6 +517,7 @@ function lexbunker_read_name( string $basename, string $defendant = '' ): ?array
 				'court'       => 'nyscef',
 				'number'      => (int) $m[4],
 				'title'       => $words( $type ),
+				'type_length' => strlen( $type ),
 				'case_number' => $m[1],
 				'caption'     => $words( $m[2] ) . ' v. ' . $words( $party ),
 			);
@@ -528,6 +529,7 @@ function lexbunker_read_name( string $basename, string $defendant = '' ): ?array
 			'court'       => 'pacer',
 			'number'      => $number,
 			'title'       => 'ECF ' . $number,
+			'type_length' => 0,
 			'case_number' => $m[1],
 			'caption'     => '',
 		);
@@ -745,12 +747,12 @@ function lexbunker_stamp_lines( string $text ): string {
 
 /**
  * Whether a paper, by its title, is the court's own order: a decision, an
- * order or a judgment. An order to show cause is a party's motion, and a
+ * order or a judgment, which is the kind `order` (lexbunker_type_kind() in
+ * includes/kind.php). An order to show cause is a party's motion, and a
  * proposed order is a party's draft, so neither counts.
  *
  * @param string $title The paper's title.
  */
 function lexbunker_is_order( string $title ): bool {
-	return (bool) preg_match( '/^(DECISION|ORDER|JUDGMENT)\b/i', trim( $title ) )
-		&& ! preg_match( '/ORDER\s+TO\s+SHOW\s+CAUSE|PROPOSED|REQUEST/i', $title );
+	return 'order' === lexbunker_type_kind( $title );
 }
