@@ -171,7 +171,8 @@ test( "The More menu is a menu button: Enter opens it on its first item, the arr
 		await page.keyboard.press( 'Tab' );
 		const after = await on( 'After Tab in the menu' );
 		const shut = await page.$eval( '.lexbunker-menu', ( menu ) => menu.hidden );
-		return shut && after.name === 'Papers' && ( await listNow() ) === list ? true : `Tab left the menu ${ shut ? 'closed' : 'open' } with the keyboard on "${ after.name }", and the list at ${ await listNow() } (was ${ list }).`;
+		// What follows the menu is the control over the list, which keeps it to one kind of paper.
+		return shut && after.name === 'Papers shown' && ( await listNow() ) === list ? true : `Tab left the menu ${ shut ? 'closed' : 'open' } with the keyboard on "${ after.name }", and the list at ${ await listNow() } (was ${ list }).`;
 	} )();
 	expect( said ).toBe( true );
 } );

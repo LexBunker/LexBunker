@@ -28,6 +28,7 @@ import { tipText, watchTips } from './tip.js';
 import { voice, speak, speakProgress } from './speak.js';
 import { agentMark, reads, watchReads } from './reads.js';
 import { question } from './ask.js';
+import { KINDS, kindSaid, kindGiven, kindFilter, kindSetter } from './kinds.js';
 
 const root = document.getElementById( 'lexbunker' );
 
@@ -60,7 +61,7 @@ const AGAIN_TIP = 'Read before. An update changed how papers are read, so this p
 const SCANS_READ = 'The scanned pages have been read.';
 
 /** `papers` is the open case's papers, held for as long as the case is open; `rows` is what the list shows, those papers or a search's passages; `open` is the paper in the reader, by id, and the page it was opened at. */
-const state = { cases: [], caseId: 0, papers: [], papersOf: 0, rows: [], chosen: -1, query: '', folder: null, reading: 0, open: null };
+const state = { cases: [], caseId: 0, papers: [], papersOf: 0, rows: [], chosen: -1, query: '', kind: '', folder: null, reading: 0, open: null };
 
 // One address per file, whatever the page, so the browser keeps the file and a second opening costs nothing.
 const fileUrl = ( id, page ) => `${ paperUrl( id ) }#page=${ page }&navpanes=0`;
@@ -162,7 +163,9 @@ const opened = el( 'span', { className: 'lexbunker-opened' } );
 const check = el( 'button', { className: 'lexbunker-link lexbunker-segment', type: 'button', textContent: 'Check the words', hidden: ! api.canWrite } );
 const again = readAgain( ( paper ) => showPaper( paper ) );
 const correct = el( 'span', { className: 'lexbunker-status-side', hidden: true }, [ again.node, check ] );
-const readStatus = el( 'div', { className: 'lexbunker-status' }, [ opened, correct ] );
+// What the open paper is, for an account that may say otherwise: the same accounts that may correct its words.
+const kindOf = kindSetter( ( id, kind ) => setKind( id, kind ) );
+const readStatus = el( 'div', { className: 'lexbunker-status' }, [ opened, kindOf.node, correct ] );
 
 // The controls used once a week live in a menu, not in the bar.
 const moreButton = el( 'button', {
@@ -334,7 +337,9 @@ const showChooser = () => {
 
 // The mark is also where an agent's reading shows (assets/reads.js).
 const bar = el( 'header', { className: 'lexbunker-bar' }, [ caseName, agentMark( logoMark() ), picker, searchWrap, mailButton, more ] );
-const browse = el( 'section', { className: 'lexbunker-browse', ariaLabel: 'Papers' }, [ list, status ] );
+// Over the list, the kinds of paper it can be kept to.
+const kinds = kindFilter( () => showKind() );
+const browse = el( 'section', { className: 'lexbunker-browse', ariaLabel: 'Papers' }, [ kinds.node, list, status ] );
 const reader = el( 'section', { className: 'lexbunker-read', ariaLabel: 'Document' }, [ hint, viewer, message, readStatus ] );
 const panes = el( 'main', { className: 'lexbunker-panes' }, [
 	browse,
@@ -429,6 +434,7 @@ const paperName = ( paper ) =>
 			paper.number === null ? '' : `Document ${ paper.number }`,
 			paper.title,
 			paper.mail_of ? 'attached to an email' : '',
+			kindGiven( paper ) ? `${ kindGiven( paper ) }, set by you` : '',
 			paper.filed ? `filed ${ spokenDate( paper.filed ) }` : '',
 			paper.pages ? plural( paper.pages, 'page', 'pages' ) : '',
 			readingOf( paper ),
@@ -460,6 +466,7 @@ const paperRow = ( paper ) =>
 		gridcell( cell( 'lexbunker-filed', paper.filed ) ),
 		gridcell( el( 'span', { className: 'lexbunker-title' }, [
 			paper.mail_of ? cell( 'lexbunker-tag', 'From email' ) : '',
+			kindGiven( paper ) ? cell( 'lexbunker-tag', kindGiven( paper ) ) : '',
 			tipped( el( 'span', { className: 'lexbunker-title-text', textContent: paper.title } ), paper.title ),
 			paper.missing ? cell( 'lexbunker-flag', 'file not found' ) : '',
 			! paper.missing && paper.not_pdf ? cell( 'lexbunker-flag', 'not a PDF' ) : '',
@@ -554,10 +561,23 @@ const drawRows = () => {
 	list.ariaLabel = searching ? 'Pages found' : 'Papers';
 	// Mail is counted by itself: a message is not a file of the folder.
 	const messages = searching ? 0 : state.rows.filter( ( paper ) => paper.mail ).length;
-	count.textContent = searching
+	const files = state.papers.filter( ( paper ) => ! paper.mail ).length;
+	kinds.fill( state.papers, state.kind );
+	// Kept to one kind, the line names it and says how many of the case's files are shown.
+	count.textContent = ( state.kind ? `${ KINDS[ state.kind ] }: ` : '' ) + ( searching
 		? plural( state.rows.length, 'page', 'pages' )
-		: plural( state.rows.length - messages, 'file', 'files' ) + ( messages ? `, ${ plural( messages, 'message', 'messages' ) }` : '' );
+		: state.kind
+			? `${ state.rows.length.toLocaleString() } of ${ plural( files, 'file', 'files' ) }`
+			: plural( state.rows.length - messages, 'file', 'files' ) + ( messages ? `, ${ plural( messages, 'message', 'messages' ) }` : '' ) );
 	showTip();
+};
+
+/** The case's papers the list shows: all of them, or those of the kind it is kept to. A kind no paper is of any longer keeps the list to nothing, so it is let go. */
+const listed = () => {
+	if ( state.kind && ! state.papers.some( ( paper ) => paper.paper_kind === state.kind ) ) {
+		state.kind = '';
+	}
+	return state.kind ? state.papers.filter( ( paper ) => paper.paper_kind === state.kind ) : state.papers;
 };
 
 /** Makes a row the chosen one, or none of them, without moving the list or the reader. */
@@ -596,10 +616,24 @@ const redraw = () => {
 		return;
 	}
 	const chosen = state.rows[ state.chosen ];
-	state.rows = state.papers;
-	state.chosen = chosen ? state.papers.findIndex( ( paper ) => paper.id === chosen.id ) : -1;
+	state.rows = listed();
+	state.chosen = chosen ? state.rows.findIndex( ( paper ) => paper.id === chosen.id ) : -1;
 	drawRows();
 	mark( state.chosen );
+};
+
+/** Keeps the list to the kind chosen over it, or to every paper. The open paper stays open, and stays the chosen row where the list still holds it. */
+const showKind = () => {
+	state.kind = kinds.value();
+	if ( state.query ) {
+		loadPapers().catch( listFailed );
+		return;
+	}
+	state.rows = listed();
+	list.scrollTop = 0;
+	drawRows();
+	mark( state.open ? state.rows.findIndex( ( paper ) => paper.id === state.open.id ) : -1 );
+	speak( count.textContent );
 };
 
 const choose = ( index, at = 1 ) => {
@@ -699,6 +733,9 @@ const paperOf = ( id ) => state.papers.find( ( paper ) => paper.id === id );
 /** Words for how a paper's pages were read, by the reading that most needs a look. */
 const readByWords = ( paper ) => ( paper.not_pdf ? 'Not a PDF' : paper.unread ? 'Not read' : paper.edited ? 'Corrected' : 'Read by OCR' );
 
+/** Whether a paper can have a kind: a PDF of the case's folder can, and mail and what came with it cannot. */
+const kindShown = ( paper ) => ! paper.mail && ! paper.mail_of;
+
 /** Fills the line under the reader from the paper's row in the list, so opening a paper asks the site for nothing but its PDF. A paper whose every page has the court's own text offers nothing: it is not a reading to correct. */
 const showOpen = () => {
 	const paper = state.open && paperOf( state.open.id );
@@ -706,7 +743,9 @@ const showOpen = () => {
 		? ''
 		: paper.mail
 			? [ `Email from ${ sender( paper ) }`, paper.filed, paper.title ].filter( Boolean ).join( ' · ' )
-			: [ paper.unread + paper.ocr + paper.edited ? readByWords( paper ) : '', paper.cite, paper.title, paper.pages ? plural( paper.pages, 'page', 'pages' ) : '' ].filter( Boolean ).join( ' · ' );
+			: [ paper.unread + paper.ocr + paper.edited ? readByWords( paper ) : '', paper.cite, paper.title, paper.pages ? plural( paper.pages, 'page', 'pages' ) : '', kindShown( paper ) && ! api.canWrite ? kindSaid( paper ) : '' ].filter( Boolean ).join( ' · ' );
+	// An account that may say what a paper is has the kind in the control that sets it; any other reads it in the line.
+	kindOf.show( paper && kindShown( paper ) && api.canWrite ? paper : null );
 	const wordsRead = paper && paper.unread + paper.ocr + paper.edited;
 	// A paper of the court's own text still offers reading again when an account may read it: a header over a scan is text too.
 	correct.hidden = ! ( paper && ! paper.mail && paper.pages && ( wordsRead || ( api.canWrite && api.ocr ) ) );
@@ -763,7 +802,13 @@ const checkWords = async () => {
 
 /** Draws a paper's row again where it is, when what the record says of it has changed. No row moves: each keeps its place and its height. */
 const redrawPaper = () => {
-	if ( ! state.query ) {
+	if ( state.query ) {
+		return;
+	}
+	// Kept to a kind, the list is a choice of the papers, made again from them.
+	if ( state.kind ) {
+		redraw();
+	} else {
 		rows.redraw();
 	}
 };
@@ -796,6 +841,25 @@ const showPaper = ( paper ) => {
 	redrawPaper();
 	if ( state.open?.id === paper.id ) {
 		showOpen();
+	}
+};
+
+/** Keeps what a person says the open paper is, or drops it, and shows the paper as the site then has it. A refusal is written in the paper's line and the control goes back to what stands. */
+const setKind = async ( id, kind ) => {
+	try {
+		const { paper } = await call( `/papers/${ id }/kind`, { method: 'POST', body: JSON.stringify( { kind } ) } );
+		const index = state.papers.findIndex( ( held ) => held.id === paper.id );
+		if ( index >= 0 ) {
+			state.papers[ index ] = paper;
+			redraw();
+		}
+		if ( state.open?.id === paper.id ) {
+			showOpen();
+		}
+		speak( `${ paper.cite || paper.title }: ${ kindSaid( paper ) }.` );
+	} catch ( error ) {
+		showOpen();
+		fail( opened, error.message );
 	}
 };
 
@@ -904,25 +968,31 @@ const closePaper = () => {
 const loadPapers = async ( fresh = false ) => {
 	const { caseId, query } = state;
 	const held = ! fresh && state.papersOf === caseId;
+	// Another case's list starts at every paper.
+	if ( state.papersOf !== caseId ) {
+		state.kind = '';
+	}
+	const { kind } = state;
 	if ( ! caseId || ( held && ! query ) ) {
 		state.papers = caseId ? state.papers : [];
-		state.rows = state.papers;
+		state.rows = listed();
 		return draw();
 	}
-	const ask = ( words ) => call( '/papers', {}, `case=${ caseId }&q=${ encodeURIComponent( words ) }` );
-	const [ listed, found ] = await Promise.all( [ held ? null : ask( '' ), query ? ask( query ) : null ] );
+	// The papers are asked for whole, and kept to a kind here; a search is kept to it where it is made.
+	const ask = ( words ) => call( '/papers', {}, `case=${ caseId }&q=${ encodeURIComponent( words ) }${ words && kind ? `&paper_kind=${ kind }` : '' }` );
+	const [ fetched, found ] = await Promise.all( [ held ? null : ask( '' ), query ? ask( query ) : null ] );
 	// A slower, older answer must not replace a newer one, nor one case's papers another's.
 	if ( caseId !== state.caseId ) {
 		return;
 	}
-	if ( listed ) {
-		state.papers = listed.papers;
+	if ( fetched ) {
+		state.papers = fetched.papers;
 		state.papersOf = caseId;
 	}
-	if ( query !== state.query ) {
+	if ( query !== state.query || kind !== state.kind ) {
 		return;
 	}
-	state.rows = query ? found.passages : state.papers;
+	state.rows = query ? found.passages : listed();
 	draw();
 };
 

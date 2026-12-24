@@ -428,10 +428,64 @@ body {
 	visibility: hidden;
 }
 
-/* The list over its status line. Only the list scrolls. */
+/* The list between the kinds it can be kept to and its status line, each in a row of its own so a case with no kinds gives that row no room. Only the list scrolls. */
 .lexbunker-browse {
 	display: grid;
-	grid-template-rows: minmax(0, 1fr) auto;
+	grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.lexbunker-filter {
+	grid-row: 1;
+	border-bottom: 1px solid var(--lexbunker-rule);
+}
+
+.lexbunker-browse > .lexbunker-list {
+	grid-row: 2;
+}
+
+.lexbunker-browse > .lexbunker-status {
+	grid-row: 3;
+}
+
+/* A choice among a few things, as the browser's own select: over the list, the kinds of paper; under the open paper, what it is. It is part of the line it stands in, as tall as a target, with no box of its own, and a choice too long for its room is cut short. */
+.lexbunker-select {
+	min-width: 0;
+	max-width: 100%;
+	min-height: var(--lexbunker-target);
+	padding: 0 calc(2 * var(--lexbunker-gap) + var(--lexbunker-glyph-size)) 0 var(--lexbunker-gap);
+	border: 0;
+	border-radius: 0;
+	background: var(--lexbunker-surface) url(chevron.svg) right var(--lexbunker-gap) center / var(--lexbunker-glyph-size) no-repeat;
+	color: var(--lexbunker-ink);
+	font: inherit;
+	text-overflow: ellipsis;
+	appearance: none;
+	cursor: pointer;
+}
+
+.lexbunker-select:hover {
+	background-color: var(--lexbunker-hover);
+}
+
+.lexbunker-select:focus-visible {
+	outline-offset: calc(-1 * var(--lexbunker-outline-width));
+}
+
+.lexbunker-filter > .lexbunker-select {
+	display: block;
+	width: 100%;
+}
+
+/* What the open paper is stands between what is said of it and its buttons, ruled off as they are and as tall as the line over the line's own padding. */
+.lexbunker-kind-of {
+	flex: 0 1 auto;
+	align-self: stretch;
+	margin: calc(-1 * var(--lexbunker-nudge)) 0;
+	border-left: 1px solid var(--lexbunker-line);
+}
+
+.lexbunker-kind-of[hidden] {
+	display: none;
 }
 
 .lexbunker-list {
@@ -1936,6 +1990,15 @@ body {
 		max-width: none;
 	}
 
+	/* Under a narrow reader what the paper is has a row of its own, edge to edge, ruled off above. */
+	.lexbunker-kind-of {
+		flex: 1 1 100%;
+		margin: 0 calc(-1 * var(--lexbunker-gap));
+		max-width: none;
+		border-top: 1px solid var(--lexbunker-rule);
+		border-left: 0;
+	}
+
 	.lexbunker-search-wrap {
 		flex-basis: 100%;
 	}
@@ -1989,6 +2052,7 @@ body {
 @media (forced-colors: active) {
 	.lexbunker-search,
 	.lexbunker-case,
+	.lexbunker-select,
 	.lexbunker-button,
 	.lexbunker-field,
 	.lexbunker-step,
@@ -2112,6 +2176,7 @@ body {
 .lexbunker-count,
 .lexbunker-tip,
 .lexbunker-key,
+.lexbunker-select,
 .lexbunker-case {
 	-webkit-user-select: none;
 	user-select: none;

@@ -213,6 +213,25 @@ try {
 	await wait( SETTLE_MS * 2 );
 	report( 'axe: a paper open', await axeFinds( page ) );
 
+	// The list kept to one kind, where the case has one: the control over the list and the one under the open paper are both in the page.
+	const keptTo = await page.evaluate( () => {
+		const select = document.querySelector( '.lexbunker-filter select' );
+		const kind = [ ...( select?.options || [] ) ].find( ( option ) => option.value )?.value;
+		if ( kind ) {
+			select.value = kind;
+			select.dispatchEvent( new Event( 'change' ) );
+		}
+		return Boolean( kind ) && Boolean( document.querySelector( '.lexbunker-kind-of' )?.getClientRects().length );
+	} );
+	await wait( SETTLE_MS );
+	report( 'axe: the list kept to one kind', keptTo ? await axeFinds( page ) : 'the case has no kind to keep the list to, or the open paper does not say what it is' );
+	await page.evaluate( () => {
+		const select = document.querySelector( '.lexbunker-filter select' );
+		select.value = '';
+		select.dispatchEvent( new Event( 'change' ) );
+	} );
+	await wait( SETTLE_MS );
+
 	await activate( '.lexbunker-more-wrap > button' );
 	report( 'axe: the More menu open', await axeFinds( page ) );
 	await press( 'Escape' );

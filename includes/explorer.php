@@ -67,6 +67,8 @@ function lexbunker_render_front(): void {
 		'signOut'   => wp_logout_url(),
 		'ocr'       => lexbunker_ocr_vendor_url(),
 		'connect'   => lexbunker_connect(),
+		// The kinds a paper can be, by name, as the screen writes them.
+		'kinds'     => lexbunker_kind_labels(),
 	);
 	nocache_headers();
 	// phpcs:disable WordPress.WP.EnqueuedResources -- this document has no wp_head(): a theme's and other plugins' assets stay out of it.

@@ -1,0 +1,65 @@
+_Generated from the code by `node bin/docs.mjs`. To change this page, change the comment in the code and run it again._
+
+# assets/kinds.js
+
+What a paper is: its kind, from the short fixed list the site reads the
+court's document types into (includes/kind.php). Two controls: one over
+the list that keeps it to the papers of one kind, and one under the open
+paper that says what it is and where that came from, and lets a person
+say otherwise or go back to what the court gives.
+
+Both are the browser's own select, so the keyboard, a screen reader and a
+phone each work them as they work every other.
+
+## Exports
+
+### KINDS
+
+```js
+KINDS
+```
+
+Each kind's name as a person reads it, in the site's order.
+
+### kindSaid
+
+```js
+kindSaid( paper )
+```
+
+A paper's kind and where it came from, in words: "Order, from the court’s list".
+
+### kindGiven
+
+```js
+kindGiven( paper )
+```
+
+The kind a person gave a paper, as a word for its row, or nothing: the title already says what the court called it.
+
+### kindFilter
+
+```js
+kindFilter( chosen )
+```
+
+The control over the list: every paper, or the papers of one kind. It
+offers only the kinds the case has, each with how many papers are of it,
+and is out of the page for a case that has none.
+
+- `{Function} chosen`: Called when a person chooses.
+- Returns `{Object}`: `node`; `fill( papers, kind )`, which offers what those papers have with `kind` chosen; and `value()`, the kind chosen, or '' for every paper.
+
+### kindSetter
+
+```js
+kindSetter( set )
+```
+
+The control under the open paper: what it is and where that came from,
+every kind it could be said to be, none of them, and the way back to
+what the court gives.
+
+- `{Function} set`: Called with the paper's id and what was chosen: a kind, `none` or `court`.
+- Returns `{Object}`: `node`, and `show( paper )`, which fills it for a paper, or with none puts it out of the page.
+

@@ -101,6 +101,17 @@ const PARTS = {
 	list: { go: async () => {}, crops: { bar: '.lexbunker-bar', 'list-status': '.lexbunker-browse .lexbunker-status' } },
 	menu: { go: ( page ) => page.click( '.lexbunker-more' ), after: ( page ) => page.keyboard.press( 'Escape' ) },
 	paper: { go: ( page ) => openRow( page, 'OPPOSITION TO MOTION' ), crops: { 'paper-status': '.lexbunker-read > .lexbunker-status' } },
+	// The list kept to one kind, with a paper of it open: the control over the list, and under the paper the one that says what it is.
+	kinds: {
+		go: async ( page ) => {
+			await page.select( '.lexbunker-filter select', 'order-to-show-cause' );
+			await wait( SETTLE_MS );
+			await page.click( '.lexbunker-row' );
+			await wait( SETTLE_MS );
+		},
+		crops: { 'kinds-filter': '.lexbunker-filter', 'kinds-paper': '.lexbunker-read > .lexbunker-status' },
+		after: ( page ) => page.select( '.lexbunker-filter select', '' ),
+	},
 	search: { go: ( page ) => searchFor( page, 'maintenance pendente lite' ) },
 	'search-none': { go: ( page ) => searchFor( page, 'zzqqxx' ), after: ( page ) => searchFor( page, '' ) },
 	message: {

@@ -13,7 +13,7 @@
  * Text Domain:       lexbunker
  *
  * The whole plugin does two things. It keeps a record of the PDFs in a case
- * folder (includes/record.php, read.php, nyscef.php, pacer.php, list.php,
+ * folder (includes/record.php, read.php, kind.php, nyscef.php, pacer.php, list.php,
  * transcript.php, import.php, ocr.php, words.php) and of the mail a person
  * adds to the case from Apple Mail (includes/mail.php, mail-store.php,
  * mime.php), and it shows that record

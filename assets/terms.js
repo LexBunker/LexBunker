@@ -24,6 +24,7 @@ export const TERMS = [
 	[ 'Filed', 'The day a paper was filed with the court, as the court recorded it. A paper with no date the court recorded shows none.' ],
 	[ 'Hosted agent', 'An agent run by a company, which receives what the agent reads. An agent whose model runs on your own computer keeps it there.' ],
 	[ 'Kept addresses', 'The email addresses you have asked a case to keep up to date: their mail is added without asking about each message, when you choose Update or, if you ask for it, automatically. Mail of any other address is added only when you tick it.' ],
+	[ 'Kind', 'What a paper is, from a short list: an order, a notice of entry, a statement of net worth and so on. It comes from the type the court gave the paper, on its Document List or in the name of its download, and a transcript is also told by its pages. A paper whose type is not on the short list has no kind. You can say what the open paper is in the line under it, and what you say is kept.' ],
 	[ 'Mailbox file', 'A file or folder of saved email messages, as a mail program exports them. Mail can look through one in place of Apple Mail.' ],
 	[ 'MCP', 'Model Context Protocol, a common way for an agent’s app to ask another program for what it holds. This site answers an agent over MCP, and any agent that speaks it can connect.' ],
 	[ 'Motion', 'A written request that asks the court to order something. A New York state court numbers the motions in a case, and NYSCEF’s Document List says which one a paper belongs to; a federal court numbers every filing, a motion among them.' ],
