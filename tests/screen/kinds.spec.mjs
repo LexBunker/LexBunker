@@ -5,6 +5,7 @@
  * alone on the made-up New York case.
  */
 import { test, expect, STEP_MS } from './site.mjs';
+import { mcp } from './agent.mjs';
 
 const FILTER = '.lexbunker-filter select';
 const SETTER = '.lexbunker-kind-of select';
@@ -164,4 +165,143 @@ test( 'The open paper says what it is and where that came from; a choice is kept
 	// The order's kind is the court's, and says so.
 	await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-row' ) ].find( ( row ) => row.querySelector( '.lexbunker-no' ).textContent === '5' ).click() );
 	await page.waitForFunction( ( selector ) => /^Order \((court’s list|file’s name)\)$/.test( document.querySelector( selector ).selectedOptions[ 0 ].textContent ), SETTER, { timeout: STEP_MS } );
+} );
+
+/** Opens the paper with a document number by pressing its row. */
+const openNumber = async ( page, number ) => {
+	await page.evaluate( ( wanted ) => [ ...document.querySelectorAll( '.lexbunker-row' ) ].find( ( row ) => row.querySelector( '.lexbunker-no' )?.textContent === wanted ).click(), String( number ) );
+	await page.waitForFunction( ( wanted ) => document.querySelector( '.lexbunker-opened' ).textContent.includes( `Doc. No. ${ wanted } ·` ), number, { timeout: STEP_MS } );
+};
+/** Whether a request would write a kind. */
+const writesKind = ( request ) => request.method() === 'POST' && /\/papers\/\d+\/kind/.test( decodeURIComponent( request.url() ) );
+
+test( 'While a kind is being kept the control takes nothing more, the keyboard is left where the person has put it meanwhile, and a paper shown again as it was keeps a choice not yet set', async ( { page, roe } ) => {
+	const writes = [];
+	page.on( 'request', ( request ) => writesKind( request ) && writes.push( request.postData() ) );
+	// The site's answer to a kind being set is held until the test lets it go.
+	let letGo;
+	const held = new Promise( ( done ) => ( letGo = done ) );
+	await page.route( ( url ) => /\/papers\/\d+\/kind/.test( decodeURIComponent( url.href ) ), async ( route ) => {
+		await held;
+		await route.continue();
+	} );
+	await openNumber( page, 1 );
+	await tabTo( page, SETTER );
+	await page.keyboard.type( 'Trial witness' );
+	await page.keyboard.press( 'Tab' );
+	await page.keyboard.press( 'Enter' );
+	await expect( page.locator( SETTER ) ).toBeDisabled();
+	await expect( page.locator( SET ) ).toBeDisabled();
+	// A second press, by a script as by a hand, asks nothing more.
+	await page.evaluate( ( selector ) => document.querySelector( selector ).click(), SET );
+	// The person goes on to the search box while the site answers.
+	await page.focus( '.lexbunker-search' );
+	letGo();
+	await page.waitForFunction( ( selector ) => document.querySelector( selector ).selectedOptions[ 0 ].textContent === 'Trial witness list (set by you)' && ! document.querySelector( selector ).disabled, SETTER, { timeout: STEP_MS } );
+	expect( writes ).toEqual( [ '{"kind":"trial-witness-list"}' ] );
+	expect( await page.evaluate( () => document.activeElement.className ) ).toBe( 'lexbunker-search' );
+	await expect( page.locator( BACK ) ).toBeEnabled();
+	await page.unroute( ( url ) => /\/papers\/\d+\/kind/.test( decodeURIComponent( url.href ) ) );
+
+	// The control by itself, as the screen makes it: a paper shown again unchanged keeps what was chosen and not set; one whose kind has changed starts afresh.
+	const kept = await page.evaluate( async () => {
+		const map = JSON.parse( document.querySelector( 'script[type="importmap"]' ).textContent ).imports;
+		const { kindSetter } = await import( Object.keys( map ).find( ( address ) => address.endsWith( '/kinds.js' ) ) );
+		const setter = kindSetter( () => {} );
+		document.body.append( setter.node );
+		const [ select, set ] = [ setter.node.querySelector( 'select' ), setter.node.querySelector( 'button' ) ];
+		const paper = { id: 7, paper_kind: '', kind_source: '' };
+		setter.show( paper );
+		select.value = 'net-worth';
+		select.dispatchEvent( new Event( 'change' ) );
+		setter.show( { ...paper } );
+		const again = `${ select.value } ${ set.disabled }`;
+		setter.show( { ...paper, paper_kind: 'transcript', kind_source: 'pages' } );
+		const changed = `${ select.value } ${ set.disabled }`;
+		setter.node.remove();
+		return [ again, changed ];
+	} );
+	expect( kept ).toEqual( [ 'net-worth false', 'transcript true' ] );
+} );
+
+test( 'A list kept to a kind stays true to its control: a paper of another kind asked for gives the whole list back, a kind set during a search makes the search again, and a paper whose pages change into a transcript is offered as a kind', async ( { page, roe } ) => {
+	// An agent reads paper 1, a summons, which is no order.
+	await mcp( page, [ [ 'tools/call', { name: 'lexbunker-document', arguments: { case: String( roe.id ), number: 1 } } ] ] );
+	await page.waitForSelector( '.lexbunker-agent-line:not([hidden])', { state: 'attached', timeout: STEP_MS } );
+	await page.selectOption( FILTER, 'order' );
+	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( /^Order: \d+ of 11 files$/ );
+	await page.evaluate( () => document.querySelector( '.lexbunker-agent-line' ).click() );
+	await page.waitForSelector( '.lexbunker-reads[open]' );
+	await page.click( '.lexbunker-read-link' );
+	await page.waitForFunction( () => document.querySelector( '.lexbunker-opened' ).textContent.includes( 'Doc. No. 1 ·' ), undefined, { timeout: STEP_MS } );
+	expect( await page.$eval( FILTER, ( select ) => select.value ) ).toBe( '' );
+	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( '11 files' );
+	await expect( page.locator( '.lexbunker-row.is-chosen .lexbunker-no' ) ).toHaveText( '1' );
+
+	// Under the Order filter a search finds paper 5; said to be none of the kinds, it leaves what was found.
+	await openNumber( page, 5 );
+	await page.selectOption( FILTER, 'order' );
+	await page.locator( '.lexbunker-search' ).pressSequentially( 'temporary custody granted' );
+	await page.waitForFunction( () => /^Order: \d+ pages?$/.test( document.querySelector( '.lexbunker-count' ).textContent ) && document.querySelector( '.lexbunker-hit' ), undefined, { timeout: STEP_MS } );
+	expect( ( await page.$$eval( '.lexbunker-hit', ( hits ) => hits.map( ( hit ) => hit.textContent ) ) ).some( ( hit ) => hit.includes( 'Doc. No. 5 ' ) ) ).toBe( true );
+	await page.selectOption( SETTER, 'none' );
+	await page.click( SET );
+	await page.waitForFunction( () => ! [ ...document.querySelectorAll( '.lexbunker-hit' ) ].some( ( hit ) => hit.textContent.includes( 'Doc. No. 5 ' ) ), undefined, { timeout: STEP_MS } );
+	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( /^Order: \d+ pages?$|^No page/ );
+	const orders = await page.$$eval( `${ FILTER } option`, ( options ) => options.map( ( option ) => option.textContent ).find( ( text ) => text.startsWith( 'Order (' ) ) );
+	await page.click( BACK );
+	await page.waitForFunction( ( [ selector, before ] ) => [ ...document.querySelectorAll( `${ selector } option` ) ].some( ( option ) => option.textContent.startsWith( 'Order (' ) && option.textContent !== before ), [ FILTER, orders ], { timeout: STEP_MS } );
+	await page.fill( '.lexbunker-search', '' );
+	await page.selectOption( FILTER, '' );
+	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( '11 files' );
+
+	// A paper's pages change, here by a word corrected in the scan, and the site's answer is made to say the paper is now a transcript, as the site says when a page's words show it.
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-row .is-unread' ) && ! document.querySelector( '.lexbunker-reading' ).textContent, undefined, { timeout: 4 * STEP_MS } );
+	expect( await page.$$eval( `${ FILTER } option`, ( options ) => options.map( ( option ) => option.value ) ) ).not.toContain( 'transcript' );
+	await page.route( ( url ) => /\/papers\/\d+\/words\/\d+/.test( decodeURIComponent( url.href ) ), async ( route ) => {
+		const answer = await route.fetch();
+		const body = await answer.json();
+		await route.fulfill( { response: answer, json: { ...body, paper: { ...body.paper, paper_kind: 'transcript', kind_source: 'pages' } } } );
+	} );
+	await openNumber( page, 9 );
+	await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-read button' ) ].find( ( button ) => button.textContent === 'Check the words' ).click() );
+	await page.waitForFunction( () => document.querySelector( '.lexbunker-words-box' ).offsetParent && document.querySelector( '.lexbunker-words-box' ).value, undefined, { timeout: STEP_MS } );
+	await page.$eval( '.lexbunker-words-box', ( area ) => {
+		area.value += ' Roe';
+		area.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+	} );
+	await page.waitForFunction( ( selector ) => [ ...document.querySelectorAll( `${ selector } option` ) ].some( ( option ) => option.textContent === 'Transcript (1)' ), FILTER, { timeout: STEP_MS } );
+	expect( await page.$eval( FILTER, ( select ) => select.value ) ).toBe( '' );
+} );
+
+test( 'A message removed while the list is kept to a kind leaves the list kept to it', async ( { page, roe } ) => {
+	const mail = '.lexbunker-mail';
+	await page.click( '.lexbunker-mail-open' );
+	await page.waitForSelector( `${ mail }[open]` );
+	await page.keyboard.type( 'sam@poe-law.example' );
+	await page.keyboard.press( 'Enter' );
+	await page.waitForFunction( ( selector ) => /^6 messages/.test( document.querySelector( `${ selector } .lexbunker-mail-note` ).textContent ), mail, { timeout: STEP_MS } );
+	await page.evaluate( ( selector ) => [ ...document.querySelectorAll( `${ selector } .lexbunker-found-row` ) ].find( ( row ) => row.querySelector( '.lexbunker-found-subject' ).textContent === 'Hearing on the motion' ).querySelector( 'input' ).click(), mail );
+	await page.click( `${ mail } .is-primary` );
+	await page.waitForFunction( ( selector ) => /1 message added to this case/.test( document.querySelector( `${ selector } .lexbunker-mail-note` ).textContent ), mail, { timeout: STEP_MS } );
+	await page.keyboard.press( 'Escape' );
+	await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, mail );
+
+	// The message is opened, and stays open when the list is kept to the orders.
+	await page.click( '.lexbunker-row.is-mail' );
+	await page.waitForFunction( () => document.querySelector( '.lexbunker-message-text' )?.textContent, undefined, { timeout: STEP_MS } );
+	await page.selectOption( FILTER, 'order' );
+	const kept = await page.locator( '.lexbunker-count' ).textContent();
+	// The PDF that came with the message is a file of the case while the message is in it.
+	expect( kept ).toMatch( /^Order: \d+ of 12 files$/ );
+	const orders = await page.locator( '.lexbunker-row' ).count();
+
+	await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-message button' ) ].find( ( button ) => button.textContent === 'Remove from this case' ).click() );
+	await page.waitForFunction( () => document.querySelector( '.lexbunker-ask' )?.matches( ':modal' ) );
+	await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-ask button' ) ].find( ( button ) => button.textContent === 'Remove it' ).click() );
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-message-text' )?.offsetParent, undefined, { timeout: STEP_MS } );
+	// The control still says Order, and so do the list and its count.
+	expect( await page.$eval( FILTER, ( select ) => select.value ) ).toBe( 'order' );
+	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( kept.replace( 'of 12 files', 'of 11 files' ) );
+	await expect( page.locator( '.lexbunker-row' ) ).toHaveCount( orders );
 } );
