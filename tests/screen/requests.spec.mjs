@@ -1,7 +1,7 @@
 /**
  * What the screen asks of the site, counted, and how the site serves a PDF.
  */
-import { test, expect, STEP_MS } from './site.mjs';
+import { test, expect, scansRead, STEP_MS } from './site.mjs';
 
 /** How long the scan in the made-up case may take to be read in the browser, after which the page asks for nothing by itself. */
 const OCR_WAIT_MS = 4 * 60 * 1000;
@@ -84,7 +84,8 @@ test( 'Choosing a paper asks the site for its PDF and nothing else, and choosing
 	/** Where the reader's PDF comes from, without the site's address or the page it is opened at. */
 	const readerFile = async () => decodeURIComponent( ( await page.$eval( '.lexbunker-viewer', ( frame ) => frame.src.split( '#' )[ 0 ] ) ).slice( site.url.length ) );
 	// The case's scan is read in the browser as the page opens, and what was read is sent to the site: counting begins once that is over.
-	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-row .is-unread' ) && ! document.querySelector( '.lexbunker-reading' ).textContent, undefined, { timeout: OCR_WAIT_MS } );
+	// A reading that waits its turn behind another case's asks the site what is unread when the turn comes, however long after: that too must be over.
+	await scansRead( page, OCR_WAIT_MS );
 	await quiet();
 
 	let from = answered.length;
@@ -93,10 +94,12 @@ test( 'Choosing a paper asks the site for its PDF and nothing else, and choosing
 	expect( answered.slice( from ).map( ( answer ) => answer.path ), 'what choosing paper 3 asked for' ).toEqual( [ third ] );
 
 	await choose( 4 );
+	const fourth = await readerFile();
 	from = answered.length;
 	await choose( 3 );
 	expect( await readerFile(), 'the reader after the second choosing' ).toBe( third );
 	const again = answered.slice( from );
-	expect( again.filter( ( answer ) => answer.path !== third ).map( ( answer ) => answer.path ), 'what else the second choosing asked for' ).toEqual( [] );
+	// The browser's PDF reader can ask for more of the fourth paper's file after the paper is shown: an answer to that is the fourth choosing's, whenever it comes.
+	expect( again.filter( ( answer ) => answer.path !== third && answer.path !== fourth ).map( ( answer ) => answer.path ), 'what else the second choosing asked for' ).toEqual( [] );
 	expect( again.filter( ( answer ) => ! answer.disk && ! kept.has( answer.id ) && answer.status !== 304 ).map( ( answer ) => `${ answer.status } ${ answer.path }` ), 'what the second choosing was sent' ).toEqual( [] );
 } );

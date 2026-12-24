@@ -52,6 +52,37 @@ export const picture = async ( page, name ) => {
 
 export { expect };
 
+/** The name the screen takes its turn to read scans under (assets/ocr.js). */
+const OCR_TURN = 'lexbunker-ocr';
+
+/**
+ * Waits until the browser has read every scanned page of the case shown and
+ * no reading of scans is under way or waiting its turn. A case added by a
+ * test has its scan read by the page that first shows it, after whatever
+ * case the page opened on; until that is over a row can say "not read" and
+ * the page can still ask the site what is left to read.
+ *
+ * @param {import('@playwright/test').Page} page    The page.
+ * @param {number}                          timeout How long the reading may take.
+ */
+export const scansRead = async ( page, timeout ) => {
+	const idle = () => page.evaluate( async ( turn ) => {
+		if ( document.querySelector( '.lexbunker-row .is-unread' ) || document.querySelector( '.lexbunker-reading' ).textContent ) {
+			return false;
+		}
+		const { held, pending } = await navigator.locks.query();
+		return ! [ ...held, ...pending ].some( ( lock ) => lock.name === turn );
+	}, OCR_TURN );
+	// One reading gives up its turn a moment before the next asks for one: idle is idle twice running.
+	for ( let calm = 0, until = Date.now() + timeout; calm < 2; ) {
+		if ( Date.now() > until ) {
+			throw new Error( `The case's scans were not read within ${ timeout } ms.` );
+		}
+		calm = ( await idle() ) ? calm + 1 : 0;
+		await page.waitForTimeout( 300 );
+	}
+};
+
 export const test = base.extend( {
 	/** The worker's WordPress: its address, and the folder on this machine it sees as /cases. */
 	site: [

@@ -2,7 +2,7 @@
  * Papers read before, waiting for an updated reader: what the screen shows
  * and says while they are read again.
  */
-import { test, expect, STEP_MS, OLDER_READER } from './site.mjs';
+import { test, expect, scansRead, STEP_MS, OLDER_READER } from './site.mjs';
 
 /** How long the case's papers may take to be read again, the scan among them in the browser. */
 const OCR_WAIT_MS = 4 * 60 * 1000;
@@ -27,6 +27,8 @@ test( 'A paper read before that waits for an updated reader says it is being rea
 	const held = [];
 	let holding = true;
 	await page.route( ( url ) => decodeURIComponent( url.href ).includes( '/lexbunker/v1/import/read' ), ( route ) => ( holding && route.request().method() === 'POST' ? held.push( route ) : route.continue() ) );
+	// The case's scan is read in the browser by the page that first shows it. Opened again before that is over, the scan would be a paper not read yet, and not one read before that waits to be read again.
+	await scansRead( page, OCR_WAIT_MS );
 	const began = Date.now();
 	await page.goto( `${ site.url }/?${ OLDER_READER }=${ roe.id }`, { waitUntil: 'domcontentloaded' } );
 	await page.waitForSelector( '.lexbunker-row', { timeout: STEP_MS } );
