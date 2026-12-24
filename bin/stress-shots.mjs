@@ -112,6 +112,17 @@ const PARTS = {
 		crops: { 'kinds-filter': '.lexbunker-filter', 'kinds-paper': '.lexbunker-read > .lexbunker-status' },
 		after: ( page ) => page.select( '.lexbunker-filter select', '' ),
 	},
+	// The kind with the longest name, open: what the control under the paper must fit in a narrow window.
+	'kinds-long': {
+		go: async ( page ) => {
+			await page.select( '.lexbunker-filter select', 'proposed-order-to-show-cause' );
+			await wait( SETTLE_MS );
+			await page.click( '.lexbunker-row' );
+			await wait( SETTLE_MS );
+		},
+		crops: { 'kinds-long-paper': '.lexbunker-read > .lexbunker-status' },
+		after: ( page ) => page.select( '.lexbunker-filter select', '' ),
+	},
 	search: { go: ( page ) => searchFor( page, 'maintenance pendente lite' ) },
 	'search-none': { go: ( page ) => searchFor( page, 'zzqqxx' ), after: ( page ) => searchFor( page, '' ) },
 	message: {
