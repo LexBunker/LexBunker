@@ -314,6 +314,9 @@ function lexbunker_read_line( string $tool, array $input, array $answer ): ?arra
 		case 'email-thread':
 			$line['said'] = 'read a mail thread of ' . (int) ( $answer['messages'] ?? 0 );
 			break;
+		case 'orders':
+			$line['said'] = 'listed the orders and their notices of entry';
+			break;
 		case 'email-coverage':
 			$line['said'] = 'asked how much mail the case holds';
 			break;
