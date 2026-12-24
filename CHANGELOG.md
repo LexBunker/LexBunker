@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - Every numbered paper of a New York case now says what kind it is, where the court's document type for it is one of a short fixed list: an order, a proposed order, an order to show cause (signed or proposed), a notice of entry, proof of service, a statement of net worth, a trial exhibit list, witness list, stipulated facts or minutes, or a transcript. The kind is read from the type on the court's Document List, or, for a number the list has no entry for, from the name of the court's download; no paper's words are read to decide one, except that a transcript is still also told by its pages. A type that is not on the list leaves a paper with no kind, and a download name cut too short to tell two kinds apart gives none. A federal paper has a kind only if it is a transcript.
 - A tool's row for a paper has `paper_kind` and `kind_source` (`list`, `name`, `pages` or `person`) when the paper has a kind. Search and the timeline take a `paper_kind` filter, `wp lexbunker papers` takes `--kind` and prints both columns, and a kind there is none of is refused with the list of those there are. Search's own `kind` still means where to look (papers, mail, attachments).

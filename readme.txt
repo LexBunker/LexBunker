@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.3.0
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.4.0 =
+Each paper of a New York case says what kind it is, the list can be kept to one kind, and search is quicker. Pages already read are prepared for the quicker search a few at a time on the site's next loads, and are searched as before until then.
+
 = 0.3.0 =
 A ninth tool lists the court's orders with the notices of entry the court's Document List ties to them.
 
@@ -119,6 +122,11 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.4.0 =
+* New: every numbered paper of a New York case says what kind it is (an order, a notice of entry, proof of service and so on) from the court's Document List; the list can be kept to one kind, search and the timeline take a `paper_kind` filter, and a person can set a paper's kind at the screen or with `wp lexbunker kind`.
+* Search is quicker in a large case and finds a word broken at a line's end in more places; case-status asks the database far less in a case with mail.
+* Every control a pointer presses is 44 by 44 pixels or more, and the Mail dialog and narrow windows are tidied.
 
 = 0.3.0 =
 * New: the orders tool and `wp lexbunker orders` list each order of the court with the notices of entry the court's Document List puts under its motion, and say what was looked in when there is none.

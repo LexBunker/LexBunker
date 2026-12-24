@@ -20,7 +20,7 @@ feature that serves none of these does not belong here.
 ### LEXBUNKER_VERSION
 
 ```php
-const LEXBUNKER_VERSION = '0.3.0';
+const LEXBUNKER_VERSION = '0.4.0';
 ```
 
 The plugin's version, which the MCP server also gives as its own.

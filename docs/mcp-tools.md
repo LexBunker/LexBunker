@@ -6,7 +6,7 @@ The papers of a court case kept on this site, and the mail a person chose to add
 
 |  |  |
 | --- | --- |
-| Server | LexBunker 0.3.0 |
+| Server | LexBunker 0.4.0 |
 | Endpoint | `https://example.test/wp-json/lexbunker/mcp` |
 | Permission | `lexbunker_can_read()`. Who may read a case: someone signed in who can edit posts, or the command line. |
 
