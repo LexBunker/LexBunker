@@ -682,7 +682,13 @@ const openPaper = ( id, page = 1 ) => {
 	if ( state.query ) {
 		search.value = '';
 		state.query = '';
-		state.rows = state.papers;
+		state.rows = listed();
+		draw();
+	}
+	// A list kept to a kind the paper is not of is given back whole, so the paper asked for is in it.
+	if ( state.kind && paperOf( id ) && paperOf( id ).paper_kind !== state.kind ) {
+		state.kind = '';
+		state.rows = listed();
 		draw();
 	}
 	const index = state.rows.findIndex( ( paper ) => paper.id === id );
@@ -714,7 +720,7 @@ const removedMail = ( ids ) => {
 	if ( state.query ) {
 		loadPapers();
 	} else {
-		state.rows = state.papers;
+		state.rows = listed();
 		drawRows();
 		mark( other ? state.rows.findIndex( ( row ) => row.id === other ) : -1 );
 	}
@@ -802,6 +808,8 @@ const checkWords = async () => {
 
 /** Draws a paper's row again where it is, when what the record says of it has changed. No row moves: each keeps its place and its height. */
 const redrawPaper = () => {
+	// A page OCR read can make a paper a transcript, so the kinds offered are counted again.
+	kinds.fill( state.papers, state.kind );
 	if ( state.query ) {
 		return;
 	}
@@ -851,7 +859,13 @@ const setKind = async ( id, kind ) => {
 		const index = state.papers.findIndex( ( held ) => held.id === paper.id );
 		if ( index >= 0 ) {
 			state.papers[ index ] = paper;
-			redraw();
+			if ( state.query ) {
+				// What a search found is of the papers as they were: it is made again, kept to the kind if any paper is still of it.
+				listed();
+				loadPapers().catch( listFailed );
+			} else {
+				redraw();
+			}
 		}
 		if ( state.open?.id === paper.id ) {
 			showOpen();
