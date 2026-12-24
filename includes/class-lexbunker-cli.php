@@ -184,6 +184,60 @@ class Lexbunker_CLI {
 	}
 
 	/**
+	 * Lists the court's orders, oldest first, with the notices of entry tied to each.
+	 *
+	 * A notice of entry is tied to an order only when the court's Document
+	 * List puts it under a motion number with exactly one order filed on or
+	 * before it. Under each notice are the affidavits and affirmations of
+	 * service the list puts under that motion on or after the notice's day;
+	 * what each served is not known. Notices that could not be tied are listed
+	 * after the orders, and the last line says what an order with none rests
+	 * on. It is the answer of the orders tool, and it gives no deadline.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<case>]
+	 * : The case: its name, case number, slug or id. Not needed when the site holds one case.
+	 *
+	 * [--format=<format>]
+	 * : The orders as lines to read, or the whole answer as the tool gives it.
+	 * ---
+	 * default: card
+	 * options:
+	 *   - card
+	 *   - json
+	 *   - yaml
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker orders I2099000123
+	 *     NYSCEF Doc. No. 5, DECISION + ORDER ON MOTION, filed 2099-05-20
+	 *       Notice of entry: NYSCEF Doc. No. 7, filed 2099-05-27 by Public, John Q (tied by motion 1)
+	 *         Service under motion 1 after it: NYSCEF Doc. No. 8, AFFIDAVIT OF SERVICE, filed 2099-05-28
+	 *     NYSCEF Doc. No. 9, ORDER, filed 2099-07-01
+	 *       Notice of entry: none tied to it.
+	 *     An order with no notice of entry has none on the court's Document List, which runs to NYSCEF Doc. No. 14, the latest received 2099-08-02, and knows nothing filed after it.
+	 *
+	 * @param array $args       The case, when given.
+	 * @param array $assoc_args The format.
+	 */
+	public function orders( array $args, array $assoc_args ): void {
+		$orders = self::answer( lexbunker_tool_orders( array( 'case' => $args[0] ?? '' ) ) );
+		$format = $assoc_args['format'] ?? 'card';
+		if ( 'card' !== $format ) {
+			WP_CLI::print_value( $orders, array( 'format' => $format ) );
+			return;
+		}
+		foreach ( self::orders_card( $orders ) as $line ) {
+			WP_CLI::line( $line );
+		}
+		if ( $orders['more'] ) {
+			WP_CLI::warning( sprintf( 'The case has more orders or untied notices than the %d shown.', LEXBUNKER_ORDERS_LIMIT ) );
+		}
+	}
+
+	/**
 	 * Lists a case's papers in the court's order.
 	 *
 	 * Numbered papers by document number, then the folder's other files by
@@ -1067,6 +1121,55 @@ class Lexbunker_CLI {
 		foreach ( $cases as $case ) {
 			$lines[] = sprintf( '  %s, %s %s.', $case['name'], number_format_i18n( $case['papers'] ), 1 === $case['papers'] ? 'paper' : 'papers' );
 		}
+		return $lines;
+	}
+
+	/**
+	 * The orders tool's answer as lines to read: each order, its notices
+	 * indented under it and their service under them, then the notices that
+	 * could not be tied, then what an order with none rests on.
+	 *
+	 * @param array $orders What lexbunker_tool_orders() answered.
+	 * @return list<string>
+	 */
+	private static function orders_card( array $orders ): array {
+		// A paper the folder lacks is named as the list names it, never cited as if it were held.
+		$paper  = static function ( array $row ): string {
+			if ( ! $row['in_folder'] ) {
+				return "Doc. No. {$row['number']} (not in the folder; on {$row['source']}), {$row['title']}" . ( '' === $row['received'] ? '' : ", received {$row['received']}" );
+			}
+			return "{$row['cite']}, {$row['title']}" . ( '' === $row['filed'] ? '' : ", filed {$row['filed']}" );
+		};
+		$notice = static function ( array $row, string $lead ) use ( $paper ): array {
+			$lines = array( '  ' . $lead . $paper( $row ) . ( '' === $row['filer'] ? '' : " by {$row['filer']}" ) . ( null === $row['motion'] ? '' : ( isset( $row['tied_by'] ) ? " (tied by motion {$row['motion']})" : ", under motion {$row['motion']}" ) ) );
+			foreach ( $row['service_after'] as $service ) {
+				$lines[] = "    Service under motion {$row['motion']} after it: " . $paper( $service );
+			}
+			return $lines;
+		};
+		$lines  = array();
+		foreach ( $orders['orders'] as $order ) {
+			$lines[] = $paper( $order['order'] );
+			if ( null === $order['notices'] ) {
+				continue;
+			}
+			if ( ! $order['notices'] ) {
+				$lines[] = '  Notice of entry: none tied to it.';
+			}
+			foreach ( $order['notices'] as $row ) {
+				array_push( $lines, ...$notice( $row, 'Notice of entry: ' ) );
+			}
+		}
+		if ( ! $orders['orders'] ) {
+			$lines[] = 'No order of the court is in this case.';
+		}
+		if ( $orders['untied'] ) {
+			$lines[] = 'Notices of entry not tied to one order:';
+			foreach ( $orders['untied'] as $row ) {
+				array_push( $lines, ...$notice( $row, '' ) );
+			}
+		}
+		$lines[] = $orders['looked_in']['say'];
 		return $lines;
 	}
 
