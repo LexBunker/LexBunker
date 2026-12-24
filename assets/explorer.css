@@ -33,6 +33,8 @@ body {
 	--lexbunker-filed-width: 10ch;
 	--lexbunker-pages-width: 5ch;
 	--lexbunker-status-height: var(--lexbunker-target);
+	/* The least width what a status line says of the open paper is given beside its buttons. */
+	--lexbunker-status-words-min: 16rem;
 	--lexbunker-step-size: var(--lexbunker-target);
 	--lexbunker-words-leading: 1.6;
 	/* The words pane's text size and line length: the reader's choice sets them on the pane (assets/text-control.js). */
@@ -465,17 +467,25 @@ body {
 	min-width: 0;
 }
 
+/* What is said of the open paper keeps a width it can be read in: where the line has not that much beside its buttons, the buttons go under it, at the line's end. */
+.lexbunker-opened {
+	flex-basis: var(--lexbunker-status-words-min);
+}
+
 .lexbunker-saved.is-failed {
 	color: var(--lexbunker-flag);
 }
 
+/* The side is as tall as its line, over the line's own padding, so a button in it reaches the line's edges. */
 .lexbunker-status-side {
 	display: flex;
 	flex: 0 1 auto;
 	flex-wrap: wrap;
+	align-self: stretch;
 	min-width: 0;
 	align-items: center;
 	gap: var(--lexbunker-gap);
+	margin: calc(-1 * var(--lexbunker-nudge)) 0 calc(-1 * var(--lexbunker-nudge)) auto;
 }
 
 /* A button that reads as words, for a line too low for a button's box. It stands by itself in its line, so it is as tall and as wide as a target however short its word is. */
@@ -613,9 +623,9 @@ body {
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--lexbunker-gap);
+	gap: var(--lexbunker-nudge) var(--lexbunker-gap);
 	min-height: var(--lexbunker-status-height);
-	padding: 0 var(--lexbunker-gap);
+	padding: var(--lexbunker-nudge) var(--lexbunker-gap);
 	border-top: 1px solid var(--lexbunker-rule);
 	color: var(--lexbunker-quiet);
 	font-size: var(--lexbunker-small);
