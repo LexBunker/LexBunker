@@ -508,7 +508,7 @@ const onScreen = async () => {
 			}, 'Keyboard and screen reader' );
 		// The two run side by side, each in a browser of its own.
 		await Promise.all( [
-			script( 'a11y-check', 'axe finds nothing at WCAG 2.x levels A to AAA in each state of the screen (the list, a paper open, the More menu, each dialog, the words pane); a walk by keyboard reaches every control with focus showing, no trap, and focus back on the opener after each dialog; and the scripted tests of 1.3.2, 1.3.3, 1.4.1, 2.1.3, 2.4.3, 2.4.4, 2.4.9, 2.5.2, 2.5.3, 2.5.7, 3.1.1, 3.2.2 and 3.2.5 hold', 'a11y-check.mjs' ),
+			script( 'a11y-check', 'axe finds nothing at WCAG 2.x levels A to AAA in each state of the screen (the list, a paper open, the list kept to one kind, the More menu, each dialog, the words pane); a walk by keyboard reaches every control with focus showing, no trap, and focus back on the opener after each dialog; and the scripted tests of 1.3.2, 1.3.3, 1.4.1, 2.1.3, 2.4.3, 2.4.4, 2.4.9, 2.5.2, 2.5.3, 2.5.7, 3.1.1, 3.2.2 and 3.2.5 hold', 'a11y-check.mjs' ),
 			script( 'reflow-check', 'At 1000, 1280 and 320 wide, as it is, with the text spacing of WCAG 1.4.12 and with the text at 200%, the list, the Mail dialog and an open paper do not scroll sideways and cut no text off', 'reflow-check.mjs' ),
 		] );
 	} finally {

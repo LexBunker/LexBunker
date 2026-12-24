@@ -43,6 +43,19 @@ test( 'The list is kept to one kind by the keyboard, says how many papers it sho
 	expect( orders, `The kinds offered were ${ offered.join( ', ' ) }` ).toBeGreaterThan( 0 );
 	expect( await page.$eval( FILTER, ( select ) => select.getAttribute( 'aria-label' ) ) ).toBe( 'Papers shown' );
 
+	// On either control an arrow key is the control's own: it does not walk the list or open another paper.
+	for ( const control of [ FILTER, SETTER ] ) {
+		await page.focus( control );
+		await page.keyboard.press( 'ArrowDown' );
+		await page.keyboard.press( 'Escape' );
+		await expect( page.locator( '.lexbunker-row.is-chosen .lexbunker-no' ) ).toHaveText( '5' );
+		expect( await page.$eval( '.lexbunker-viewer', ( frame ) => frame.src ), `after the down arrow on ${ control }` ).toBe( open );
+	}
+	// Whatever the arrow chose on the control under the paper is put back, so the test goes on from the court's kind.
+	await page.selectOption( SETTER, 'court' );
+	await page.selectOption( FILTER, '' );
+	await expect( page.locator( '.lexbunker-count' ) ).toHaveText( '11 files' );
+
 	await tabTo( page, FILTER );
 	await page.keyboard.type( 'Order (' );
 	await expect( page.locator( '.lexbunker-row' ) ).toHaveCount( orders );
@@ -81,7 +94,7 @@ test( 'The open paper says what it is and where that came from, and a person set
 
 	await tabTo( page, SETTER );
 	await page.keyboard.type( 'Trial exhibit' );
-	await page.waitForFunction( ( selector ) => document.querySelector( selector ).selectedOptions[ 0 ].textContent === 'Trial exhibit list, set by you', SETTER, { timeout: STEP_MS } );
+	await page.waitForFunction( ( selector ) => document.querySelector( selector ).selectedOptions[ 0 ].textContent === 'Trial exhibit list (set by you)', SETTER, { timeout: STEP_MS } );
 	expect( await said( page ) ).toContain( 'NYSCEF Doc. No. 1: Trial exhibit list, set by you.' );
 	// The keyboard is where it was, the row says what the title does not, and the list can now be kept to the kind.
 	expect( await page.evaluate( ( selector ) => document.activeElement.matches( selector ), SETTER ) ).toBe( true );
@@ -92,11 +105,11 @@ test( 'The open paper says what it is and where that came from, and a person set
 	// It is kept: the page opened afresh says the same.
 	await roe.open( 11 );
 	await page.click( '.lexbunker-row' );
-	await page.waitForFunction( ( selector ) => document.querySelector( selector )?.selectedOptions[ 0 ]?.textContent === 'Trial exhibit list, set by you', SETTER, { timeout: STEP_MS } );
+	await page.waitForFunction( ( selector ) => document.querySelector( selector )?.selectedOptions[ 0 ]?.textContent === 'Trial exhibit list (set by you)', SETTER, { timeout: STEP_MS } );
 
 	await tabTo( page, SETTER );
 	await page.keyboard.type( 'None of' );
-	await page.waitForFunction( ( selector ) => document.querySelector( selector ).selectedOptions[ 0 ].textContent === 'No kind, set by you', SETTER, { timeout: STEP_MS } );
+	await page.waitForFunction( ( selector ) => document.querySelector( selector ).selectedOptions[ 0 ].textContent === 'No kind (set by you)', SETTER, { timeout: STEP_MS } );
 	await page.waitForTimeout( TYPED_WORD_MS );
 	await page.keyboard.type( 'Go back' );
 	await page.waitForFunction( ( selector ) => document.querySelector( selector ).selectedOptions[ 0 ].textContent === 'No kind', SETTER, { timeout: STEP_MS } );
@@ -104,5 +117,5 @@ test( 'The open paper says what it is and where that came from, and a person set
 
 	// The order's kind is the court's, and says so.
 	await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-row' ) ].find( ( row ) => row.querySelector( '.lexbunker-no' ).textContent === '5' ).click() );
-	await page.waitForFunction( ( selector ) => /^Order, from the (court’s list|file’s name)$/.test( document.querySelector( selector ).selectedOptions[ 0 ].textContent ), SETTER, { timeout: STEP_MS } );
+	await page.waitForFunction( ( selector ) => /^Order \((court’s list|file’s name)\)$/.test( document.querySelector( selector ).selectedOptions[ 0 ].textContent ), SETTER, { timeout: STEP_MS } );
 } );

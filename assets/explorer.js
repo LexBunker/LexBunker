@@ -1091,10 +1091,10 @@ list.addEventListener( 'click', ( event ) => {
 
 check.addEventListener( 'click', checkWords );
 
-// The arrow keys walk the list from wherever the reader is, the search box included, as they do in a system search. In the words pane they belong to the words.
+// The arrow keys walk the list from wherever the reader is, the search box included, as they do in a system search. In the words pane they belong to the words. On a select (the case, the kinds, what the open paper is) they belong to its choices.
 document.addEventListener( 'keydown', ( event ) => {
 	const step = { ArrowDown: 1, ArrowUp: -1 }[ event.key ];
-	if ( ! step || event.defaultPrevented || moreMenu.isOpen() || ! state.rows.length || dialogOpen() || wordsOpen() || document.activeElement === picker || event.metaKey || event.ctrlKey || event.altKey ) {
+	if ( ! step || event.defaultPrevented || moreMenu.isOpen() || ! state.rows.length || dialogOpen() || wordsOpen() || document.activeElement.matches( 'select' ) || event.metaKey || event.ctrlKey || event.altKey ) {
 		return;
 	}
 	event.preventDefault();

@@ -21,6 +21,13 @@ const FROM = {
 	pages: 'from its pages',
 	person: 'set by you',
 };
+/** The same in the fewest words, for the one line of a closed select, where a choice too long for a narrow window would be cut short. */
+const FROM_SHORT = {
+	list: 'court’s list',
+	name: 'file’s name',
+	pages: 'its pages',
+	person: 'set by you',
+};
 /** What the setter sends to drop a person's choice, and to say a paper is none of the kinds (LEXBUNKER_KIND_COURT and LEXBUNKER_KIND_NONE). */
 const COURT = 'court';
 const NONE = 'none';
@@ -31,6 +38,14 @@ export const kindSaid = ( paper ) => {
 		return paper.kind_source === 'person' ? `No kind, ${ FROM.person }` : 'No kind';
 	}
 	return `${ KINDS[ paper.paper_kind ] }, ${ FROM[ paper.kind_source ] }`;
+};
+
+/** The same as the control under the open paper writes it: "Order (court’s list)". */
+const kindChoice = ( paper ) => {
+	if ( ! paper.paper_kind ) {
+		return paper.kind_source === 'person' ? `No kind (${ FROM_SHORT.person })` : 'No kind';
+	}
+	return `${ KINDS[ paper.paper_kind ] } (${ FROM_SHORT[ paper.kind_source ] })`;
 };
 
 /** The kind a person gave a paper, as a word for its row, or nothing: the title already says what the court called it. */
@@ -95,11 +110,11 @@ export function kindSetter( set ) {
 			return;
 		}
 		const mine = paper.kind_source === 'person';
-		const options = [ [ COURT, mine ? 'Go back to the court’s' : kindSaid( paper ) ] ];
+		const options = [ [ COURT, mine ? 'Go back to the court’s' : kindChoice( paper ) ] ];
 		for ( const [ name, label ] of Object.entries( KINDS ) ) {
-			options.push( [ name, mine && paper.paper_kind === name ? kindSaid( paper ) : label ] );
+			options.push( [ name, mine && paper.paper_kind === name ? kindChoice( paper ) : label ] );
 		}
-		options.push( [ NONE, mine && ! paper.paper_kind ? kindSaid( paper ) : 'None of these' ] );
+		options.push( [ NONE, mine && ! paper.paper_kind ? kindChoice( paper ) : 'None of these' ] );
 		select.replaceChildren( ...options.map( ( [ value, textContent ] ) => el( 'option', { value, textContent } ) ) );
 		select.value = mine ? paper.paper_kind || NONE : COURT;
 	};
