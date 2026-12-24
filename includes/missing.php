@@ -34,7 +34,10 @@ function lexbunker_missing_notices( int $case_id ): array {
 	$found  = array();
 	$squash = static fn ( string $number ): string => strtoupper( (string) preg_replace( '/[^A-Za-z0-9]/', '', $number ) );
 	$mine   = $squash( (string) get_term_meta( $case_id, 'number', true ) );
-	foreach ( lexbunker_mail_case_index( $case_id ) as $row ) {
+	$index  = lexbunker_mail_case_index( $case_id );
+	// Every message's words are read at once, not in one query for each message.
+	$words = lexbunker_first_pages( array_column( $index, 'id' ) );
+	foreach ( $index as $row ) {
 		$from = (array) ( $row['from'] ?? array() );
 		$who  = trim( ( $from['name'] ?? '' ) . ' <' . ( $from['address'] ?? '' ) . '>' );
 		foreach ( $row['attachments'] as $one ) {
@@ -63,7 +66,7 @@ function lexbunker_missing_notices( int $case_id ): array {
 				'copy'        => $one['file'],
 			);
 		}
-		$text = (string) ( lexbunker_page( $row['id'], 1 )['body'] ?? '' );
+		$text = $words[ (int) $row['id'] ] ?? '';
 		if ( ! preg_match_all( '/^[ \t>]*Document[ \t]+(?:Number|No\.?|#)[ \t]*[:#][ \t]*(\d+(?:-\d+)?)[ \t]*$/mi', $text, $named ) ) {
 			continue;
 		}

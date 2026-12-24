@@ -201,3 +201,46 @@ $check(
 if ( $missing_case ) {
 	lexbunker_forget_case( $missing_case );
 }
+
+/** How many more messages the case is given before its status is asked for again. */
+const MISSING_MORE_MESSAGES = 25;
+
+$check(
+	'case-status-mail-queries',
+	'Mail',
+	'Where a case stands costs the same number of queries however many messages its mail holds: the messages that may name a missing paper are read together, not one query for each',
+	static function () use ( $missing_case, $missing_run, $mail_tools_raw ) {
+		global $wpdb;
+		$asked = static function () use ( $missing_run, $wpdb ): int {
+			wp_cache_flush();
+			$before = $wpdb->num_queries;
+			$missing_run( 'case-status' );
+			return $wpdb->num_queries - $before;
+		};
+		$few   = $asked();
+		for ( $i = 0; $i < MISSING_MORE_MESSAGES; $i++ ) {
+			lexbunker_keep_message(
+				$missing_case,
+				array(
+					'raw'     => $mail_tools_raw(
+						array(
+							'from'    => 'Court E-Filing <efile@court.example>',
+							'to'      => array( 'jane@example.test' ),
+							'id'      => "more-{$i}",
+							'at'      => '2031-03-01',
+							'subject' => "A later message {$i}",
+							'body'    => 'Nothing here names a document.',
+						)
+					),
+					'sent'    => ( new DateTimeImmutable( '2031-03-01 10:00:00', new DateTimeZone( 'America/New_York' ) ) )->getTimestamp() + $i,
+					'key'     => "more-{$i}@example.test",
+					'partial' => false,
+					'names'   => array(),
+					'beside'  => array(),
+				)
+			);
+		}
+		$many = $asked();
+		return $many <= $few ? true : sprintf( 'With %d more messages the status took %d queries, not the %d it took before.', MISSING_MORE_MESSAGES, $many, $few );
+	}
+);

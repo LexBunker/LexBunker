@@ -660,6 +660,30 @@ function lexbunker_page( int $paper_id, int $page ): ?array {
 	return $row ? $row : null;
 }
 
+/** How many papers' first pages are asked for in one query. */
+const LEXBUNKER_FIRST_PAGES_BATCH = 2000;
+
+/**
+ * The words on the first page of each of many papers, by paper; a paper
+ * with no first page is left out. Asked in batches, so a case's mail is
+ * read in a query or two and not in one for each message.
+ *
+ * @param int[] $paper_ids The papers.
+ * @return array<int, string>
+ */
+function lexbunker_first_pages( array $paper_ids ): array {
+	global $wpdb;
+	$bodies = array();
+	foreach ( array_chunk( array_values( array_unique( array_map( 'intval', $paper_ids ) ) ), LEXBUNKER_FIRST_PAGES_BATCH ) as $ids ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the pages table is the plugin's own, and only $wpdb reaches it; the placeholders are one %d for each id.
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT paper_id, body FROM %i WHERE page = 1 AND paper_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', lexbunker_pages_table(), ...$ids ), ARRAY_A );
+		foreach ( (array) $rows as $row ) {
+			$bodies[ (int) $row['paper_id'] ] = (string) $row['body'];
+		}
+	}
+	return $bodies;
+}
+
 /**
  * The words on every page of a paper, first page first; '' for a page nothing has read.
  *

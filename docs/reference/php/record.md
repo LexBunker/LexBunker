@@ -88,6 +88,14 @@ const LEXBUNKER_KIND_MAIL = 'mail';
 
 A paper's kind when it is a mail message a person added to the case (includes/mail.php).
 
+### LEXBUNKER_FIRST_PAGES_BATCH
+
+```php
+const LEXBUNKER_FIRST_PAGES_BATCH = 2000;
+```
+
+How many papers' first pages are asked for in one query.
+
 ## Functions
 
 ### lexbunker_pages_table()
@@ -351,6 +359,19 @@ One page of one paper.
 - `int $paper_id`: The paper.
 - `int $page`: The page's number within the paper, the first being 1.
 - Returns `array{body: string, source: string}|null`
+
+### lexbunker_first_pages()
+
+```php
+function lexbunker_first_pages( array $paper_ids ): array
+```
+
+The words on the first page of each of many papers, by paper; a paper
+with no first page is left out. Asked in batches, so a case's mail is
+read in a query or two and not in one for each message.
+
+- `int[] $paper_ids`: The papers.
+- Returns `array<int, string>`
 
 ### lexbunker_page_bodies()
 
