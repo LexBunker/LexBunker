@@ -985,10 +985,10 @@ body {
 	display: none;
 }
 
-/* Who a message is from, before its subject. A long name is cut short, so the subject, which tells one message from the next, is still read. */
+/* Who a message is from, before its subject, in a column of one width: a long name is cut short and a short one leaves room, so every subject, which tells one message from the next, begins at one place down the list. */
 .lexbunker-title-text b {
 	display: inline-block;
-	max-width: min(var(--lexbunker-sender-width), 45%);
+	width: min(var(--lexbunker-sender-width), 45%);
 	overflow: hidden;
 	font-weight: 600;
 	text-overflow: ellipsis;
