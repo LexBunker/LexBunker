@@ -1058,7 +1058,7 @@ body {
 /* "Mail…": the wide dialog, since a message found is a line of four things. What stands around its list is taller than in the other dialogs: what is asked, and two notes. */
 .lexbunker-mail {
 	--lexbunker-dialog-width: var(--lexbunker-dialog-wide);
-	--lexbunker-list-around: 36rem;
+	--lexbunker-list-around: 38rem;
 }
 
 /* What is asked: the address on a line of its own, then which places count and the days, then the button. */
@@ -1070,8 +1070,17 @@ body {
 	margin-bottom: var(--lexbunker-gap);
 }
 
-.lexbunker-mail-ask > #lexbunker-mail-address {
+.lexbunker-mail-ask > #lexbunker-mail-address,
+.lexbunker-mail-ask > .lexbunker-mail-hint {
 	grid-column: 2 / -1;
+}
+
+/* Under the address, what else its field takes, close under the field it speaks of. */
+.lexbunker-dialog .lexbunker-mail-hint {
+	max-width: none;
+	margin: calc(var(--lexbunker-nudge) - var(--lexbunker-gap)) 0 0;
+	color: var(--lexbunker-quiet);
+	font-size: var(--lexbunker-small);
 }
 
 /* The dialog is as tall as the window lets it be and does not scroll: everything over its last row is one box that gives way, so the row that closes the dialog is on screen in a window of any height and lies over nothing. In that box the list of what was found is the part that gives way first; when the window is too short even so, the box scrolls. It keeps a ring's room about itself, so the ring of a control at its edge is not cut off. */
@@ -1517,6 +1526,7 @@ body {
 .lexbunker-dialog .lexbunker-found-all {
 	align-self: flex-start;
 	max-width: 100%;
+	padding: var(--lexbunker-nudge) 0;
 	white-space: normal;
 	text-align: left;
 }
@@ -1536,13 +1546,21 @@ body {
 
 /* In a narrow window what is asked stacks: label and field, one pair to a line. */
 @media (max-width: 600px) {
+	/* In a narrow dialog each field has the whole width, under its label, so what a field says of itself is not cut short. */
 	.lexbunker-mail-ask {
-		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: var(--lexbunker-nudge);
 	}
 
 	.lexbunker-mail-ask > #lexbunker-mail-address,
-	.lexbunker-mail-ask > #lexbunker-mail-keyword {
-		grid-column: 2;
+	.lexbunker-mail-ask > #lexbunker-mail-keyword,
+	.lexbunker-mail-ask > .lexbunker-mail-hint {
+		grid-column: 1;
+	}
+
+	.lexbunker-mail-ask > :not(label),
+	.lexbunker-dialog .lexbunker-mail-hint {
+		margin-bottom: calc(var(--lexbunker-gap) - var(--lexbunker-nudge));
 	}
 
 	.lexbunker-mail-roles {

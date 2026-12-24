@@ -34,7 +34,10 @@ const who = ( one ) => ( one ? one.name || one.address : '' );
 
 const title = el( 'h2', { id: 'lexbunker-mail-title', textContent: 'Mail' } );
 const about = el( 'p', { id: 'lexbunker-mail-about', textContent: 'Find mail to or from an address. Only the messages you tick are added to this case, except the mail of the addresses kept up to date, which is added without asking; nothing else is kept.' } );
-const address = el( 'input', { className: 'lexbunker-field', type: 'text', inputMode: 'email', required: true, autocomplete: 'off', spellcheck: false, placeholder: 'name@example.com, several with commas, or @example.com for everyone there', id: 'lexbunker-mail-address' } );
+const address = el( 'input', { className: 'lexbunker-field', type: 'text', inputMode: 'email', required: true, autocomplete: 'off', spellcheck: false, placeholder: 'name@example.com', id: 'lexbunker-mail-address' } );
+// What else the field takes, said under it in the dialog's own words: a field's own hint cannot go onto a second line, and a narrow field would cut it short.
+const addressHint = el( 'p', { className: 'lexbunker-mail-hint', id: 'lexbunker-mail-address-hint', textContent: 'Several addresses with commas between them, or @example.com for everyone there.' } );
+address.setAttribute( 'aria-describedby', addressHint.id );
 // Left empty, Apple Mail on this Mac is looked through; a path names a mailbox exported from any mail program instead.
 const source = el( 'input', { className: 'lexbunker-field', type: 'text', autocomplete: 'off', spellcheck: false, placeholder: 'Apple Mail, or a mailbox file’s path', id: 'lexbunker-mail-box' } );
 const keyword = el( 'input', { className: 'lexbunker-field', type: 'text', autocomplete: 'off', placeholder: 'Any', id: 'lexbunker-mail-keyword' } );
@@ -62,6 +65,7 @@ const close = el( 'button', { className: 'lexbunker-button', type: 'button', tex
 const asking = el( 'form', { className: 'lexbunker-mail-ask' }, [
 	el( 'label', { htmlFor: address.id, textContent: 'Address' } ),
 	address,
+	addressHint,
 	el( 'fieldset', { className: 'lexbunker-mail-roles' }, [
 		el( 'legend', { textContent: 'On a message, the address is' } ),
 		...ROLES.map( ( [ , label ], i ) => el( 'label', {}, [ roleBoxes[ i ], label ] ) ),
