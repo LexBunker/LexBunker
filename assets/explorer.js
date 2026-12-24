@@ -335,10 +335,11 @@ const showChooser = () => {
 // The mark is also where an agent's reading shows (assets/reads.js).
 const bar = el( 'header', { className: 'lexbunker-bar' }, [ caseName, agentMark( logoMark() ), picker, searchWrap, mailButton, more ] );
 const browse = el( 'section', { className: 'lexbunker-browse', ariaLabel: 'Papers' }, [ list, status ] );
+const reader = el( 'section', { className: 'lexbunker-read', ariaLabel: 'Document' }, [ hint, viewer, message, readStatus ] );
 const panes = el( 'main', { className: 'lexbunker-panes' }, [
 	browse,
 	words,
-	el( 'section', { className: 'lexbunker-read', ariaLabel: 'Document' }, [ hint, viewer, message, readStatus ] ),
+	reader,
 ] );
 // First to take the keyboard: it moves it past the bar to the papers.
 const skip = el( 'a', { className: 'lexbunker-skip', href: '#lexbunker-papers', textContent: 'Skip to the papers' } );
@@ -654,6 +655,14 @@ const openPaper = ( id, page = 1 ) => {
 	if ( index >= 0 ) {
 		choose( index, page );
 		list.focus( { preventScroll: true } );
+		bringReader();
+	}
+};
+
+/** Brings the reader to the top of the window where it lies under the list and not beside it, so a paper or a message pressed in a narrow window is what the window then shows. It is there at once, with no movement on the way; the arrow keys walk the list and leave the window where it is. */
+const bringReader = () => {
+	if ( reader.getBoundingClientRect().top >= browse.getBoundingClientRect().bottom ) {
+		reader.scrollIntoView( { block: 'start', behavior: 'instant' } );
 	}
 };
 
@@ -1006,6 +1015,7 @@ list.addEventListener( 'click', ( event ) => {
 	const index = row ? Number( row.id.slice( ROW_ID.length ) ) : event.target === list ? -1 : rows.at( event.clientY );
 	if ( index >= 0 ) {
 		choose( index );
+		bringReader();
 	}
 } );
 
