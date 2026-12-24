@@ -233,7 +233,7 @@ class Lexbunker_CLI {
 			WP_CLI::line( $line );
 		}
 		if ( $orders['more'] ) {
-			WP_CLI::warning( sprintf( 'The case has more orders or untied notices than the %d shown.', LEXBUNKER_ORDERS_LIMIT ) );
+			WP_CLI::warning( sprintf( 'Something was left out: the orders, the untied notices, one order\'s notices and the service after one notice are each cut at %d.', LEXBUNKER_ORDERS_LIMIT ) );
 		}
 	}
 

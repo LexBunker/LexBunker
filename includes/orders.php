@@ -273,9 +273,14 @@ function lexbunker_service_after( array $case, array $notice, array $service ): 
  */
 function lexbunker_order_row( array $case, array $entry ): array {
 	if ( $entry['paper'] ) {
-		return lexbunker_tool_row( $case, $entry['paper'] ) + array(
-			'filer'     => $entry['filer'],
-			'in_folder' => true,
+		// The motion is the entry's, the current list's alone, not one the paper kept from a list since removed.
+		return array_merge(
+			lexbunker_tool_row( $case, $entry['paper'] ),
+			array(
+				'motion'    => $entry['motion'],
+				'filer'     => $entry['filer'],
+				'in_folder' => true,
+			)
 		);
 	}
 	return array(
