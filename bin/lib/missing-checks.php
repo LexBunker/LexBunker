@@ -16,8 +16,8 @@ $missing_run  = static fn ( string $tool, array $input = array() ) => wp_get_abi
 $missing_pdf  = (string) file_get_contents( $mail_pdfs[1] );
 
 if ( $missing_case ) {
-	// The folder holds papers 1 and 5; the court's Document List names 3; a notice in the mail names 4; nothing names 2.
-	foreach ( array( 1, 5 ) as $number ) {
+	// The folder holds papers 1, 5 and 7; the court's Document List names 3; a notice in the mail names 4; a PDF attached to a message names 6 under this case's number, and another case's PDF for 2 does not count; nothing names 2.
+	foreach ( array( 1, 5, 7 ) as $number ) {
 		$id = wp_insert_post(
 			array(
 				'post_type'   => LEXBUNKER_PAPER,
@@ -28,6 +28,7 @@ if ( $missing_case ) {
 		wp_set_object_terms( $id, $missing_case, LEXBUNKER_CASE );
 		update_post_meta( $id, '_lexbunker_number', $number );
 	}
+	update_term_meta( $missing_case, 'number', 'I2099000123' );
 	$list_id = wp_insert_post(
 		array(
 			'post_type'   => LEXBUNKER_PAPER,
@@ -79,6 +80,16 @@ if ( $missing_case ) {
 				'ORDER COPY.PDF' => $missing_pdf,
 			),
 		),
+		$people + array(
+			'id'      => 'copies',
+			'at'      => '2031-02-15',
+			'subject' => 'Court papers',
+			'body'    => 'Two of the court\'s downloads are attached.',
+			'files'   => array(
+				'I2099000123_JANE_Q_ROE_v_JOHN_Q_PUBLIC_POST_TRIAL_MEMORAND_6.pdf' => $missing_pdf,
+				'I2099000999_JANE_Q_ROE_v_JOHN_Q_PUBLIC_POST_TRIAL_MEMORAND_2.pdf' => $missing_pdf,
+			),
+		),
 	);
 	foreach ( $sent as $one ) {
 		lexbunker_keep_message(
@@ -99,7 +110,7 @@ if ( $missing_case ) {
 $check(
 	'missing-paper-known',
 	'Tools',
-	'Asking for a number the folder lacks says what the case knows of it with the source of each fact (the court\'s Document List, or a message that gives that number as "Document Number"), that the paper must be downloaded and added, and says plainly when nothing is known; case-status counts the missing numbers it knows something of',
+	'Asking for a number the folder lacks says what the case knows of it with the source of each fact (the court\'s Document List, a message that gives that number as "Document Number", or a PDF attached to a message under the court\'s file name for this case), and for an attachment the file name to read the copy by, that the paper must be downloaded and added, and says plainly when nothing is known; case-status counts the missing numbers it knows something of',
 	static function () use ( $missing_case, $missing_run ) {
 		if ( ! $missing_case ) {
 			return 'The case could not be made.';
@@ -129,9 +140,28 @@ $check(
 		if ( 'Paper 1' !== $cites[0]['title'] || '' !== $cites[1]['cite'] || ! str_contains( $cites[1]['error'], 'NOTICE OF MOTION' ) || true !== $cites[1]['not_in_folder']['known'] || ! str_contains( $cites[2]['error'], 'nothing on file' ) ) {
 			return 'cite answers ' . substr( (string) wp_json_encode( $cites ), 0, 300 );
 		}
+		$copy = $missing_run( 'document', array( 'number' => 6 ) );
+		$say  = is_wp_error( $copy ) ? $copy->get_error_message() : 'no error: ' . wp_json_encode( $copy );
+		$held = is_wp_error( $copy ) ? ( $copy->get_error_data()['not_in_folder']['notices'][0] ?? array() ) : array();
+		foreach ( array( 'No paper numbered 6 is in this case\'s folder', 'a PDF attached to a message', 'Court papers', '2031-02-15', 'not the court\'s download', 'download it from the court and add it to the folder' ) as $part ) {
+			if ( ! str_contains( $say, $part ) ) {
+				return "The answer for a number only an attachment holds lacks \"{$part}\": {$say}";
+			}
+		}
+		if ( str_contains( $say, 'nothing on file' ) || 'attachment' !== ( $held['source'] ?? '' ) || '' === ( $held['copy'] ?? '' ) ) {
+			return "The answer for a number an attachment holds is: {$say}";
+		}
+		$read = $missing_run( 'document', array( 'file' => $held['copy'] ) );
+		if ( is_wp_error( $read ) || str_contains( (string) wp_json_encode( $read ), 'NYSCEF Doc. No. 6' ) ) {
+			return 'Reading the copy by its file name gives ' . ( is_wp_error( $read ) ? $read->get_error_message() : substr( (string) wp_json_encode( $read ), 0, 200 ) );
+		}
+		$cite = $missing_run( 'cite', array( 'numbers' => array( 6 ) ) )['cites'][0];
+		if ( '' !== $cite['cite'] || ! str_contains( $cite['error'], $held['copy'] ) ) {
+			return 'cite answers ' . substr( (string) wp_json_encode( $cite ), 0, 300 );
+		}
 		$status = $missing_run( 'case-status' );
 		$on     = $status['missing_on_file'] ?? array();
-		return array( 2, 3, 4 ) === $status['missing_numbers'] && 1 === $on['with_list_entry'] && 1 === $on['with_email_notice'] && array( 3, 4 ) === $on['known']
+		return array( 2, 3, 4, 6 ) === $status['missing_numbers'] && 1 === $on['with_list_entry'] && 1 === $on['with_email_notice'] && 1 === $on['with_attachment'] && array( 3, 4, 6 ) === $on['known']
 			? true
 			: 'case-status says ' . wp_json_encode( array_intersect_key( $status, array_flip( array( 'missing_numbers', 'missing_on_file' ) ) ) ) . '.';
 	}

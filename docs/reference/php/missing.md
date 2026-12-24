@@ -5,11 +5,15 @@ _Generated from the code by `node bin/docs.mjs`. To change this page, change the
 What a case knows of a paper it does not hold.
 
 A document number can be missing from the folder and still be named by the
-court's Document List (includes/list.php) or by a message in the case's
-mail that gives it as "Document Number: N". Both are reported as what they
-are, with their source, and never as the paper itself. A message counts
-only when it names the number on a line of its own with that label; its
-other facts are taken only from lines with their own labels.
+court's Document List (includes/list.php), by a message in the case's
+mail that gives it as "Document Number: N", or by a PDF attached to such a
+message that keeps the name the court's system gave the download. All are
+reported as what they are, with their source, and never as the paper
+itself. A message counts only when it names the number on a line of its
+own with that label; its other facts are taken only from lines with their
+own labels. An attachment counts only when its name gives the number and
+this case's number, and is offered as a copy to read by its file name: it
+is not the court's download and is never cited as the paper.
 
 ## Constants
 
@@ -29,10 +33,13 @@ What a person is told about how to get a paper the folder lacks.
 function lexbunker_missing_notices( int $case_id ): array
 ```
 
-The messages of a case that name document numbers, by number.
+The messages of a case that name document numbers, by number: those that
+give "Document Number: N" (source `email`) and those with a PDF attached
+under a court-given name for this case (source `attachment`, with the
+attachment's `name` and the `copy` to pass as `file` to read it).
 
 - `int $case_id`: The case.
-- Returns `array<int|string, list<array{source: string, file: string, date: string, subject: string, from: string, title: string, motion: string, relief: string, return_date: string}>>`
+- Returns `array<int|string, list<array{source: string, file: string, date: string, subject: string, from: string, title: string, motion: string, relief: string, return_date: string, name?: string, copy?: string}>>`
 
 ### lexbunker_missing_facts()
 
@@ -57,5 +64,5 @@ Of the numbers missing from the folder, how many the case knows something of.
 
 - `int $case_id`: The case.
 - `array<int|string> $missing`: The missing numbers.
-- Returns `array{with_list_entry: int, with_email_notice: int, known: array<int|string>}`
+- Returns `array{with_list_entry: int, with_email_notice: int, with_attachment: int, known: array<int|string>}`
 

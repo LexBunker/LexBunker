@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Asking for a paper number the folder lacks no longer says the case has nothing on file when a PDF attached to one of its messages carries the court's file name for that number and this case's number. The answer names the message, says the PDF is a copy that came with it and not the court's download, gives the `file` to read it by, and still says the paper itself must be downloaded and added. `missing_on_file` in case-status counts these numbers too.
+
 ## 0.2.4
 
 - A message whose adding ended early, while a PDF that came with it was read or before its words were written, was held with neither and never added again. It is now held only once its words are written: until then a search offers it, an update takes it for new, and adding it again finishes it on the paper it has, with no second paper for a PDF already read. A message begun less than five minutes ago is left to the request that began it. Messages left this way by earlier versions are mended the same way.

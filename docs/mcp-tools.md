@@ -12,7 +12,7 @@ The papers of a court case kept on this site, and the mail a person chose to add
 
 ## lexbunker-case-status
 
-Where a case stands: how many papers are on file, the first and last filing, the last order, document numbers missing from the folder (`missing_on_file` says how many of them the case still knows something of, from the court's Document List or a message in its mail: ask the document or cite tool for those), pages nothing could read, and how many mail messages have been added to the case. Start here. On a site that holds several cases, leave `case` out and the answer is the cases themselves, each with its name and how many papers it has.
+Where a case stands: how many papers are on file, the first and last filing, the last order, document numbers missing from the folder (`missing_on_file` says how many of them the case still knows something of, from the court's Document List, a message in its mail, or a PDF attached to one: ask the document or cite tool for those), pages nothing could read, and how many mail messages have been added to the case. Start here. On a site that holds several cases, leave `case` out and the answer is the cases themselves, each with its name and how many papers it has.
 
 Known to WordPress as the ability `lexbunker/case-status` ("Case status").
 
@@ -123,7 +123,7 @@ Answered by `lexbunker_tool_search()`.
 
 ## lexbunker-document
 
-One page of one paper, word for word, with how many pages the paper has. read_by says whose words are quoted: text is the court's own, ocr is OCR's reading of a scan, edited is a person's correction of that reading, none means the page was not read. The transcript of a hearing is found by its day with the timeline tool; on a page of one that reads by line, `transcript` gives the page's own number and how to cite it by page and line. For a number the folder does not hold, the answer is an error that says what the case still knows of it (the court's Document List, or a message in the mail that names it, each with its source) and that the paper must be downloaded from the court and added to the folder.
+One page of one paper, word for word, with how many pages the paper has. read_by says whose words are quoted: text is the court's own, ocr is OCR's reading of a scan, edited is a person's correction of that reading, none means the page was not read. The transcript of a hearing is found by its day with the timeline tool; on a page of one that reads by line, `transcript` gives the page's own number and how to cite it by page and line. For a number the folder does not hold, the answer is an error that says what the case still knows of it (the court's Document List, a message in the mail that names it, or a PDF attached to one, each with its source) and that the paper must be downloaded from the court and added to the folder.
 
 Known to WordPress as the ability `lexbunker/document` ("Document").
 
@@ -191,7 +191,7 @@ Answered by `lexbunker_tool_timeline()`.
 
 ## lexbunker-cite
 
-The citation for papers, written the way the court writes it; a mail message, named by its `file`, is cited by who it is from and to, its day and its subject. A passage of a transcript is cited by page and line: give the PDF `page` and the `line` (and `last_line`), and `transcript` is "Tr. 12:7-15", to the number the reporter printed on the page. For a number the folder does not hold, the entry has an empty `cite` and an `error` (and `not_in_folder`) saying what the case still knows of it, from the court's Document List or a message in the mail, each marked with its source.
+The citation for papers, written the way the court writes it; a mail message, named by its `file`, is cited by who it is from and to, its day and its subject. A passage of a transcript is cited by page and line: give the PDF `page` and the `line` (and `last_line`), and `transcript` is "Tr. 12:7-15", to the number the reporter printed on the page. For a number the folder does not hold, the entry has an empty `cite` and an `error` (and `not_in_folder`) saying what the case still knows of it, from the court's Document List, a message in the mail, or a PDF attached to one (a copy to read by its file name, never the paper itself), each marked with its source.
 
 Known to WordPress as the ability `lexbunker/cite` ("Cite").
 
