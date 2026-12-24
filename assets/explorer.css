@@ -1089,7 +1089,7 @@ body {
 	flex: 0 1 auto;
 	flex-direction: column;
 	min-height: 0;
-	margin: calc(-1 * var(--lexbunker-ring-room));
+	margin: calc(-1 * var(--lexbunker-ring-room)) calc(-1 * var(--lexbunker-ring-room)) 0;
 	padding: var(--lexbunker-ring-room);
 	overflow-y: auto;
 	scroll-padding: var(--lexbunker-ring-room);
@@ -1097,6 +1097,7 @@ body {
 
 .lexbunker-mail > .lexbunker-dialog-row {
 	padding-top: var(--lexbunker-gap);
+	border-top: 1px solid var(--lexbunker-rule);
 }
 
 .lexbunker-mail-body > .lexbunker-found {
