@@ -19,7 +19,7 @@ declare( strict_types = 1 );
 
 defined( 'ABSPATH' ) || exit;
 
-/** Orders the tool answers with at most, and as many untied notices. */
+/** Orders the tool answers with at most; untied notices, the notices of one order and the papers of service after one notice are each cut at as many. */
 const LEXBUNKER_ORDERS_LIMIT = 200;
 
 /** NYSCEF's document type for a notice of entry, matched as the first whole words of a paper's type. */
@@ -75,8 +75,9 @@ function lexbunker_order_tools( array $case ): array {
  * number on the court's list, and `received`, the latest day it gives, or
  * `folder` with `missing`, how many document numbers below the folder's
  * highest it lacks, and `highest`, each with `say`, a sentence saying the
- * same; and `more`, true when there were more orders or untied notices than
- * were returned. A paper in the folder is as lexbunker_tool_row() gives it,
+ * same; and `more`, true when there were more orders, untied notices, notices
+ * of one order or papers of service after one notice than were returned,
+ * each list being cut at the same limit. A paper in the folder is as lexbunker_tool_row() gives it,
  * with `filer` and `in_folder` true; one the list names that the folder
  * lacks has an empty `cite`, `received` in place of `filed`, `in_folder`
  * false, `source`, and `say`. In a federal case `notices` and `untied` are
@@ -101,14 +102,30 @@ function lexbunker_tool_orders( $input ) {
 		$service  = array_filter( $entries, static fn ( array $entry ): bool => $kept( $entry ) && null !== $entry['motion'] && lexbunker_type_begins( $entry['title'], LEXBUNKER_SERVICE_TYPES ) );
 		$entered  = array_filter( $entries, static fn ( array $entry ): bool => $kept( $entry ) && lexbunker_type_begins( $entry['title'], LEXBUNKER_NOTICE_OF_ENTRY_TYPES ) );
 		$by_order = array();
+		// Rows are made only for what is returned, and each list inside one is cut at the same limit, so a case of any size answers in bounded room.
+		$shown = array_fill_keys( array_map( 'strval', array_column( array_slice( $orders, 0, LEXBUNKER_ORDERS_LIMIT ), 'number' ) ), true );
+		$cut   = false;
+		$row   = static function ( array $notice ) use ( $case, $service, &$cut ): array {
+			$after = lexbunker_service_after( $case, $notice, $service );
+			$cut   = $cut || count( $after ) > LEXBUNKER_ORDERS_LIMIT;
+			return lexbunker_order_row( $case, $notice ) + array( 'service_after' => array_slice( $after, 0, LEXBUNKER_ORDERS_LIMIT ) );
+		};
 		foreach ( $entered as $notice ) {
-			$row   = lexbunker_order_row( $case, $notice ) + array( 'service_after' => lexbunker_service_after( $case, $notice, $service ) );
 			$order = lexbunker_notice_order( $notice, $orders );
 			if ( null === $order ) {
-				$untied[] = $row;
+				// Past the limit a notice is only counted, for `more`.
+				$untied[] = count( $untied ) < LEXBUNKER_ORDERS_LIMIT ? $row( $notice ) : array();
 				continue;
 			}
-			$by_order[ (string) $order ][] = array( 'tied_by' => 'motion' ) + $row;
+			$tied = count( $by_order[ (string) $order ] ?? array() );
+			if ( ! isset( $shown[ (string) $order ] ) ) {
+				continue;
+			}
+			if ( $tied >= LEXBUNKER_ORDERS_LIMIT ) {
+				$cut = true;
+				continue;
+			}
+			$by_order[ (string) $order ][] = array( 'tied_by' => 'motion' ) + $row( $notice );
 		}
 	}
 	$answer              = array(
@@ -122,7 +139,7 @@ function lexbunker_tool_orders( $input ) {
 		'untied' => $federal ? null : array_slice( $untied, 0, LEXBUNKER_ORDERS_LIMIT ),
 	);
 	$answer['looked_in'] = lexbunker_orders_looked_in( $case, $entries, $listed );
-	$answer['more']      = count( $orders ) > LEXBUNKER_ORDERS_LIMIT || count( $untied ) > LEXBUNKER_ORDERS_LIMIT;
+	$answer['more']      = count( $orders ) > LEXBUNKER_ORDERS_LIMIT || count( $untied ) > LEXBUNKER_ORDERS_LIMIT || ( $cut ?? false );
 	return $answer;
 }
 
@@ -155,7 +172,8 @@ function lexbunker_order_entries( array $papers, array $listed ): array {
 			'number' => $paper['number'],
 			'title'  => (string) ( $row ? ( $row['title'] ?? '' ) : $paper['title'] ),
 			'day'    => (string) $paper['filed'],
-			'motion' => $motion( $row ? ( $row['motion'] ?? 0 ) : $paper['motion'] ),
+			// The motion is the current list's alone: one a paper kept from a list since removed ties nothing.
+			'motion' => $motion( $row['motion'] ?? 0 ),
 			'status' => (string) ( $row['status'] ?? '' ),
 			'filer'  => (string) ( $row ? ( $row['filer'] ?? '' ) : $paper['filer'] ),
 			'paper'  => $paper,
@@ -240,7 +258,8 @@ function lexbunker_service_after( array $case, array $notice, array $service ): 
 		return array();
 	}
 	$after = array_filter( $service, static fn ( array $paper ): bool => $paper['motion'] === $notice['motion'] && '' !== $paper['day'] && $paper['day'] >= $notice['day'] );
-	return array_values( array_map( static fn ( array $paper ): array => lexbunker_order_row( $case, $paper ), $after ) );
+	// One past the limit is kept, so the caller can tell that some were left out.
+	return array_map( static fn ( array $paper ): array => lexbunker_order_row( $case, $paper ), array_slice( array_values( $after ), 0, LEXBUNKER_ORDERS_LIMIT + 1 ) );
 }
 
 /**

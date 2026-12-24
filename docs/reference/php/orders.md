@@ -22,7 +22,7 @@ days filed are the only days it gives.
 const LEXBUNKER_ORDERS_LIMIT = 200;
 ```
 
-Orders the tool answers with at most, and as many untied notices.
+Orders the tool answers with at most; untied notices, the notices of one order and the papers of service after one notice are each cut at as many.
 
 ### LEXBUNKER_NOTICE_OF_ENTRY_TYPES
 
@@ -97,8 +97,9 @@ order with no notice rests on: `source` `list` with `runs_to`, the highest
 number on the court's list, and `received`, the latest day it gives, or
 `folder` with `missing`, how many document numbers below the folder's
 highest it lacks, and `highest`, each with `say`, a sentence saying the
-same; and `more`, true when there were more orders or untied notices than
-were returned. A paper in the folder is as lexbunker_tool_row() gives it,
+same; and `more`, true when there were more orders, untied notices, notices
+of one order or papers of service after one notice than were returned,
+each list being cut at the same limit. A paper in the folder is as lexbunker_tool_row() gives it,
 with `filer` and `in_folder` true; one the list names that the folder
 lacks has an empty `cite`, `received` in place of `filed`, `in_folder`
 false, `source`, and `say`. In a federal case `notices` and `untied` are
