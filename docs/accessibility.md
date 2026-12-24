@@ -84,7 +84,7 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 | 2.3.3 | Animation from Interactions | AAA | Met | Motion is off under prefers-reduced-motion. |
 | 2.4.1 | Bypass Blocks | A | Met | A 'Skip to the papers' link comes first; landmarks header, main, search. |
 | 2.4.2 | Page Titled | A | Met | The page has a title. |
-| 2.4.3 | Focus Order | A | Met | bin/a11y-check.mjs: in 7 states no Tab stop has a tabindex above 0 and the stops in source order never go back up and to the left, and after the folder chooser, the Connect dialog and the Mail dialog close, focus is on the button that opened them. The words pane's close is not checked for where focus returns. |
+| 2.4.3 | Focus Order | A | Met | bin/a11y-check.mjs: in 7 states no Tab stop has a tabindex above 0 and the stops in source order never go back up and to the left (a stop scrolled out of a box that scrolls is placed at that box's edge when the stop it is compared with is outside the box), and after the folder chooser, the Connect dialog and the Mail dialog close, focus is on the button that opened them. The words pane's close is not checked for where focus returns. |
 | 2.4.4 | Link Purpose (In Context) | A | Met | bin/a11y-check.mjs: every link seen in 7 states has a name (axe link-name), none is a bare "here" or "more", and links of one name go to one place. |
 | 2.4.5 | Multiple Ways | AA | Not applicable | One screen, not a set of pages. |
 | 2.4.6 | Headings and Labels | AA | Met | One h1 (the case), h2 on every dialog, labelled controls. |

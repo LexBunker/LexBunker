@@ -118,10 +118,22 @@ const sampleScreen = ( SAME_LINE ) => {
 	// Tab order: no positive tabindex, and the stops in source order lie in reading order too.
 	const stops = scoped.filter( ( node ) => node.matches( 'a[href], button, input, select, textarea, [tabindex]' ) && node.tabIndex >= 0 && ! node.disabled );
 	const positive = stops.filter( ( node ) => node.tabIndex > 0 ).map( named );
+	// Two stops in one box that scrolls are compared where they lie, scrolled out or not. A stop scrolled out of a box that the other stop is not in is met at that box's edge, where the box is, and not where it would lie were the box as tall as what it holds: its place is kept within each such box.
+	const placed = ( node, other ) => {
+		const box = node.getBoundingClientRect();
+		let top = box.top;
+		for ( let up = node.parentElement; up && up !== document.body && ! up.contains( other ); up = up.parentElement ) {
+			if ( /(auto|scroll|hidden)/.test( getComputedStyle( up ).overflowY ) ) {
+				const edge = up.getBoundingClientRect();
+				top = Math.min( Math.max( top, edge.top ), edge.bottom );
+			}
+		}
+		return { top, left: box.left, right: box.right };
+	};
 	const backwards = [];
 	for ( let i = 1; i < stops.length; i++ ) {
-		const a = stops[ i - 1 ].getBoundingClientRect();
-		const b = stops[ i ].getBoundingClientRect();
+		const a = placed( stops[ i - 1 ], stops[ i ] );
+		const b = placed( stops[ i ], stops[ i - 1 ] );
 		if ( b.top < a.top - SAME_LINE && b.left < a.right - SAME_LINE ) {
 			backwards.push( `"${ named( stops[ i ] ).slice( 0, 25 ) }" (${ Math.round( b.left ) },${ Math.round( b.top ) }) after "${ named( stops[ i - 1 ] ).slice( 0, 25 ) }" (${ Math.round( a.left ) },${ Math.round( a.top ) })` );
 		}
