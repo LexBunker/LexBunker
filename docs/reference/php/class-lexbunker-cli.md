@@ -120,9 +120,15 @@ name. `read` says how a paper's pages were read: `text` is the court's
 own text, `ocr` a scan read by OCR, `edited` a scan a person corrected,
 `none` a paper with a page nothing has read. A paper whose file has left
 the folder is not listed; `status` counts those as files not found.
+`kind` is what the paper is, where the court's type for it is one of a
+fixed list, and `kind_source` where that came from: `list` (the court's
+Document List), `name` (the name of the court's download), `pages` (a
+transcript, told by its pages) or `person` (set with `wp lexbunker kind`
+or at the screen). A paper with neither has a type that is none of the
+kinds.
 
 - `array $args`: The case, when given.
-- `array $assoc_args`: The format.
+- `array $assoc_args`: The kinds and the format.
 
 ### Lexbunker_CLI::search()
 

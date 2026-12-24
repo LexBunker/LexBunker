@@ -282,6 +282,7 @@ Permission: `lexbunker_can_read()`. Who may read a case: someone signed in who c
 | --- | --- | --- | --- | --- | --- |
 | `case` | integer | request | yes |  | The case, by id. |
 | `q` | string | request |  |  | Words to find. With none, the answer is the case's papers. |
+| `paper_kind` | string | request |  |  | Only papers of this kind, or of these with commas between them (`LEXBUNKER_KINDS`); a kind there is none of is refused. With none, papers of every kind and of no kind. |
 
 Answered by `lexbunker_route_papers()`.
 

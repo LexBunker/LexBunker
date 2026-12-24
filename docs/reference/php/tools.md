@@ -255,14 +255,16 @@ function lexbunker_search_scope( array $case, array $papers, array $input )
 ```
 
 The papers a search looks in, of all a case holds: those of the kinds
-asked for, dated within the days asked for, or the one paper named. A
+asked for (`kind` is where to look, `paper_kind` what a paper is, as
+includes/kind.php reads it), dated within the days asked for, or the one
+paper named. A
 paper is dated by the day it was filed, a message by the day it was sent,
 and a PDF that came with a message by that message's day. A paper with no
 day is outside any span of days, and is counted in `undated`.
 
 - `array $case`: The case, as lexbunker_case_row() gives it.
 - `array<int, array> $papers`: The case's papers, by id.
-- `array $input`: The tool's input: `kind`, `from`, `to`, and `number` or `file`.
+- `array $input`: The tool's input: `kind`, `paper_kind`, `from`, `to`, and `number` or `file`.
 - Returns `array{papers: array<int, array>, kinds: list<string>, undated: int|null, one: bool}|WP_Error`: `kinds` is the kinds looked in; `undated` is null when no days were asked for; `one` is whether one paper was named.
 
 ### lexbunker_tool_search()
@@ -278,7 +280,7 @@ them as one phrase ranked first, then one that holds them close together,
 then one that holds them anywhere.
 
 The search looks in every paper of the case, or only in those its filters
-leave (lexbunker_search_scope()): `kind`, `from` and `to`, and `number` or
+leave (lexbunker_search_scope()): `kind`, `paper_kind`, `from` and `to`, and `number` or
 `file` for one paper.
 
 The answer holds `titles`, the papers looked in whose title holds the
@@ -311,7 +313,7 @@ found. A passage of a mail message is cited as the message is, with
 with a message has `attached_to`, how that message is cited
 (lexbunker_tool_mail()).
 
-- `mixed $input`: The tool's input: `query`; `limit`, `offset` and `per_paper`; `papers_limit` and `papers_offset`; `kind`, `from`, `to`, and `number` or `file`; and `case` when the site holds more than one.
+- `mixed $input`: The tool's input: `query`; `limit`, `offset` and `per_paper`; `papers_limit` and `papers_offset`; `kind`, `paper_kind`, `from`, `to`, and `number` or `file`; and `case` when the site holds more than one.
 - Returns `array|WP_Error`
 
 ### lexbunker_passage()
@@ -396,7 +398,10 @@ writes no day leaves the day its file is named for, lexbunker_keep_transcript())
 and one found in more than one paper `also`, how each of the others is cited;
 and `more`, true when the span holds more than were returned.
 
-- `mixed $input`: The tool's input: `from` and `to`, each a day or left out, and `case` when the site holds more than one.
+With `paper_kind` the rows are only of papers of those kinds
+(includes/kind.php), so there is no mail among them.
+
+- `mixed $input`: The tool's input: `from` and `to`, each a day or left out, `paper_kind`, and `case` when the site holds more than one.
 - Returns `array|WP_Error`
 
 ### lexbunker_hearings()
@@ -446,14 +451,16 @@ function lexbunker_tool_row( array $case, array $paper ): array
 
 A paper as a tool answer lists it: its `cite` (the file's name for a paper
 with no number), `number`, `title`, `filed` date, the `motion` it is under
-or null, and how many `pages` it has. A mail message is cited by who it
+or null, and how many `pages` it has. A paper that has a kind has
+`paper_kind` and `kind_source` (lexbunker_paper_kind()); one a person said
+is no kind has `kind_source` alone. A mail message is cited by who it
 is from and to, titled by its subject and dated by the day it was sent,
 and has `file` besides; a PDF that came with one has `attached_to`
 (lexbunker_tool_mail()).
 
 - `array $case`: The case, as lexbunker_case_row() gives it.
 - `array $paper`: The paper, as lexbunker_paper_row() gives it.
-- Returns `array{cite: string, number: int|string|null, title: string, filed: string, motion: int|null, pages: int, file?: string, attached_to?: string}`
+- Returns `array{cite: string, number: int|string|null, title: string, filed: string, motion: int|null, pages: int, paper_kind?: string, kind_source?: string, file?: string, attached_to?: string}`
 
 ### lexbunker_tool_cite_of()
 

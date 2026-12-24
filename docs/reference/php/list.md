@@ -11,7 +11,7 @@ says on the list's own file; here it is laid over the papers.
 ### lexbunker_court_list()
 
 ```php
-function lexbunker_court_list( int $case_id ): array
+function lexbunker_court_list( int $case_id, ?array $ids = null ): array
 ```
 
 The court's list for a case, as the import kept it on the list's own file:
@@ -21,6 +21,7 @@ is not the court's; a list whose file has left the folder is no longer
 the folder's.
 
 - `int $case_id`: The case.
+- `list<int>|null $ids`: Every paper of the case, when the caller holds them with their meta already fetched: the list's file is then found among them and the site is asked nothing.
 - Returns `array<int, array{title: string, filed: string, motion: int, filer: string, status: string, note: string}>`
 
 ### lexbunker_case_has_list()

@@ -398,24 +398,32 @@ name. `read` says how a paper's pages were read: `text` is the court's
 own text, `ocr` a scan read by OCR, `edited` a scan a person corrected,
 `none` a paper with a page nothing has read. A paper whose file has left
 the folder is not listed; `status` counts those as files not found.
+`kind` is what the paper is, where the court's type for it is one of a
+fixed list, and `kind_source` where that came from: `list` (the court's
+Document List), `name` (the name of the court's download), `pages` (a
+transcript, told by its pages) or `person` (set with `wp lexbunker kind`
+or at the screen). A paper with neither has a type that is none of the
+kinds.
 
 ```
-wp lexbunker papers [<case>] [--format=<format>]
+wp lexbunker papers [<case>] [--kind=<kind>] [--format=<format>]
 ```
 
 | Option | What it is | Default | One of |
 | --- | --- | --- | --- |
 | `[<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case. |  |  |
+| `[--kind=<kind>]` | Only papers of this kind, or of these with commas between them: order, proposed-order, order-to-show-cause, proposed-order-to-show-cause, notice-of-entry, service, net-worth, trial-exhibit-list, trial-witness-list, trial-stipulated-facts, trial-minutes, transcript. |  |  |
 | `[--format=<format>]` | How to print the papers. | `table` | `table`, `json`, `csv`, `yaml`, `count` |
 
 ```
 $ wp lexbunker papers "Jane Q Roe v. John Q Public"
-+--------+------------+------------------+-------+------+
-| number | filed      | title            | pages | read |
-+--------+------------+------------------+-------+------+
-| 1      | 2024-01-06 | SUMMONS          | 1     | text |
-| 2      | 2024-02-01 | NOTICE OF MOTION | 1     | text |
-+--------+------------+------------------+-------+------+
++--------+------------+------------------+-------+------+-------+-------------+
+| number | filed      | title            | pages | read | kind  | kind_source |
++--------+------------+------------------+-------+------+-------+-------------+
+| 1      | 2024-01-06 | SUMMONS          | 1     | text |       |             |
+| 2      | 2024-02-01 | NOTICE OF MOTION | 1     | text |       |             |
+| 5      | 2024-05-20 | ORDER            | 2     | text | order | name        |
++--------+------------+------------------+-------+------+-------+-------------+
 ```
 
 ## wp lexbunker reads

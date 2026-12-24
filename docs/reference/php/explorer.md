@@ -176,7 +176,7 @@ the folder holds. Asked for the list by someone who may read the folder, it
 also queues the papers an older reader read to be read again
 (lexbunker_queue_old_readers()), so they show as waiting.
 
-- `WP_REST_Request $request`: The request, with the `case` and, to search it, `q`.
+- `WP_REST_Request $request`: The request, with the `case`; to search it, `q`; and to keep to papers of some kinds, `paper_kind`.
 
 ### lexbunker_route_file()
 

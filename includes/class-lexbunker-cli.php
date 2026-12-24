@@ -245,11 +245,20 @@ class Lexbunker_CLI {
 	 * own text, `ocr` a scan read by OCR, `edited` a scan a person corrected,
 	 * `none` a paper with a page nothing has read. A paper whose file has left
 	 * the folder is not listed; `status` counts those as files not found.
+	 * `kind` is what the paper is, where the court's type for it is one of a
+	 * fixed list, and `kind_source` where that came from: `list` (the court's
+	 * Document List), `name` (the name of the court's download), `pages` (a
+	 * transcript, told by its pages) or `person` (set with `wp lexbunker kind`
+	 * or at the screen). A paper with neither has a type that is none of the
+	 * kinds.
 	 *
 	 * ## OPTIONS
 	 *
 	 * [<case>]
 	 * : The case: its name, case number, slug or id. Not needed when the site holds one case.
+	 *
+	 * [--kind=<kind>]
+	 * : Only papers of this kind, or of these with commas between them: order, proposed-order, order-to-show-cause, proposed-order-to-show-cause, notice-of-entry, service, net-worth, trial-exhibit-list, trial-witness-list, trial-stipulated-facts, trial-minutes, transcript.
 	 *
 	 * [--format=<format>]
 	 * : How to print the papers.
@@ -266,23 +275,26 @@ class Lexbunker_CLI {
 	 * ## EXAMPLES
 	 *
 	 *     $ wp lexbunker papers "Jane Q Roe v. John Q Public"
-	 *     +--------+------------+------------------+-------+------+
-	 *     | number | filed      | title            | pages | read |
-	 *     +--------+------------+------------------+-------+------+
-	 *     | 1      | 2024-01-06 | SUMMONS          | 1     | text |
-	 *     | 2      | 2024-02-01 | NOTICE OF MOTION | 1     | text |
-	 *     +--------+------------+------------------+-------+------+
+	 *     +--------+------------+------------------+-------+------+-------+-------------+
+	 *     | number | filed      | title            | pages | read | kind  | kind_source |
+	 *     +--------+------------+------------------+-------+------+-------+-------------+
+	 *     | 1      | 2024-01-06 | SUMMONS          | 1     | text |       |             |
+	 *     | 2      | 2024-02-01 | NOTICE OF MOTION | 1     | text |       |             |
+	 *     | 5      | 2024-05-20 | ORDER            | 2     | text | order | name        |
+	 *     +--------+------------+------------------+-------+------+-------+-------------+
 	 *
 	 * @param array $args       The case, when given.
-	 * @param array $assoc_args The format.
+	 * @param array $assoc_args The kinds and the format.
 	 */
 	public function papers( array $args, array $assoc_args ): void {
-		$case = self::answer( lexbunker_tool_case( array( 'case' => $args[0] ?? '' ) ) );
-		$rows = array_map(
-			static fn ( array $paper ): array => $paper + array( 'read' => lexbunker_read_by( $paper ) ),
-			lexbunker_papers( $case['id'] )
+		$case  = self::answer( lexbunker_tool_case( array( 'case' => $args[0] ?? '' ) ) );
+		$kinds = self::answer( lexbunker_kinds_asked( $assoc_args['kind'] ?? '', '--kind' ) );
+		$rows  = array_map(
+			// A row's own `kind` is what the reader made of the file; the column is what the paper is.
+			static fn ( array $paper ): array => array( 'kind' => $paper['paper_kind'] ) + $paper + array( 'read' => lexbunker_read_by( $paper ) ),
+			array_values( lexbunker_of_kinds( lexbunker_papers( $case['id'] ), $kinds ) )
 		);
-		WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array( 'number', 'filed', 'title', 'pages', 'read' ) );
+		WP_CLI\Utils\format_items( $assoc_args['format'] ?? 'table', $rows, array( 'number', 'filed', 'title', 'pages', 'read', 'kind', 'kind_source' ) );
 	}
 
 	/**

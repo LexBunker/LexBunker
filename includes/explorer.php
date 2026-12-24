@@ -142,15 +142,20 @@ function lexbunker_register_routes(): void {
 			'permission_callback' => 'lexbunker_can_read',
 			'callback'            => 'lexbunker_route_papers',
 			'args'                => array(
-				'case' => array(
+				'case'       => array(
 					'type'        => 'integer',
 					'required'    => true,
 					'description' => 'The case, by id.',
 				),
-				'q'    => array(
+				'q'          => array(
 					'type'        => 'string',
 					'default'     => '',
 					'description' => 'Words to find. With none, the answer is the case\'s papers.',
+				),
+				'paper_kind' => array(
+					'type'        => 'string',
+					'default'     => '',
+					'description' => 'Only papers of this kind, or of these with commas between them (`LEXBUNKER_KINDS`); a kind there is none of is refused. With none, papers of every kind and of no kind.',
 				),
 			),
 		)
@@ -259,13 +264,14 @@ function lexbunker_route_read( WP_REST_Request $request ) {
 		return $tally;
 	}
 	$court = (string) get_term_meta( $tally['case'], 'court', true );
+	$given = lexbunker_kind_given( $tally['case'] );
 	return array(
 		'total'  => $tally['total'],
 		'left'   => $tally['left'],
 		'listed' => $tally['listed'],
 		'court'  => $court,
 		'number' => (string) get_term_meta( $tally['case'], 'number', true ),
-		'papers' => array_map( static fn ( int $id ): array => lexbunker_paper_row( $id, $court ), $tally['read'] ),
+		'papers' => array_map( static fn ( int $id ): array => lexbunker_paper_row( $id, $court, $given ), $tally['read'] ),
 	);
 }
 
@@ -277,7 +283,7 @@ function lexbunker_route_read( WP_REST_Request $request ) {
  * also queues the papers an older reader read to be read again
  * (lexbunker_queue_old_readers()), so they show as waiting.
  *
- * @param WP_REST_Request $request The request, with the `case` and, to search it, `q`.
+ * @param WP_REST_Request $request The request, with the `case`; to search it, `q`; and to keep to papers of some kinds, `paper_kind`.
  */
 function lexbunker_route_papers( WP_REST_Request $request ) {
 	$case = lexbunker_find_case( (string) $request['case'] );
@@ -285,19 +291,24 @@ function lexbunker_route_papers( WP_REST_Request $request ) {
 		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$words = trim( (string) $request['q'] );
+	$kinds = lexbunker_kinds_asked( (string) $request['paper_kind'] );
+	if ( is_wp_error( $kinds ) ) {
+		return $kinds;
+	}
 	if ( '' === $words ) {
 		// The case is open on a screen that reads what waits: papers an older reader read wait to be read again, so the screen starts it without anyone asking.
 		if ( lexbunker_can_import() ) {
 			lexbunker_queue_old_readers( $case['id'] );
 		}
-		return array( 'papers' => lexbunker_papers( $case['id'], true ) );
+		return array( 'papers' => array_values( lexbunker_of_kinds( lexbunker_papers( $case['id'], true ), $kinds ) ) );
 	}
 	return lexbunker_tool_search(
 		array(
-			'case'      => (string) $case['id'],
-			'query'     => $words,
+			'case'       => (string) $case['id'],
+			'query'      => $words,
+			'paper_kind' => implode( ',', $kinds ),
 			// The list shows the best pages and asks for no more, so they are the best of the whole case, however many are of one paper.
-			'per_paper' => 0,
+			'per_paper'  => 0,
 		)
 	);
 }

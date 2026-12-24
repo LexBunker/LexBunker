@@ -629,7 +629,9 @@ function lexbunker_papers( int $case_id, bool $gone = false ): array {
 	$ids = lexbunker_paper_ids( $case_id );
 	_prime_post_caches( $ids, false, true );
 	$court = (string) get_term_meta( $case_id, 'court', true );
-	$rows  = array_map( static fn ( int $id ): array => lexbunker_paper_row( $id, $court ), $ids );
+	// What the kinds are read from is fetched once, not for each paper.
+	$given = lexbunker_kind_given( $case_id, $ids );
+	$rows  = array_map( static fn ( int $id ): array => lexbunker_paper_row( $id, $court, $given ), $ids );
 	if ( ! $gone ) {
 		$rows = array_values( array_filter( $rows, static fn ( array $row ): bool => ! $row['gone'] ) );
 	}
@@ -671,7 +673,10 @@ function lexbunker_papers( int $case_id, bool $gone = false ): array {
  * is `transcript` for a court reporter's transcript and empty for any other
  * paper, `hearing` the day a transcript's hearing was held, and `dated`
  * where that day was read: `cover`, or `name` for a cover that writes no day
- * and a file named for one.
+ * and a file named for one. `paper_kind` is what the paper is, from the
+ * fixed list in includes/kind.php, and `kind_source` where that came from
+ * (lexbunker_paper_kind()); both are empty for a paper nothing gives a kind.
+ * `kind` is not that: it is only what the reader made of the file.
  *
  * A mail message (`kind` is `mail`) has no document number and is dated by
  * the day it was sent; `mail` is what it says of itself
@@ -682,9 +687,10 @@ function lexbunker_papers( int $case_id, bool $gone = false ): array {
  *
  * @param int         $id    The paper.
  * @param string|null $court The court of its case, when the caller knows it; looked up otherwise.
- * @return array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, again: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}
+ * @param array|null  $given What its case gives its papers' kinds (lexbunker_kind_given()), when the caller has it; looked up otherwise.
+ * @return array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, paper_kind: string, kind_source: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, again: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}
  */
-function lexbunker_paper_row( int $id, ?string $court = null ): array {
+function lexbunker_paper_row( int $id, ?string $court = null, ?array $given = null ): array {
 	$kind   = (string) get_post_meta( $id, '_lexbunker_kind', true );
 	$of     = (int) get_post_meta( $id, '_lexbunker_mail_of', true );
 	$mail   = LEXBUNKER_KIND_MAIL === $kind ? lexbunker_mail_envelope( $id ) : null;
@@ -696,33 +702,47 @@ function lexbunker_paper_row( int $id, ?string $court = null ): array {
 	$wait   = (bool) get_post_meta( $id, '_lexbunker_waiting', true );
 	$gone   = (bool) get_post_meta( $id, '_lexbunker_gone', true );
 	$heard  = (string) get_post_meta( $id, '_lexbunker_hearing', true );
-	return array(
-		'id'      => $id,
+	$named  = array(
 		'number'  => $number,
-		'cite'    => null === $number ? '' : lexbunker_cite( $court ?? lexbunker_paper_court( $id ), $number ),
-		// As the court wrote it: WordPress's own reading of a title sets its dashes and quotes as typography, which is not what the file or the list says.
-		'title'   => (string) get_post( $id )->post_title,
-		'filed'   => '' === $filed ? (string) get_post_meta( $id, '_lexbunker_received', true ) : $filed,
-		'motion'  => $motion > 0 ? $motion : null,
-		'filer'   => (string) get_post_meta( $id, '_lexbunker_filer', true ),
+		'file'    => basename( $path ),
 		'kind'    => $kind,
-		'hearing' => $heard,
-		'dated'   => '' === $heard ? '' : ( 'name' === get_post_meta( $id, '_lexbunker_heard_by', true ) ? 'name' : 'cover' ),
 		'mail'    => $mail,
 		'mail_of' => $of,
-		'pages'   => $pages,
-		'unread'  => (int) get_post_meta( $id, '_lexbunker_unread', true ),
-		'ocr'     => (int) get_post_meta( $id, '_lexbunker_ocr', true ),
-		'edited'  => (int) get_post_meta( $id, '_lexbunker_edited', true ),
-		'waiting' => $wait,
+	);
+	if ( null === $given && ! $mail && ! $of ) {
+		$cases = wp_get_object_terms( $id, LEXBUNKER_CASE, array( 'fields' => 'ids' ) );
+		$given = $cases && ! is_wp_error( $cases ) ? lexbunker_kind_given( (int) $cases[0] ) : null;
+	}
+	list( $paper_kind, $kind_source ) = $given ? lexbunker_paper_kind( $id, $named, $given ) : array( '', '' );
+	return array(
+		'id'          => $id,
+		'number'      => $number,
+		'cite'        => null === $number ? '' : lexbunker_cite( $court ?? lexbunker_paper_court( $id ), $number ),
+		// As the court wrote it: WordPress's own reading of a title sets its dashes and quotes as typography, which is not what the file or the list says.
+		'title'       => (string) get_post( $id )->post_title,
+		'filed'       => '' === $filed ? (string) get_post_meta( $id, '_lexbunker_received', true ) : $filed,
+		'motion'      => $motion > 0 ? $motion : null,
+		'filer'       => (string) get_post_meta( $id, '_lexbunker_filer', true ),
+		'kind'        => $kind,
+		'paper_kind'  => $paper_kind,
+		'kind_source' => $kind_source,
+		'hearing'     => $heard,
+		'dated'       => '' === $heard ? '' : ( 'name' === get_post_meta( $id, '_lexbunker_heard_by', true ) ? 'name' : 'cover' ),
+		'mail'        => $mail,
+		'mail_of'     => $of,
+		'pages'       => $pages,
+		'unread'      => (int) get_post_meta( $id, '_lexbunker_unread', true ),
+		'ocr'         => (int) get_post_meta( $id, '_lexbunker_ocr', true ),
+		'edited'      => (int) get_post_meta( $id, '_lexbunker_edited', true ),
+		'waiting'     => $wait,
 		// A paper never read has no pages yet, so only one read before can be waiting with pages.
-		'again'   => $wait && $pages > 0 && LEXBUNKER_READER !== (string) get_post_meta( $id, '_lexbunker_reader', true ),
-		'file'    => basename( $path ),
-		'gone'    => $gone,
-		'missing' => $gone || ! is_readable( $path ),
-		'failed'  => '' !== (string) get_post_meta( $id, '_lexbunker_failed', true ),
+		'again'       => $wait && $pages > 0 && LEXBUNKER_READER !== (string) get_post_meta( $id, '_lexbunker_reader', true ),
+		'file'        => basename( $path ),
+		'gone'        => $gone,
+		'missing'     => $gone || ! is_readable( $path ),
+		'failed'      => '' !== (string) get_post_meta( $id, '_lexbunker_failed', true ),
 		// Only a file that was read and gave no pages is opened to ask, so a list of whole papers opens none.
-		'not_pdf' => ! $mail && 0 === $pages && ! $wait && is_readable( $path ) && ! lexbunker_is_pdf( $path ),
+		'not_pdf'     => ! $mail && 0 === $pages && ! $wait && is_readable( $path ) && ! lexbunker_is_pdf( $path ),
 	);
 }
 

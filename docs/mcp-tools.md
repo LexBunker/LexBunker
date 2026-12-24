@@ -68,6 +68,7 @@ Known to WordPress as the ability `lexbunker/search` ("Search").
 | `offset` | integer |  |  | How many passages to skip, for the next part of the result. |
 | `per_paper` | integer |  |  | How many passages one paper may have before the rest of its passages wait behind every other paper's. 3 when left out; 0 for every passage in order of how well it holds the words, however many are of one paper. |
 | `kind` | string |  |  | Where to look: `papers` (the PDFs of the case's folder), `mail` (the messages added to the case) or `attachments` (the PDFs that came with those messages). Several may be given with commas between them. All three when left out. `by_kind` in the answer gives the counts for each. |
+| `paper_kind` | string |  |  | Only papers of this kind: one or more of `order`, `proposed-order`, `order-to-show-cause`, `proposed-order-to-show-cause`, `notice-of-entry`, `service`, `net-worth`, `trial-exhibit-list`, `trial-witness-list`, `trial-stipulated-facts`, `trial-minutes`, `transcript`, with commas between them. A kind is read from the document type the court's Document List gives the paper, or, for a number the list has no entry for, from the name of the court's download; a `transcript` is also told by its pages; and a person at the screen can say what a paper is, which outranks the rest. No paper's words are read to decide one except a transcript's. A paper whose type is none of these has no kind, which is not a mistake, and is left out, as is every mail message. In a federal case only a transcript, or a paper a person set, has a kind. A paper that has a kind says so in `paper_kind`, with `kind_source`: `person`, `list`, `name` or `pages`. |
 | `from` | string |  |  | First day, yyyy-mm-dd: the day a paper was filed or a message was sent. With `from` or `to`, a paper that has no day is left out, and `undated` says how many were. |
 | `to` | string |  |  | Last day, yyyy-mm-dd. |
 | `number` | integer or string |  |  | To search inside one paper: the document number the court gave it, as the document tool takes it. |
@@ -79,7 +80,7 @@ Known to WordPress as the ability `lexbunker/search` ("Search").
 ### Answers with
 
 The search looks in every paper of the case, or only in those its filters
-leave (lexbunker_search_scope()): `kind`, `from` and `to`, and `number` or
+leave (lexbunker_search_scope()): `kind`, `paper_kind`, `from` and `to`, and `number` or
 `file` for one paper.
 
 The answer holds `titles`, the papers looked in whose title holds the
@@ -168,6 +169,7 @@ Known to WordPress as the ability `lexbunker/timeline` ("Timeline").
 | --- | --- | --- | --- | --- |
 | `from` | string |  |  | First day, yyyy-mm-dd. |
 | `to` | string |  |  | Last day, yyyy-mm-dd. |
+| `paper_kind` | string |  |  | Only papers of this kind: one or more of `order`, `proposed-order`, `order-to-show-cause`, `proposed-order-to-show-cause`, `notice-of-entry`, `service`, `net-worth`, `trial-exhibit-list`, `trial-witness-list`, `trial-stipulated-facts`, `trial-minutes`, `transcript`, with commas between them. A kind is read from the document type the court's Document List gives the paper, or, for a number the list has no entry for, from the name of the court's download; a `transcript` is also told by its pages; and a person at the screen can say what a paper is, which outranks the rest. No paper's words are read to decide one except a transcript's. A paper whose type is none of these has no kind, which is not a mistake, and is left out, as is every mail message. In a federal case only a transcript, or a paper a person set, has a kind. A paper that has a kind says so in `paper_kind`, with `kind_source`: `person`, `list`, `name` or `pages`. With it the timeline holds no mail, and a hearing only from a paper of the kind. |
 | `case` | string |  |  | Which case: its name, case number or slug. Leave out when the site holds one case. |
 
 ### Answers with
@@ -179,6 +181,9 @@ has `dated`, `cover` or `name` for where its day was read (a cover that
 writes no day leaves the day its file is named for, lexbunker_keep_transcript()),
 and one found in more than one paper `also`, how each of the others is cited;
 and `more`, true when the span holds more than were returned.
+
+With `paper_kind` the rows are only of papers of those kinds
+(includes/kind.php), so there is no mail among them.
 
 Answered by `lexbunker_tool_timeline()`.
 

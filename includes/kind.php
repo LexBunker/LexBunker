@@ -215,3 +215,99 @@ function lexbunker_name_kind( string $title, int $length ): string {
 	}
 	return current( $longer ) ? (string) key( $longer ) : '';
 }
+
+/**
+ * What a case gives its papers' kinds, fetched once for all of them: its
+ * `court`, the court's Document List as `listed`, and the `defendant` its
+ * downloads' names are read with. A federal case has no list of NYSCEF
+ * types, so none is fetched for it.
+ *
+ * @param int            $case_id The case.
+ * @param list<int>|null $ids     Every paper of the case, when the caller holds them with their meta already fetched (lexbunker_court_list()).
+ * @return array{court: string, listed: array, defendant: string}
+ */
+function lexbunker_kind_given( int $case_id, ?array $ids = null ): array {
+	$court = (string) get_term_meta( $case_id, 'court', true );
+	return array(
+		'court'     => $court,
+		'listed'    => 'nyscef' === $court ? lexbunker_court_list( $case_id, $ids ) : array(),
+		'defendant' => lexbunker_case_defendant( $case_id ),
+	);
+}
+
+/**
+ * A paper's kind and where it came from, the first of these that says:
+ *
+ * `person`, what a person set at the screen or the command line, which may
+ * be no kind at all; `list`, the type the court's Document List gives the
+ * paper's number, when the list has an entry for it, even one that names no
+ * kind; `name`, the type in the name of the court's download, only for a
+ * number the list has no entry for (lexbunker_name_kind()); and `pages`, a
+ * transcript told by its pages. The list and the name are read only in a
+ * New York case, and for a whole document number. A mail message, and a PDF
+ * that came with one, has no kind.
+ *
+ * Nothing here is kept but the person's choice, so a list replaced or
+ * removed changes the answer the next time it is asked.
+ *
+ * @param int   $id     The paper.
+ * @param array $paper  What lexbunker_paper_row() has of it: `number`, `file`, `kind`, `mail` and `mail_of`.
+ * @param array $given  What its case gives, as lexbunker_kind_given() does.
+ * @return array{0: string, 1: string} The kind, '' for none, and its source, '' when nothing said.
+ */
+function lexbunker_paper_kind( int $id, array $paper, array $given ): array {
+	if ( $paper['mail'] || $paper['mail_of'] ) {
+		return array( '', '' );
+	}
+	$set = (string) get_post_meta( $id, LEXBUNKER_KIND_SET_KEY, true );
+	if ( LEXBUNKER_KIND_NONE === $set || isset( LEXBUNKER_KINDS[ $set ] ) ) {
+		return array( LEXBUNKER_KIND_NONE === $set ? '' : $set, 'person' );
+	}
+	if ( 'nyscef' === $given['court'] && is_int( $paper['number'] ) ) {
+		$row = $given['listed'][ $paper['number'] ] ?? null;
+		if ( $row ) {
+			$kind = lexbunker_type_kind( (string) ( $row['title'] ?? '' ) );
+		} else {
+			$said = lexbunker_read_name( $paper['file'], $given['defendant'] );
+			$kind = $said && 'nyscef' === $said['court'] ? lexbunker_name_kind( $said['title'], $said['type_length'] ) : '';
+		}
+		if ( '' !== $kind ) {
+			return array( $kind, $row ? 'list' : 'name' );
+		}
+	}
+	return LEXBUNKER_KIND_TRANSCRIPT === $paper['kind'] ? array( LEXBUNKER_KIND_TRANSCRIPT, 'pages' ) : array( '', '' );
+}
+
+/**
+ * The kinds a filter names, or an error that lists the kinds there are: a
+ * kind nothing has would otherwise be an empty answer that means nothing.
+ *
+ * @param mixed  $said  One kind, several with commas between them, or a list of them; '' for no filter.
+ * @param string $named What the filter is called where it was given, for the error to name.
+ * @return list<string>|WP_Error The kinds, none when no filter was given.
+ */
+function lexbunker_kinds_asked( $said, string $named = 'paper_kind' ) {
+	$kinds = array_values( array_unique( array_filter( array_map( 'trim', is_array( $said ) ? array_map( 'strval', $said ) : explode( ',', (string) $said ) ), 'strlen' ) ) );
+	$wrong = array_diff( $kinds, array_keys( LEXBUNKER_KINDS ) );
+	if ( $wrong ) {
+		return new WP_Error( 'lexbunker_no_such_kind', sprintf( '%s is one or more of %s, with commas between them. "%s" is not a kind, so an empty answer would mean nothing.', $named, implode( ', ', array_keys( LEXBUNKER_KINDS ) ), implode( ', ', $wrong ) ), array( 'status' => 400 ) );
+	}
+	return $kinds;
+}
+
+/**
+ * Those of a case's papers that are of the kinds asked for; all of them
+ * when none was asked for.
+ *
+ * @param array[]  $papers The papers, each as lexbunker_paper_row() gives it.
+ * @param string[] $kinds  The kinds, as lexbunker_kinds_asked() gives them.
+ * @return array[] The papers, keys kept.
+ */
+function lexbunker_of_kinds( array $papers, array $kinds ): array {
+	return $kinds ? array_filter( $papers, static fn ( array $paper ): bool => in_array( $paper['paper_kind'], $kinds, true ) ) : $papers;
+}
+
+/** What a tool's `paper_kind` filter says of itself, the kinds listed. */
+function lexbunker_kind_filter_says(): string {
+	return 'Only papers of this kind: one or more of `' . implode( '`, `', array_keys( LEXBUNKER_KINDS ) ) . '`, with commas between them. A kind is read from the document type the court\'s Document List gives the paper, or, for a number the list has no entry for, from the name of the court\'s download; a `transcript` is also told by its pages; and a person at the screen can say what a paper is, which outranks the rest. No paper\'s words are read to decide one except a transcript\'s. A paper whose type is none of these has no kind, which is not a mistake, and is left out, as is every mail message. In a federal case only a transcript, or a paper a person set, has a kind. A paper that has a kind says so in `paper_kind`, with `kind_source`: `person`, `list`, `name` or `pages`.';
+}

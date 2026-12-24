@@ -146,6 +146,10 @@ function lexbunker_tools(): array {
 						'type'        => 'string',
 						'description' => 'Where to look: `papers` (the PDFs of the case\'s folder), `mail` (the messages added to the case) or `attachments` (the PDFs that came with those messages). Several may be given with commas between them. All three when left out. `by_kind` in the answer gives the counts for each.',
 					),
+					'paper_kind'    => array(
+						'type'        => 'string',
+						'description' => lexbunker_kind_filter_says(),
+					),
 					'from'          => array(
 						'type'        => 'string',
 						'description' => 'First day, yyyy-mm-dd: the day a paper was filed or a message was sent. With `from` or `to`, a paper that has no day is left out, and `undated` says how many were.',
@@ -206,15 +210,19 @@ function lexbunker_tools(): array {
 			'input_schema'     => array(
 				'type'       => 'object',
 				'properties' => array(
-					'from' => array(
+					'from'       => array(
 						'type'        => 'string',
 						'description' => 'First day, yyyy-mm-dd.',
 					),
-					'to'   => array(
+					'to'         => array(
 						'type'        => 'string',
 						'description' => 'Last day, yyyy-mm-dd.',
 					),
-					'case' => $case,
+					'paper_kind' => array(
+						'type'        => 'string',
+						'description' => lexbunker_kind_filter_says() . ' With it the timeline holds no mail, and a hearing only from a paper of the kind.',
+					),
+					'case'       => $case,
 				),
 				'default'    => array(),
 			),
@@ -496,14 +504,16 @@ function lexbunker_tool_kind( array $paper ): string {
 
 /**
  * The papers a search looks in, of all a case holds: those of the kinds
- * asked for, dated within the days asked for, or the one paper named. A
+ * asked for (`kind` is where to look, `paper_kind` what a paper is, as
+ * includes/kind.php reads it), dated within the days asked for, or the one
+ * paper named. A
  * paper is dated by the day it was filed, a message by the day it was sent,
  * and a PDF that came with a message by that message's day. A paper with no
  * day is outside any span of days, and is counted in `undated`.
  *
  * @param array             $case   The case, as lexbunker_case_row() gives it.
  * @param array<int, array> $papers The case's papers, by id.
- * @param array             $input  The tool's input: `kind`, `from`, `to`, and `number` or `file`.
+ * @param array             $input  The tool's input: `kind`, `paper_kind`, `from`, `to`, and `number` or `file`.
  * @return array{papers: array<int, array>, kinds: list<string>, undated: int|null, one: bool}|WP_Error `kinds` is the kinds looked in; `undated` is null when no days were asked for; `one` is whether one paper was named.
  */
 function lexbunker_search_scope( array $case, array $papers, array $input ) {
@@ -511,6 +521,10 @@ function lexbunker_search_scope( array $case, array $papers, array $input ) {
 	$wrong = array_diff( $kinds, LEXBUNKER_SEARCH_KINDS );
 	if ( $wrong ) {
 		return new WP_Error( 'lexbunker_kind_not_searched', sprintf( 'kind is one or more of %s, with commas between them. "%s" was not searched, so an empty answer would mean nothing.', implode( ', ', LEXBUNKER_SEARCH_KINDS ), implode( ', ', $wrong ) ) );
+	}
+	$of = lexbunker_kinds_asked( $input['paper_kind'] ?? '' );
+	if ( is_wp_error( $of ) ) {
+		return $of;
 	}
 	$from = trim( (string) ( $input['from'] ?? '' ) );
 	$to   = trim( (string) ( $input['to'] ?? '' ) );
@@ -531,7 +545,7 @@ function lexbunker_search_scope( array $case, array $papers, array $input ) {
 	$undated = 0;
 	$kept    = array();
 	foreach ( $papers as $id => $paper ) {
-		if ( ( $one && $one['id'] !== $id ) || ! in_array( lexbunker_tool_kind( $paper ), $kinds, true ) ) {
+		if ( ( $one && $one['id'] !== $id ) || ! in_array( lexbunker_tool_kind( $paper ), $kinds, true ) || ( $of && ! in_array( $paper['paper_kind'], $of, true ) ) ) {
 			continue;
 		}
 		$day = $paper['mail_of'] && isset( $papers[ $paper['mail_of'] ] ) ? $papers[ $paper['mail_of'] ]['filed'] : $paper['filed'];
@@ -560,7 +574,7 @@ function lexbunker_search_scope( array $case, array $papers, array $input ) {
  * then one that holds them anywhere.
  *
  * The search looks in every paper of the case, or only in those its filters
- * leave (lexbunker_search_scope()): `kind`, `from` and `to`, and `number` or
+ * leave (lexbunker_search_scope()): `kind`, `paper_kind`, `from` and `to`, and `number` or
  * `file` for one paper.
  *
  * The answer holds `titles`, the papers looked in whose title holds the
@@ -593,7 +607,7 @@ function lexbunker_search_scope( array $case, array $papers, array $input ) {
  * with a message has `attached_to`, how that message is cited
  * (lexbunker_tool_mail()).
  *
- * @param mixed $input The tool's input: `query`; `limit`, `offset` and `per_paper`; `papers_limit` and `papers_offset`; `kind`, `from`, `to`, and `number` or `file`; and `case` when the site holds more than one.
+ * @param mixed $input The tool's input: `query`; `limit`, `offset` and `per_paper`; `papers_limit` and `papers_offset`; `kind`, `paper_kind`, `from`, `to`, and `number` or `file`; and `case` when the site holds more than one.
  * @return array|WP_Error
  */
 function lexbunker_tool_search( $input ) {
@@ -813,7 +827,10 @@ function lexbunker_tool_lines( array $paper, string $body, string $word = '', in
  * and one found in more than one paper `also`, how each of the others is cited;
  * and `more`, true when the span holds more than were returned.
  *
- * @param mixed $input The tool's input: `from` and `to`, each a day or left out, and `case` when the site holds more than one.
+ * With `paper_kind` the rows are only of papers of those kinds
+ * (includes/kind.php), so there is no mail among them.
+ *
+ * @param mixed $input The tool's input: `from` and `to`, each a day or left out, `paper_kind`, and `case` when the site holds more than one.
  * @return array|WP_Error
  */
 function lexbunker_tool_timeline( $input ) {
@@ -821,10 +838,14 @@ function lexbunker_tool_timeline( $input ) {
 	if ( is_wp_error( $case ) ) {
 		return $case;
 	}
-	$from   = (string) ( $input['from'] ?? '' );
-	$to     = (string) ( $input['to'] ?? '' );
-	$rows   = array();
-	$papers = lexbunker_papers( $case['id'] );
+	$from  = (string) ( $input['from'] ?? '' );
+	$to    = (string) ( $input['to'] ?? '' );
+	$rows  = array();
+	$kinds = lexbunker_kinds_asked( ( (array) $input )['paper_kind'] ?? '' );
+	if ( is_wp_error( $kinds ) ) {
+		return $kinds;
+	}
+	$papers = lexbunker_of_kinds( lexbunker_papers( $case['id'] ), $kinds );
 	$within = static fn ( string $day ): bool => '' !== $day && ( '' === $from || $day >= $from ) && ( '' === $to || $day <= $to );
 	foreach ( $papers as $paper ) {
 		if ( null !== $paper['number'] && $within( $paper['filed'] ) ) {
@@ -966,14 +987,16 @@ function lexbunker_tool_cite( $input ) {
 /**
  * A paper as a tool answer lists it: its `cite` (the file's name for a paper
  * with no number), `number`, `title`, `filed` date, the `motion` it is under
- * or null, and how many `pages` it has. A mail message is cited by who it
+ * or null, and how many `pages` it has. A paper that has a kind has
+ * `paper_kind` and `kind_source` (lexbunker_paper_kind()); one a person said
+ * is no kind has `kind_source` alone. A mail message is cited by who it
  * is from and to, titled by its subject and dated by the day it was sent,
  * and has `file` besides; a PDF that came with one has `attached_to`
  * (lexbunker_tool_mail()).
  *
  * @param array $case  The case, as lexbunker_case_row() gives it.
  * @param array $paper The paper, as lexbunker_paper_row() gives it.
- * @return array{cite: string, number: int|string|null, title: string, filed: string, motion: int|null, pages: int, file?: string, attached_to?: string}
+ * @return array{cite: string, number: int|string|null, title: string, filed: string, motion: int|null, pages: int, paper_kind?: string, kind_source?: string, file?: string, attached_to?: string}
  */
 function lexbunker_tool_row( array $case, array $paper ): array {
 	return array(
@@ -983,6 +1006,12 @@ function lexbunker_tool_row( array $case, array $paper ): array {
 		'filed'  => $paper['filed'],
 		'motion' => $paper['motion'],
 		'pages'  => $paper['pages'],
+	) + array_filter(
+		array(
+			'paper_kind'  => $paper['paper_kind'],
+			'kind_source' => $paper['kind_source'],
+		),
+		'strlen'
 	) + lexbunker_tool_mail( $paper );
 }
 

@@ -373,7 +373,7 @@ each as a file not found.
 ### lexbunker_paper_row()
 
 ```php
-function lexbunker_paper_row( int $id, ?string $court = null ): array
+function lexbunker_paper_row( int $id, ?string $court = null, ?array $given = null ): array
 ```
 
 A paper as the record keeps it. Its filed date is the stamp's; a paper
@@ -393,7 +393,10 @@ named as a PDF that holds something else, which no reader can open. `kind`
 is `transcript` for a court reporter's transcript and empty for any other
 paper, `hearing` the day a transcript's hearing was held, and `dated`
 where that day was read: `cover`, or `name` for a cover that writes no day
-and a file named for one.
+and a file named for one. `paper_kind` is what the paper is, from the
+fixed list in includes/kind.php, and `kind_source` where that came from
+(lexbunker_paper_kind()); both are empty for a paper nothing gives a kind.
+`kind` is not that: it is only what the reader made of the file.
 
 A mail message (`kind` is `mail`) has no document number and is dated by
 the day it was sent; `mail` is what it says of itself
@@ -404,7 +407,8 @@ message's paper, and 0 on any other paper.
 
 - `int $id`: The paper.
 - `string|null $court`: The court of its case, when the caller knows it; looked up otherwise.
-- Returns `array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, again: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}`
+- `array|null $given`: What its case gives its papers' kinds (lexbunker_kind_given()), when the caller has it; looked up otherwise.
+- Returns `array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, paper_kind: string, kind_source: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, again: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}`
 
 ### lexbunker_paper_court()
 

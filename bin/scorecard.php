@@ -2095,7 +2095,7 @@ $check(
 			return 'March after the motion was filed came back as ' . wp_json_encode( $march ) . '.';
 		}
 		$row = $run( 'lexbunker/timeline', $case )['rows'][5];
-		return array( 'date', 'event', 'dated', 'cite', 'number', 'title', 'filed', 'motion', 'pages' ) === array_keys( $row ) && null === $row['number'] && '' === $row['filed'] && 5 === $row['pages'] ? true : 'The trial\'s row is ' . wp_json_encode( $row ) . '.';
+		return array( 'date', 'event', 'dated', 'cite', 'number', 'title', 'filed', 'motion', 'pages', 'paper_kind', 'kind_source' ) === array_keys( $row ) && null === $row['number'] && '' === $row['filed'] && 5 === $row['pages'] ? true : 'The trial\'s row is ' . wp_json_encode( $row ) . '.';
 	}
 );
 
@@ -2652,7 +2652,7 @@ $check(
 		if ( ! is_array( $papers ) ) {
 			return $papers;
 		}
-		if ( array_merge( range( 1, 9 ), array( null, null ) ) !== array_column( $papers, 'number' ) || array( 'number', 'filed', 'title', 'pages', 'read' ) !== array_keys( $papers[0] ) ) {
+		if ( array_merge( range( 1, 9 ), array( null, null ) ) !== array_column( $papers, 'number' ) || array( 'number', 'filed', 'title', 'pages', 'read', 'kind', 'kind_source' ) !== array_keys( $papers[0] ) ) {
 			return 'It listed ' . substr( wp_json_encode( $papers ), 0, 200 );
 		}
 		// Paper 9 is a scan, which nothing in this WordPress can read.

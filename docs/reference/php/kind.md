@@ -155,3 +155,77 @@ last word, and is the beginning of types of one kind alone.
 - `string $title`: The type as the name gives it, underscores read as spaces.
 - `int $length`: How many characters the type has in the name itself.
 
+### lexbunker_kind_given()
+
+```php
+function lexbunker_kind_given( int $case_id, ?array $ids = null ): array
+```
+
+What a case gives its papers' kinds, fetched once for all of them: its
+`court`, the court's Document List as `listed`, and the `defendant` its
+downloads' names are read with. A federal case has no list of NYSCEF
+types, so none is fetched for it.
+
+- `int $case_id`: The case.
+- `list<int>|null $ids`: Every paper of the case, when the caller holds them with their meta already fetched (lexbunker_court_list()).
+- Returns `array{court: string, listed: array, defendant: string}`
+
+### lexbunker_paper_kind()
+
+```php
+function lexbunker_paper_kind( int $id, array $paper, array $given ): array
+```
+
+A paper's kind and where it came from, the first of these that says:
+
+`person`, what a person set at the screen or the command line, which may
+be no kind at all; `list`, the type the court's Document List gives the
+paper's number, when the list has an entry for it, even one that names no
+kind; `name`, the type in the name of the court's download, only for a
+number the list has no entry for (lexbunker_name_kind()); and `pages`, a
+transcript told by its pages. The list and the name are read only in a
+New York case, and for a whole document number. A mail message, and a PDF
+that came with one, has no kind.
+
+Nothing here is kept but the person's choice, so a list replaced or
+removed changes the answer the next time it is asked.
+
+- `int $id`: The paper.
+- `array $paper`: What lexbunker_paper_row() has of it: `number`, `file`, `kind`, `mail` and `mail_of`.
+- `array $given`: What its case gives, as lexbunker_kind_given() does.
+- Returns `array{0: string, 1: string}`: The kind, '' for none, and its source, '' when nothing said.
+
+### lexbunker_kinds_asked()
+
+```php
+function lexbunker_kinds_asked( $said, string $named = 'paper_kind' )
+```
+
+The kinds a filter names, or an error that lists the kinds there are: a
+kind nothing has would otherwise be an empty answer that means nothing.
+
+- `mixed $said`: One kind, several with commas between them, or a list of them; '' for no filter.
+- `string $named`: What the filter is called where it was given, for the error to name.
+- Returns `list<string>|WP_Error`: The kinds, none when no filter was given.
+
+### lexbunker_of_kinds()
+
+```php
+function lexbunker_of_kinds( array $papers, array $kinds ): array
+```
+
+Those of a case's papers that are of the kinds asked for; all of them
+when none was asked for.
+
+- `array[] $papers`: The papers, each as lexbunker_paper_row() gives it.
+- `string[] $kinds`: The kinds, as lexbunker_kinds_asked() gives them.
+- Returns `array[]`: The papers, keys kept.
+
+### lexbunker_kind_filter_says()
+
+```php
+function lexbunker_kind_filter_says(): string
+```
+
+What a tool's `paper_kind` filter says of itself, the kinds listed.
+

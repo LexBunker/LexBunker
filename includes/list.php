@@ -18,12 +18,13 @@ defined( 'ABSPATH' ) || exit;
  * is not the court's; a list whose file has left the folder is no longer
  * the folder's.
  *
- * @param int $case_id The case.
+ * @param int            $case_id The case.
+ * @param list<int>|null $ids     Every paper of the case, when the caller holds them with their meta already fetched: the list's file is then found among them and the site is asked nothing.
  * @return array<int, array{title: string, filed: string, motion: int, filer: string, status: string, note: string}>
  */
-function lexbunker_court_list( int $case_id ): array {
+function lexbunker_court_list( int $case_id, ?array $ids = null ): array {
 	$rows = array();
-	foreach ( lexbunker_paper_ids( $case_id, '_lexbunker_list' ) as $id ) {
+	foreach ( $ids ?? lexbunker_paper_ids( $case_id, '_lexbunker_list' ) as $id ) {
 		$list = '' === (string) get_post_meta( $id, '_lexbunker_number', true ) && ! get_post_meta( $id, '_lexbunker_gone', true ) ? get_post_meta( $id, '_lexbunker_list', true ) : '';
 		if ( is_array( $list ) ) {
 			$rows = $list + $rows;
@@ -92,7 +93,7 @@ function lexbunker_apply_court_list( int $case_id, ?array $paper_ids = null ): v
 	$court  = (string) get_term_meta( $case_id, 'court', true );
 	$papers = null === $paper_ids
 		? lexbunker_papers( $case_id, true )
-		: array_map( static fn ( int $id ): array => lexbunker_paper_row( $id, $court ), $paper_ids );
+		: array_map( static fn ( int $id ): array => lexbunker_paper_row( $id, $court, lexbunker_kind_given( $case_id ) ), $paper_ids );
 	foreach ( $papers as $paper ) {
 		if ( null === $paper['number'] ) {
 			continue;
