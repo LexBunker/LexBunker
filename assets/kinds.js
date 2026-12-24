@@ -93,30 +93,66 @@ export function kindFilter( chosen ) {
 
 /**
  * The control under the open paper: what it is and where that came from,
- * every kind it could be said to be, none of them, and the way back to
- * what the court gives.
+ * with every kind it could be said to be and none of them. Choosing is not
+ * saying: a choice is kept only when "Set" is pressed, which is offered
+ * once the choice differs from what the paper is. Escape, or the keyboard
+ * or pointer gone elsewhere, puts the choice back and keeps nothing, so
+ * an arrow key that steps through the choices writes nothing. For a paper
+ * a person has set, a second button goes back to what the court gives.
  *
- * @param {Function} set Called with the paper's id and what was chosen: a kind, `none` or `court`.
+ * @param {Function} set Called with the paper's id and what to keep: a kind, `none` or `court`. It answers when the paper has been shown as it then is.
  * @return {Object} `node`, and `show( paper )`, which fills it for a paper, or with none puts it out of the page.
  */
 export function kindSetter( set ) {
-	const select = el( 'select', { className: 'lexbunker-select lexbunker-kind-of', ariaLabel: 'What this paper is', hidden: true } );
+	const select = el( 'select', { className: 'lexbunker-select', ariaLabel: 'What this paper is' } );
+	const keep = el( 'button', { className: 'lexbunker-link lexbunker-segment', type: 'button', textContent: 'Set', disabled: true } );
+	const back = el( 'button', { className: 'lexbunker-link lexbunker-segment lexbunker-kind-back', type: 'button', textContent: 'Go back to the court’s', hidden: true } );
+	const node = el( 'span', { className: 'lexbunker-kind-of', hidden: true }, [ select, keep, back ] );
 	let open = 0;
-	select.addEventListener( 'change', () => set( open, select.value ) );
+	/** What the paper is, as one of the select's values. */
+	let stands = '';
+	/** True from a press inside the control until the keyboard's leaving the select has been heard, so pressing "Set" is not taken for going elsewhere. */
+	let pressing = false;
+	const putBack = () => {
+		select.value = stands;
+		keep.disabled = true;
+	};
+	const save = async ( what ) => {
+		const within = node.contains( document.activeElement );
+		await set( open, what );
+		// The button pressed is now idle or gone, so the keyboard goes to the choice it sits beside.
+		if ( within && ! node.hidden ) {
+			select.focus();
+		}
+	};
+	select.addEventListener( 'change', () => ( keep.disabled = select.value === stands ) );
+	select.addEventListener( 'keydown', ( event ) => event.key === 'Escape' && putBack() );
+	node.addEventListener( 'pointerdown', () => ( pressing = true ) );
+	node.addEventListener( 'focusout', ( event ) => {
+		if ( ! pressing && ! node.contains( event.relatedTarget ) ) {
+			putBack();
+		}
+		pressing = false;
+	} );
+	keep.addEventListener( 'click', () => ! keep.disabled && save( select.value ) );
+	back.addEventListener( 'click', () => save( COURT ) );
 	const show = ( paper ) => {
 		open = paper ? paper.id : 0;
-		select.hidden = ! paper;
+		node.hidden = ! paper;
 		if ( ! paper ) {
 			return;
 		}
 		const mine = paper.kind_source === 'person';
-		const options = [ [ COURT, mine ? 'Go back to the court’s' : kindChoice( paper ) ] ];
+		// A paper nothing gives a kind shows that as a choice of its own; "None of these" is a person saying so.
+		const options = paper.paper_kind || mine ? [] : [ [ '', kindChoice( paper ) ] ];
 		for ( const [ name, label ] of Object.entries( KINDS ) ) {
-			options.push( [ name, mine && paper.paper_kind === name ? kindChoice( paper ) : label ] );
+			options.push( [ name, paper.paper_kind === name ? kindChoice( paper ) : label ] );
 		}
 		options.push( [ NONE, mine && ! paper.paper_kind ? kindChoice( paper ) : 'None of these' ] );
 		select.replaceChildren( ...options.map( ( [ value, textContent ] ) => el( 'option', { value, textContent } ) ) );
-		select.value = mine ? paper.paper_kind || NONE : COURT;
+		stands = paper.paper_kind || ( mine ? NONE : '' );
+		back.hidden = ! mine;
+		putBack();
 	};
-	return { node: select, show };
+	return { node, show };
 }

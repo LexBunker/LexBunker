@@ -844,7 +844,7 @@ const showPaper = ( paper ) => {
 	}
 };
 
-/** Keeps what a person says the open paper is, or drops it, and shows the paper as the site then has it. A refusal is written in the paper's line and the control goes back to what stands. */
+/** Keeps what a person says the open paper is, once they press "Set", or drops it, and shows the paper as the site then has it. A refusal is written in the paper's line and the control goes back to what stands. */
 const setKind = async ( id, kind ) => {
 	try {
 		const { paper } = await call( `/papers/${ id }/kind`, { method: 'POST', body: JSON.stringify( { kind } ) } );

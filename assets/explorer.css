@@ -476,16 +476,28 @@ body {
 	width: 100%;
 }
 
-/* What the open paper is stands between what is said of it and its buttons, ruled off as they are and as tall as the line over the line's own padding. */
+/* What the open paper is stands between what is said of it and its buttons: the choice, then the button that keeps it, each ruled off as the line's other buttons are and as tall as the line over the line's own padding. */
 .lexbunker-kind-of {
+	display: flex;
 	flex: 0 1 auto;
+	flex-wrap: wrap;
 	align-self: stretch;
+	min-width: 0;
 	margin: calc(-1 * var(--lexbunker-nudge)) 0;
-	border-left: 1px solid var(--lexbunker-line);
 }
 
 .lexbunker-kind-of[hidden] {
 	display: none;
+}
+
+.lexbunker-kind-of > .lexbunker-select {
+	flex: 1 1 auto;
+	border-left: 1px solid var(--lexbunker-line);
+}
+
+/* Nothing to keep yet: the button holds its place, dimmed as every idle button is, and does not answer the pointer. */
+.lexbunker-segment:disabled:hover {
+	background: none;
 }
 
 .lexbunker-list {
@@ -1994,8 +2006,10 @@ body {
 	.lexbunker-kind-of {
 		flex: 1 1 100%;
 		margin: 0 calc(-1 * var(--lexbunker-gap));
-		max-width: none;
 		border-top: 1px solid var(--lexbunker-rule);
+	}
+
+	.lexbunker-kind-of > .lexbunker-select {
 		border-left: 0;
 	}
 

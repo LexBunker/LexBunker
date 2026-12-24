@@ -57,9 +57,13 @@ kindSetter( set )
 ```
 
 The control under the open paper: what it is and where that came from,
-every kind it could be said to be, none of them, and the way back to
-what the court gives.
+with every kind it could be said to be and none of them. Choosing is not
+saying: a choice is kept only when "Set" is pressed, which is offered
+once the choice differs from what the paper is. Escape, or the keyboard
+or pointer gone elsewhere, puts the choice back and keeps nothing, so
+an arrow key that steps through the choices writes nothing. For a paper
+a person has set, a second button goes back to what the court gives.
 
-- `{Function} set`: Called with the paper's id and what was chosen: a kind, `none` or `court`.
+- `{Function} set`: Called with the paper's id and what to keep: a kind, `none` or `court`. It answers when the paper has been shown as it then is.
 - Returns `{Object}`: `node`, and `show( paper )`, which fills it for a paper, or with none puts it out of the page.
 
