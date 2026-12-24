@@ -73,7 +73,7 @@ The meta key a person's choice of kind is kept under.
 const LEXBUNKER_NAME_TYPE_CUT = 19;
 ```
 
-How long NYSCEF lets the type in a download's name run before it cuts it: "TRANSCRIPT_OF_PROCE", "TRIAL___HEARING_MIN". A type this long in a name may be the beginning of a longer one.
+How long NYSCEF lets the type in a download's name run before it cuts it, as confirmed on real download names: "TRANSCRIPT_OF_PROCE", "TRIAL___HEARING_MIN", "POST_TRIAL_MEMORAND". A type exactly this long in a name may be the beginning of a longer one.
 
 ### LEXBUNKER_NAME_TYPE_MIN
 
@@ -129,6 +129,19 @@ ENTRY (AMENDED)" and not "NOTICE OF ENTRYWAY".
 - `string $title`: The type, as the court's list or the download's name gives it.
 - `string[] $types`: The types.
 
+### lexbunker_type_begun()
+
+```php
+function lexbunker_type_begun( string $type ): array
+```
+
+The kind a court's type begins as, before its marks are looked for, and
+the type of the table that says so: the longest type in LEXBUNKER_KINDS
+that begins it as whole words.
+
+- `string $type`: The type, as the court's list or the download's name gives it.
+- Returns `array{0: string, 1: string}`: The kind and the table's type, read plainly; two empty strings for a type the table does not hold.
+
 ### lexbunker_type_kind()
 
 ```php
@@ -141,6 +154,22 @@ one of that kind's marks is in it.
 
 - `string $type`: The type, as the court's list or the download's name gives it.
 
+### lexbunker_type_could_go_on()
+
+```php
+function lexbunker_type_could_go_on( string $kind, string $begun ): bool
+```
+
+Whether words after a type of the table could make it another kind, or no
+kind, as the table itself has it: the type's kind has marks, or a longer
+type of another kind begins with it as whole words. "ORDER" could go on
+as "ORDER ( PROPOSED )" or "ORDER TO SHOW CAUSE", and "ORDER TO SHOW
+CAUSE" as "ORDER TO SHOW CAUSE ( PROPOSED )"; "NOTICE OF ENTRY" could go
+on as nothing else.
+
+- `string $kind`: The kind the type begins as.
+- `string $begun`: The table's type, as lexbunker_type_begun() gives it.
+
 ### lexbunker_name_kind()
 
 ```php
@@ -151,14 +180,21 @@ The kind the type in a download's name gives, or '' when the name cannot
 say. NYSCEF cuts a long type short in a name, so a name says less than
 the list does:
 
-A type the table holds in full is that kind, unless the name's type is as
-long as NYSCEF lets one run and is also the beginning of a longer type of
-another kind: "ORDER_TO_SHOW_CAUSE" may be the signed order or the cut
-name of a proposed one, so it is neither.
+A type the table holds in full is that kind, unless the name's type is
+exactly as long as NYSCEF lets one run and what it begins as could go on
+as another kind (lexbunker_type_could_go_on()): "ORDER_TO_SHOW_CAUSE" is
+the name of the signed order and of the proposed one alike, and
+"ORDER___PRELIMINARY" may have lost a "( PROPOSED )", so each is no kind.
+A shorter name is whole and is read as the list's type would be.
 
 A type cut off inside a type of the table is that type's kind only when
 it is at least LEXBUNKER_NAME_TYPE_MIN characters, has reached the type's
 last word, and is the beginning of types of one kind alone.
+
+This is stricter than lexbunker_type_kind(), which lexbunker_is_order(),
+the last order in case-status and the orders tool ask of a paper's title:
+for a name that fills the cut they can say "order" where this says
+nothing.
 
 - `string $title`: The type as the name gives it, underscores read as spaces.
 - `int $length`: How many characters the type has in the name itself.
@@ -197,6 +233,11 @@ that came with one, has no kind.
 
 Nothing here is kept but the person's choice, so a list replaced or
 removed changes the answer the next time it is asked.
+
+lexbunker_is_order(), the last order in case-status and the orders tool
+do not ask this: they ask a paper's type (lexbunker_type_kind()), so they
+can call a paper an order whose cut-off name gives it no kind here, and a
+person's choice does not move them.
 
 - `int $id`: The paper.
 - `array $paper`: What lexbunker_paper_row() has of it: `number`, `file`, `kind`, `mail` and `mail_of`.

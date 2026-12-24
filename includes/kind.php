@@ -92,7 +92,7 @@ const LEXBUNKER_KIND_SOURCES = array( 'person', 'list', 'name', 'pages' );
 /** The meta key a person's choice of kind is kept under. */
 const LEXBUNKER_KIND_SET_KEY = '_lexbunker_kind_set';
 
-/** How long NYSCEF lets the type in a download's name run before it cuts it: "TRANSCRIPT_OF_PROCE", "TRIAL___HEARING_MIN". A type this long in a name may be the beginning of a longer one. */
+/** How long NYSCEF lets the type in a download's name run before it cuts it, as confirmed on real download names: "TRANSCRIPT_OF_PROCE", "TRIAL___HEARING_MIN", "POST_TRIAL_MEMORAND". A type exactly this long in a name may be the beginning of a longer one. */
 const LEXBUNKER_NAME_TYPE_CUT = 19;
 
 /** The fewest characters a cut-off type in a name must have, read plainly, to be taken for the beginning of a type in the table. */
@@ -154,6 +154,28 @@ function lexbunker_type_begins( string $title, array $types ): bool {
 }
 
 /**
+ * The kind a court's type begins as, before its marks are looked for, and
+ * the type of the table that says so: the longest type in LEXBUNKER_KINDS
+ * that begins it as whole words.
+ *
+ * @param string $type The type, as the court's list or the download's name gives it.
+ * @return array{0: string, 1: string} The kind and the table's type, read plainly; two empty strings for a type the table does not hold.
+ */
+function lexbunker_type_begun( string $type ): array {
+	$plain = lexbunker_type_plain( $type );
+	$found = array( '', '' );
+	foreach ( LEXBUNKER_KINDS as $kind => $says ) {
+		foreach ( $says['types'] as $begins ) {
+			$begins = lexbunker_type_plain( $begins );
+			if ( strlen( $begins ) > strlen( $found[1] ) && lexbunker_type_begins( $plain, array( $begins ) ) ) {
+				$found = array( $kind, $begins );
+			}
+		}
+	}
+	return $found;
+}
+
+/**
  * The kind a court's type gives, or '' for a type the table does not hold:
  * the kind of the longest type in LEXBUNKER_KINDS that begins it, unless
  * one of that kind's marks is in it.
@@ -161,18 +183,8 @@ function lexbunker_type_begins( string $title, array $types ): bool {
  * @param string $type The type, as the court's list or the download's name gives it.
  */
 function lexbunker_type_kind( string $type ): string {
-	$plain = lexbunker_type_plain( $type );
-	$found = '';
-	$most  = 0;
-	foreach ( LEXBUNKER_KINDS as $kind => $says ) {
-		foreach ( $says['types'] as $begins ) {
-			$length = strlen( lexbunker_type_plain( $begins ) );
-			if ( $length > $most && lexbunker_type_begins( $plain, array( $begins ) ) ) {
-				$found = $kind;
-				$most  = $length;
-			}
-		}
-	}
+	$plain          = lexbunker_type_plain( $type );
+	list( $found, ) = lexbunker_type_begun( $plain );
 	foreach ( LEXBUNKER_KINDS[ $found ]['marks'] ?? array() as $mark => $kind ) {
 		if ( str_contains( $plain, $mark ) ) {
 			return $kind;
@@ -182,18 +194,50 @@ function lexbunker_type_kind( string $type ): string {
 }
 
 /**
+ * Whether words after a type of the table could make it another kind, or no
+ * kind, as the table itself has it: the type's kind has marks, or a longer
+ * type of another kind begins with it as whole words. "ORDER" could go on
+ * as "ORDER ( PROPOSED )" or "ORDER TO SHOW CAUSE", and "ORDER TO SHOW
+ * CAUSE" as "ORDER TO SHOW CAUSE ( PROPOSED )"; "NOTICE OF ENTRY" could go
+ * on as nothing else.
+ *
+ * @param string $kind  The kind the type begins as.
+ * @param string $begun The table's type, as lexbunker_type_begun() gives it.
+ */
+function lexbunker_type_could_go_on( string $kind, string $begun ): bool {
+	if ( ! empty( LEXBUNKER_KINDS[ $kind ]['marks'] ) ) {
+		return true;
+	}
+	foreach ( LEXBUNKER_KINDS as $other => $says ) {
+		foreach ( $other === $kind ? array() : $says['types'] as $type ) {
+			if ( lexbunker_type_plain( $type ) !== $begun && lexbunker_type_begins( $type, array( $begun ) ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+/**
  * The kind the type in a download's name gives, or '' when the name cannot
  * say. NYSCEF cuts a long type short in a name, so a name says less than
  * the list does:
  *
- * A type the table holds in full is that kind, unless the name's type is as
- * long as NYSCEF lets one run and is also the beginning of a longer type of
- * another kind: "ORDER_TO_SHOW_CAUSE" may be the signed order or the cut
- * name of a proposed one, so it is neither.
+ * A type the table holds in full is that kind, unless the name's type is
+ * exactly as long as NYSCEF lets one run and what it begins as could go on
+ * as another kind (lexbunker_type_could_go_on()): "ORDER_TO_SHOW_CAUSE" is
+ * the name of the signed order and of the proposed one alike, and
+ * "ORDER___PRELIMINARY" may have lost a "( PROPOSED )", so each is no kind.
+ * A shorter name is whole and is read as the list's type would be.
  *
  * A type cut off inside a type of the table is that type's kind only when
  * it is at least LEXBUNKER_NAME_TYPE_MIN characters, has reached the type's
  * last word, and is the beginning of types of one kind alone.
+ *
+ * This is stricter than lexbunker_type_kind(), which lexbunker_is_order(),
+ * the last order in case-status and the orders tool ask of a paper's title:
+ * for a name that fills the cut they can say "order" where this says
+ * nothing.
  *
  * @param string $title  The type as the name gives it, underscores read as spaces.
  * @param int    $length How many characters the type has in the name itself.
@@ -211,9 +255,9 @@ function lexbunker_name_kind( string $title, int $length ): string {
 			}
 		}
 	}
-	unset( $longer[ $whole ] );
-	if ( '' !== $whole ) {
-		return $length >= LEXBUNKER_NAME_TYPE_CUT && $longer ? '' : $whole;
+	list( $kind, $begun ) = lexbunker_type_begun( $plain );
+	if ( '' !== $kind ) {
+		return LEXBUNKER_NAME_TYPE_CUT === $length && lexbunker_type_could_go_on( $kind, $begun ) ? '' : $whole;
 	}
 	if ( strlen( $plain ) < LEXBUNKER_NAME_TYPE_MIN || 1 !== count( $longer ) ) {
 		return '';
@@ -254,6 +298,11 @@ function lexbunker_kind_given( int $case_id, ?array $ids = null ): array {
  *
  * Nothing here is kept but the person's choice, so a list replaced or
  * removed changes the answer the next time it is asked.
+ *
+ * lexbunker_is_order(), the last order in case-status and the orders tool
+ * do not ask this: they ask a paper's type (lexbunker_type_kind()), so they
+ * can call a paper an order whose cut-off name gives it no kind here, and a
+ * person's choice does not move them.
  *
  * @param int   $id     The paper.
  * @param array $paper  What lexbunker_paper_row() has of it: `number`, `file`, `kind`, `mail` and `mail_of`.

@@ -82,13 +82,18 @@ $check(
 $check(
 	'kind-names',
 	'Kinds',
-	'A download\'s name gives a kind only when it can: a whole type, or a cut-off one that has reached the last word of one kind\'s type and no other\'s',
+	'A download\'s name gives a kind only when it can: a whole type that is shorter than the cut or could go on as no other kind, or a cut-off one that has reached the last word of one kind\'s type and no other\'s',
 	static function () {
 		$want  = array(
 			// The type in the name, underscores kept, and the kind.
 			'ORDER'                    => 'order',
 			'DECISION_+_ORDER_ON_MOTION' => 'order',
-			'ORDER___PRELIMINARY'      => 'order',
+			'ORDER___OTHER'            => 'order',
+			'JUDGMENT'                 => 'order',
+			// As long as a name's type runs, so a "( PROPOSED )" may have been cut off it: the table has a longer form of another kind.
+			'ORDER___PRELIMINARY'      => '',
+			'JUDGMENT_OF_DIVORCE'      => '',
+			'DECISION_+_ORDER_ON'      => '',
 			'ORDER___PROPOSED__'       => 'proposed-order',
 			'NOTICE_OF_ENTRY'          => 'notice-of-entry',
 			'TRANSCRIPT_OF_PROCE'      => 'transcript',
@@ -194,7 +199,7 @@ $kind_said = static function () use ( $kind_case ): array {
 $kind_by_name = array(
 	1                  => '',
 	3                  => '',
-	5                  => 'order name',
+	5                  => '',
 	8                  => 'transcript name',
 	9                  => 'order name',
 	10                 => 'trial-minutes name',
@@ -232,8 +237,19 @@ $check(
 			) + $kind_by_name,
 			$kind_said(),
 		);
-		$kind_list( array( 9 => 'ORDER - OTHER' ) );
-		$steps['a new list'] = array( array( 9 => 'order list' ) + $kind_by_name, $kind_said() );
+		$kind_list(
+			array(
+				3 => 'ORDER TO SHOW CAUSE',
+				9 => 'ORDER - OTHER',
+			)
+		);
+		$steps['a new list'] = array(
+			array(
+				3 => 'order-to-show-cause list',
+				9 => 'order list',
+			) + $kind_by_name,
+			$kind_said(),
+		);
 		$kind_list( array() );
 		$steps['no list'] = array( $kind_by_name, $kind_said() );
 		$kind_list( $kind_first );
