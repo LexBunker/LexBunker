@@ -88,6 +88,25 @@ they are listed to choose from.
 - `array $args`: The case, when given.
 - `array $assoc_args`: The format.
 
+### Lexbunker_CLI::orders()
+
+```php
+public function orders( array $args, array $assoc_args ): void
+```
+
+Lists the court's orders, oldest first, with the notices of entry tied to each.
+
+A notice of entry is tied to an order only when the court's Document
+List puts it under a motion number with exactly one order filed on or
+before it. Under each notice are the affidavits and affirmations of
+service the list puts under that motion on or after the notice's day;
+what each served is not known. Notices that could not be tied are listed
+after the orders, and the last line says what an order with none rests
+on. It is the answer of the orders tool, and it gives no deadline.
+
+- `array $args`: The case, when given.
+- `array $assoc_args`: The format.
+
 ### Lexbunker_CLI::papers()
 
 ```php
@@ -330,6 +349,19 @@ The case-status tool's answer when no case was named and the site does
 not hold exactly one: the cases to choose from, a line each.
 
 - `array $cases`: The `cases` lexbunker_tool_case_status() answered with.
+- Returns `list<string>`
+
+### Lexbunker_CLI::orders_card()
+
+```php
+private static function orders_card( array $orders ): array
+```
+
+The orders tool's answer as lines to read: each order, its notices
+indented under it and their service under them, then the notices that
+could not be tied, then what an order with none rests on.
+
+- `array $orders`: What lexbunker_tool_orders() answered.
 - Returns `list<string>`
 
 ### Lexbunker_CLI::status_card()

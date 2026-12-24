@@ -25,6 +25,7 @@ that holds one case it can be left out.
 | [`import`](#wp-lexbunker-import) | Reads a folder of PDFs into its case. |
 | [`mail`](#wp-lexbunker-mail) | Finds mail in Apple Mail to or from an address, and adds the messages chosen to a case. |
 | [`ocr`](#wp-lexbunker-ocr) | Reads, on this computer, the scanned pages nothing has read yet. |
+| [`orders`](#wp-lexbunker-orders) | Lists the court's orders, oldest first, with the notices of entry tied to each. |
 | [`papers`](#wp-lexbunker-papers) | Lists a case's papers in the court's order. |
 | [`reads`](#wp-lexbunker-reads) | Lists what an agent has read over MCP, newest first. |
 | [`reread`](#wp-lexbunker-reread) | Reads again the papers that an older version of the reader read. |
@@ -355,6 +356,37 @@ wp lexbunker ocr [<case>]
 $ wp lexbunker ocr
 Reading scanned pages  100% [==========================] 0:02 / 0:02
 Success: Jane Q Roe v. John Q Public: 1 of 1 scanned pages read.
+```
+
+## wp lexbunker orders
+
+Lists the court's orders, oldest first, with the notices of entry tied to each.
+
+A notice of entry is tied to an order only when the court's Document
+List puts it under a motion number with exactly one order filed on or
+before it. Under each notice are the affidavits and affirmations of
+service the list puts under that motion on or after the notice's day;
+what each served is not known. Notices that could not be tied are listed
+after the orders, and the last line says what an order with none rests
+on. It is the answer of the orders tool, and it gives no deadline.
+
+```
+wp lexbunker orders [<case>] [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case. |  |  |
+| `[--format=<format>]` | The orders as lines to read, or the whole answer as the tool gives it. | `card` | `card`, `json`, `yaml` |
+
+```
+$ wp lexbunker orders I2099000123
+NYSCEF Doc. No. 5, DECISION + ORDER ON MOTION, filed 2099-05-20
+  Notice of entry: NYSCEF Doc. No. 7, filed 2099-05-27 by Public, John Q (tied by motion 1)
+    Service under motion 1 after it: NYSCEF Doc. No. 8, AFFIDAVIT OF SERVICE, filed 2099-05-28
+NYSCEF Doc. No. 9, ORDER, filed 2099-07-01
+  Notice of entry: none tied to it.
+An order with no notice of entry has none on the court's Document List, which runs to NYSCEF Doc. No. 14, the latest received 2099-08-02, and knows nothing filed after it.
 ```
 
 ## wp lexbunker papers

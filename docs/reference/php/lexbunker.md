@@ -8,7 +8,7 @@ transcript.php, import.php, ocr.php, words.php) and of the mail a person
 adds to the case from Apple Mail (includes/mail.php, mail-store.php,
 mime.php), and it shows that record
 two ways: to a person as a file explorer (includes/explorer.php) and to
-an agent as MCP tools (includes/tools.php), which
+an agent as MCP tools (includes/tools.php, mail-tools.php, orders.php), which
 includes/connect.php helps an agent reach and includes/reads.php keeps a
 line of, so a person sees what the agent has read. The command line asks the same
 questions the tools answer (includes/class-lexbunker-cli.php,

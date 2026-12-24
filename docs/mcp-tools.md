@@ -2,7 +2,7 @@ _Generated from the code by `node bin/docs.mjs`. To change this page, change the
 
 # MCP tools
 
-The papers of a court case kept on this site, and the mail a person chose to add to it: where the case stands, full-text search by page, any page word for word, the filings, hearings and mail in order, and citations. It reads and never writes, and it does not reach the mailbox: only messages already added to a case.
+The papers of a court case kept on this site, and the mail a person chose to add to it: where the case stands, full-text search by page, any page word for word, the filings, hearings and mail in order, the court's orders with the notices of entry its list ties to them, and citations. It reads and never writes, and it does not reach the mailbox: only messages already added to a case.
 
 |  |  |
 | --- | --- |
@@ -219,6 +219,48 @@ On a page of a transcript that reads by line, `transcript` is added
 (lexbunker_tool_lines()), citing the lines asked for or the whole page.
 
 Answered by `lexbunker_tool_cite()`.
+
+### Annotations
+
+| Annotation | Value |
+| --- | --- |
+| `readOnlyHint` | `true` |
+| `idempotentHint` | `true` |
+
+## lexbunker-orders
+
+Each decision, order and judgment of the court, oldest first, with the notices of entry tied to it and, for each notice, the affidavits and affirmations of service the court's Document List puts under the same motion number and received on or after the notice. A notice is tied to an order (`tied_by`: `motion`) only when the court's Document List puts the notice under a motion number and exactly one order under that motion was filed on or before the notice; every other notice of entry is in `untied`. The tool does not know what a paper of service served: `service_after` is only what the list puts under the motion after the notice. No paper's words are read: what a paper is comes from the type the court's list gives it, or, for a paper the list does not name, from the name of the court's download. A paper the list names that the folder lacks is listed from the list and marked not in the folder. `looked_in` says what an order with no notice rests on: the court's list and how far it runs, or only the folder and how many numbers it lacks. It gives the days filed and nothing else: no deadline, and no judgment of whether a notice or its service was proper. For a federal case it lists the orders alone, since notices of entry are not read from a federal docket.
+
+Known to WordPress as the ability `lexbunker/orders` ("Orders").
+
+### Takes
+
+| Input | Type | Required | Default | What it is |
+| --- | --- | --- | --- | --- |
+| `case` | string |  |  | Which case: its name, case number or slug. Leave out when the site holds one case. |
+
+### Answers with
+
+The answer holds `orders`, at most LEXBUNKER_ORDERS_LIMIT, oldest first
+(an order with no day last), each with `order`, the paper, and `notices`,
+the notices of entry tied to it, each a paper with `tied_by` (`motion`)
+and `service_after`, the affidavits and affirmations of service the
+court's list puts under the notice's motion number and received on or
+after its day, which says nothing of what each one served; `untied`, the
+notices of entry that could not be tied to exactly one order, each with
+its `motion` when it has one and its `service_after`; `looked_in`, what an
+order with no notice rests on: `source` `list` with `runs_to`, the highest
+number on the court's list, and `received`, the latest day it gives, or
+`folder` with `missing`, how many document numbers below the folder's
+highest it lacks, and `highest`, each with `say`, a sentence saying the
+same; and `more`, true when there were more orders or untied notices than
+were returned. A paper in the folder is as lexbunker_tool_row() gives it,
+with `filer` and `in_folder` true; one the list names that the folder
+lacks has an empty `cite`, `received` in place of `filed`, `in_folder`
+false, `source`, and `say`. In a federal case `notices` and `untied` are
+null and `looked_in` has `source` `federal`.
+
+Answered by `lexbunker_tool_orders()`.
 
 ### Annotations
 

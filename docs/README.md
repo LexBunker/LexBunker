@@ -10,7 +10,7 @@ transcript.php, import.php, ocr.php, words.php) and of the mail a person
 adds to the case from Apple Mail (includes/mail.php, mail-store.php,
 mime.php), and it shows that record
 two ways: to a person as a file explorer (includes/explorer.php) and to
-an agent as MCP tools (includes/tools.php), which
+an agent as MCP tools (includes/tools.php, mail-tools.php, orders.php), which
 includes/connect.php helps an agent reach and includes/reads.php keeps a
 line of, so a person sees what the agent has read. The command line asks the same
 questions the tools answer (includes/class-lexbunker-cli.php,
@@ -29,7 +29,7 @@ feature that serves none of these does not belong here.
 | Page | What it holds |
 | --- | --- |
 | [Commands](cli.md) | Reads court papers into WordPress and answers questions about them. |
-| [MCP tools](mcp-tools.md) | The papers of a court case kept on this site, and the mail a person chose to add to it: where the case stands, full-text search by page, any page word for word, the filings, hearings and mail in order, and citations. |
+| [MCP tools](mcp-tools.md) | The papers of a court case kept on this site, and the mail a person chose to add to it: where the case stands, full-text search by page, any page word for word, the filings, hearings and mail in order, the court's orders with the notices of entry its list ties to them, and citations. |
 | [REST routes](rest.md) | The plugin's REST routes, which the file explorer is built on, all live under this namespace. |
 | [The record](data.md) | The record: what WordPress keeps about a case. |
 | [Hooks](hooks.md) | The filters and actions the plugin fires. |
@@ -61,6 +61,7 @@ feature that serves none of these does not belong here.
 | [includes/missing.php](reference/php/missing.md) | What a case knows of a paper it does not hold. |
 | [includes/nyscef.php](reference/php/nyscef.md) | NYSCEF's Document List: the court's own list of a case's papers. |
 | [includes/ocr.php](reference/php/ocr.md) | Scanned pages read in the reader's browser. |
+| [includes/orders.php](reference/php/orders.md) | The orders tool: each order of the court, oldest first, with the notices of entry the court's own list ties to it and the papers of service listed after each notice. |
 | [includes/pacer.php](reference/php/pacer.md) | PACER's Docket Report: a federal court's own list of a case's entries. |
 | [includes/pdf-write.php](reference/php/pdf-write.md) | Writing a PDF of plain words: headed sections, each beginning a page, with a bookmark for each and the page's number at its foot. |
 | [includes/read.php](reference/php/read.md) | Reading a PDF: the words on each page, and what the court put on the file. |
