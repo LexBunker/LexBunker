@@ -92,6 +92,9 @@ $orders_list_case = scorecard_orders_case(
 		array( 26, 'NOTICE OF ENTRY', '2099-08-02' ),
 		array( 27, 'NOTICE OF ENTRY', '2099-08-01' ),
 		array( 28, 'ORDER', '2099-08-02' ),
+		array( 29, 'NOTICE OF ENTRY', '2099-08-01' ),
+		// Past the list's reach the download's name is all there is, and it gives no motion.
+		array( 30, 'NOTICE OF ENTRY', '2099-08-03' ),
 	),
 	array(
 		1  => $orders_row( 'NOTICE OF MOTION', '2099-04-01', 1 ),
@@ -127,10 +130,11 @@ $orders_list_case = scorecard_orders_case(
 		25 => $orders_row( '', '2099-08-01', 1 ),
 		// A filing the court sent back is left out.
 		26 => $orders_row( 'NOTICE OF ENTRY', '2099-08-02', 1, 'Returned For Correction' ),
-		// A motion of 0, or none written, is no motion.
+		// None written, like 0 below, is no motion.
 		27 => $orders_row( 'NOTICE OF ENTRY', '2099-08-01', '' ),
 		// An order no notice names.
 		28 => $orders_row( 'ORDER', '2099-08-02', 8 ),
+		29 => $orders_row( 'NOTICE OF ENTRY', '2099-08-01', 0 ),
 	)
 );
 $orders_folder_case  = scorecard_orders_case(
@@ -139,7 +143,8 @@ $orders_folder_case  = scorecard_orders_case(
 	array(
 		array( 1, 'SUMMONS WITH NOTICE', '2099-02-01' ),
 		array( 3, 'ORDER', '2099-03-01' ),
-		array( 4, 'NOTICE OF ENTRY', '2099-03-05' ),
+		// The title the import takes from the court's download name.
+		array( 4, lexbunker_read_name( '4_I2099000123_Jane_Q_Roe_v_Richard_Roe_NOTICE_OF_ENTRY_4.pdf' )['title'] ?? '', '2099-03-05' ),
 		array( 6, 'DECISION + ORDER ON MOTION', '2099-04-01' ),
 	)
 );
@@ -153,6 +158,18 @@ $orders_federal_case = scorecard_orders_case(
 	)
 );
 $orders_empty_case   = scorecard_orders_case( 'Roe v. Roe (orders, empty)', 'nyscef', array() );
+$orders_quiet_case   = scorecard_orders_case(
+	'Roe v. Roe (orders, no notices)',
+	'nyscef',
+	array(
+		array( 2, 'ORDER', '2099-03-01' ),
+		array( 3, 'AFFIDAVIT OF SERVICE', '2099-03-02' ),
+	),
+	array(
+		2 => $orders_row( 'ORDER', '2099-03-01', 1 ),
+		3 => $orders_row( 'AFFIDAVIT OF SERVICE', '2099-03-02', 1 ),
+	)
+);
 $orders_run          = static fn ( string $name ) => wp_get_ability( 'lexbunker/orders' )->execute( array( 'case' => $name ) );
 $orders_numbers      = static fn ( array $rows ): array => array_column( $rows, 'number' );
 
@@ -204,17 +221,17 @@ $check(
 $check(
 	'orders-untied',
 	'Tools',
-	'A notice of entry the court\'s list cannot tie to exactly one order is listed untied with its motion: under a motion with two orders, filed before the motion\'s only order, under a motion with only an order to show cause and a proposed order, with no day, beside an order with no day, or under motion 0; a row with an empty type, a filing sent back for correction and service under no motion are not in the answer',
+	'A notice of entry the court\'s list cannot tie to exactly one order is listed untied with its motion: under a motion with two orders, filed before the motion\'s only order, under a motion with only an order to show cause and a proposed order, with no day, beside an order with no day, under motion 0 or none, or past the list\'s reach; a row with an empty type, a filing sent back for correction and service under no motion are not in the answer',
 	static function () use ( $orders_list_case, $orders_run, $orders_numbers ) {
 		$answer = $orders_list_case ? $orders_run( 'Roe v. Roe (orders)' ) : null;
 		if ( ! is_array( $answer ) ) {
 			return 'The case could not be made.';
 		}
 		$untied = $answer['untied'];
-		if ( array( 13, 14, 18, 24, 27, 21 ) !== $orders_numbers( $untied ) ) {
+		if ( array( 13, 14, 18, 24, 27, 29, 30, 21 ) !== $orders_numbers( $untied ) ) {
 			return 'The untied notices are numbers ' . implode( ', ', $orders_numbers( $untied ) ) . '.';
 		}
-		if ( array( 2, 3, 4, 7, null, 6 ) !== array_column( $untied, 'motion' ) || array_filter( array_column( $untied, 'tied_by' ) ) ) {
+		if ( array( 2, 3, 4, 7, null, null, null, 6 ) !== array_column( $untied, 'motion' ) || array_filter( array_column( $untied, 'tied_by' ) ) ) {
 			return 'The untied notices are ' . wp_json_encode( $untied );
 		}
 		$every = array();
@@ -234,13 +251,13 @@ $check(
 $check(
 	'orders-looked-in',
 	'Tools',
-	'The orders tool says what an order with no notice of entry rests on: how far the court\'s list runs and the latest day it gives, or, without the list, how many numbers the folder lacks below its highest and that the Document List added to the folder is what ties notices; without the list every notice is untied; an empty case answers with nothing and says so; a federal case lists its orders with notices null',
-	static function () use ( $orders_list_case, $orders_folder_case, $orders_federal_case, $orders_empty_case, $orders_run, $orders_numbers ) {
-		if ( ! $orders_list_case || ! $orders_folder_case || ! $orders_federal_case || ! $orders_empty_case ) {
+	'The orders tool says what an order with no notice of entry rests on: how far the court\'s list runs and the latest day it gives, or, without the list, how many numbers the folder lacks below its highest and that the Document List added to the folder is what ties notices; without the list every notice is untied; a case with orders and no notice, and an empty case, answer with no notices and say what was looked in; a federal case lists its orders with notices null',
+	static function () use ( $orders_list_case, $orders_folder_case, $orders_federal_case, $orders_empty_case, $orders_quiet_case, $orders_run, $orders_numbers ) {
+		if ( ! $orders_list_case || ! $orders_folder_case || ! $orders_federal_case || ! $orders_empty_case || ! $orders_quiet_case ) {
 			return 'The cases could not be made.';
 		}
 		$list = $orders_run( 'Roe v. Roe (orders)' )['looked_in'];
-		if ( 'list' !== $list['source'] || 28 !== $list['runs_to'] || '2099-08-02' !== $list['received'] || ! str_contains( $list['say'], 'runs to NYSCEF Doc. No. 28, the latest received 2099-08-02,' ) ) {
+		if ( 'list' !== $list['source'] || 29 !== $list['runs_to'] || '2099-08-02' !== $list['received'] || ! str_starts_with( $list['say'], 'The court\'s Document List runs to NYSCEF Doc. No. 29, the latest received 2099-08-02, and knows nothing filed after it' ) || ! str_contains( $list['say'], 'untied may still be for it' ) ) {
 			return 'With the list it says ' . wp_json_encode( $list );
 		}
 		$folder = $orders_run( 'Roe v. Roe (orders, no list)' );
@@ -250,6 +267,10 @@ $check(
 		}
 		if ( 'folder' !== $seen['source'] || 2 !== $seen['missing'] || 6 !== $seen['highest'] || ! str_contains( $seen['say'], 'lacks 2 document numbers below its highest, NYSCEF Doc. No. 6' ) || ! str_contains( $seen['say'], 'Document List' ) || ! str_contains( $seen['say'], 'read the folder again' ) ) {
 			return 'Without the list it says ' . wp_json_encode( $seen );
+		}
+		$quiet = $orders_run( 'Roe v. Roe (orders, no notices)' );
+		if ( array( 2 ) !== $orders_numbers( array_column( $quiet['orders'], 'order' ) ) || array() !== $quiet['orders'][0]['notices'] || array() !== $quiet['untied'] || 'list' !== $quiet['looked_in']['source'] ) {
+			return 'A case with an order and no notice answers ' . wp_json_encode( $quiet );
 		}
 		$empty = $orders_run( 'Roe v. Roe (orders, empty)' );
 		if ( array() !== $empty['orders'] || array() !== $empty['untied'] || 0 !== $empty['looked_in']['highest'] || ! str_contains( $empty['looked_in']['say'], 'holds no numbered paper' ) || false !== $empty['more'] ) {
@@ -287,7 +308,7 @@ $check(
 				return "The card lacks \"{$line}\": " . implode( ' / ', array_slice( $card, 0, 8 ) );
 			}
 		}
-		if ( ! str_starts_with( (string) end( $card ), 'An order with no notice of entry has none on the court\'s Document List' ) ) {
+		if ( ! str_starts_with( (string) end( $card ), 'The court\'s Document List runs to NYSCEF Doc. No. 29' ) ) {
 			return 'The card ends: ' . end( $card );
 		}
 		$answer = $orders_run( 'Roe v. Roe (orders)' );
@@ -300,7 +321,7 @@ $check(
 	}
 );
 
-foreach ( array( $orders_list_case, $orders_folder_case, $orders_federal_case, $orders_empty_case ) as $orders_made ) {
+foreach ( array( $orders_list_case, $orders_folder_case, $orders_federal_case, $orders_empty_case, $orders_quiet_case ) as $orders_made ) {
 	if ( $orders_made ) {
 		lexbunker_forget_case( $orders_made );
 	}

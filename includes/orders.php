@@ -296,7 +296,7 @@ function lexbunker_orders_looked_in( array $case, array $entries, array $listed 
 			'source'   => 'list',
 			'runs_to'  => $runs_to,
 			'received' => $latest,
-			'say'      => sprintf( 'An order with no notice of entry has none on %s, which runs to %s%s and knows nothing filed after it.', LEXBUNKER_ORDERS_FROM_LIST, lexbunker_cite( $case['court'], $runs_to ), '' === $latest ? '' : ", the latest received {$latest}," ),
+			'say'      => sprintf( 'The court\'s Document List runs to %s%s and knows nothing filed after it. An order shown with no notice has none that the list ties to it and to no other order; a notice listed as untied may still be for it.', lexbunker_cite( $case['court'], $runs_to ), '' === $latest ? '' : ", the latest received {$latest}," ),
 		);
 	}
 	$held    = array_filter( $entries, static fn ( array $entry ): bool => null !== $entry['paper'] );

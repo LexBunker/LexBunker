@@ -382,11 +382,11 @@ wp lexbunker orders [<case>] [--format=<format>]
 ```
 $ wp lexbunker orders I2099000123
 NYSCEF Doc. No. 5, DECISION + ORDER ON MOTION, filed 2099-05-20
-  Notice of entry: NYSCEF Doc. No. 7, filed 2099-05-27 by Public, John Q (tied by motion 1)
+  Notice of entry: NYSCEF Doc. No. 7, NOTICE OF ENTRY, filed 2099-05-27 by Public, John Q (tied by motion 1)
     Service under motion 1 after it: NYSCEF Doc. No. 8, AFFIDAVIT OF SERVICE, filed 2099-05-28
 NYSCEF Doc. No. 9, ORDER, filed 2099-07-01
   Notice of entry: none tied to it.
-An order with no notice of entry has none on the court's Document List, which runs to NYSCEF Doc. No. 14, the latest received 2099-08-02, and knows nothing filed after it.
+The court's Document List runs to NYSCEF Doc. No. 14, the latest received 2099-08-02, and knows nothing filed after it. An order shown with no notice has none that the list ties to it and to no other order; a notice listed as untied may still be for it.
 ```
 
 ## wp lexbunker papers
