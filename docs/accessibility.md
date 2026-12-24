@@ -15,7 +15,7 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 ### Before you ship a screen
 
 1. Does every focusable thing show the one solid ring, with nothing removing the outline?
-2. Is every separate control at least `--lexbunker-target` (44px) each way?
+2. Is every separate control at least `--lexbunker-target` (44px) each way? `npm run screen -- targets` measures it in the states it visits.
 3. Can the whole screen be used with the keyboard alone, with focus never lost?
 4. Does `node bin/contrast.mjs` exit clean, with only tokens used for colour?
 5. Is every result, count and failure also said through `speak()`?
@@ -99,7 +99,7 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 | 2.5.2 | Pointer Cancellation | A | Met | bin/a11y-check.mjs with a real pointer: on a row, the More button, the Mail button and a menu item, a press changes nothing, a press moved off and released elsewhere changes nothing, and a press and release on it acts. |
 | 2.5.3 | Label in Name | A | Met | bin/a11y-check.mjs runs axe's label-content-name-mismatch in each of 7 states and finds every control's name holds its visible words. |
 | 2.5.4 | Motion Actuation | A | Not applicable | No motion input. |
-| 2.5.5 | Target Size (Enhanced) | AAA | Met | Controls, list rows, a menu's items, the folders, the parts of a path and a button that reads as words are 44px tall (--lexbunker-target). A tick box is pressed by its label, which is that tall. Links among a message's words and the PDF viewer are not. |
+| 2.5.5 | Target Size (Enhanced) | AAA | Met | Controls, list rows, a menu's items, the folders, the parts of a path, a button that reads as words, a message's "Remove from this case" and the names of its PDFs, and the line that says what an agent last read are 44px or more each way (--lexbunker-target). A tick box is pressed by its label, which is that large. `tests/screen/targets.spec.mjs` (`npm run screen -- targets`) measures every control a pointer presses in each state of the screen it visits, at 1288 and 390 wide, and fails on one under 44 by 44; a link among a sentence's words is not measured, a tick box is measured as its label, and the browser's own PDF viewer is not ours to size. It does not visit the Connect dialog once a password is made, or a folder being read. |
 | 2.5.6 | Concurrent Input Mechanisms | AAA | Met | Pointer and keys both work. |
 | 2.5.7 | Dragging Movements | AA | Met | bin/a11y-check.mjs finds no script in assets/ that listens for a drag or a move of the pointer, and no slider or draggable thing on the page. The PDF viewer's own panning is the browser's. |
 | 2.5.8 | Target Size (Minimum) | AA | Met | As 2.5.5. |
