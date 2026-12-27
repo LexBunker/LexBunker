@@ -52,6 +52,8 @@ body {
 	--lexbunker-measure: 80ch;
 	/* The room search keeps: its glyph, "Search every page of this case" whole, and the key's hint after it. */
 	--lexbunker-search-min: 20rem;
+	/* The least search is given in a narrow window, where Mail and the menu stand beside it. */
+	--lexbunker-search-narrow: 9rem;
 	--lexbunker-key-room: 2rem;
 	/* The least the case's name is given before the bar goes to a second row. */
 	--lexbunker-case-min: 7rem;
@@ -1783,10 +1785,9 @@ body {
 	cursor: pointer;
 }
 
-/* Until an agent has read something the line holds its room, unseen and out of the tab order, so its first words move nothing in the bar. */
+/* Until an agent has read something the line is not in the bar, and the case's name has its room. */
 .lexbunker-agent-line[hidden] {
-	display: block;
-	visibility: hidden;
+	display: none;
 }
 
 .lexbunker-agent-line:hover {
@@ -2007,7 +2008,7 @@ body {
 	}
 }
 
-/* Narrower still, the bar is rows in the order the keyboard meets them, so neither field squeezes the other: the case beside the mark, as wide as the row leaves; search across the whole width, its words in full; then Mail and, at the row's end, the menu. */
+/* Narrower still, the bar is two rows in the order the keyboard meets them: the case beside the mark, as wide as the row leaves; then search, which takes what Mail and the menu at the row's end leave it. */
 @media (max-width: 40em) {
 	.lexbunker-case {
 		flex: 1 1 calc(100% - var(--lexbunker-mark-size) - var(--lexbunker-gap));
@@ -2026,7 +2027,16 @@ body {
 	}
 
 	.lexbunker-search-wrap {
-		flex-basis: 100%;
+		flex-basis: var(--lexbunker-search-narrow);
+	}
+
+	/* The key's hint gives its room to the field's own words. */
+	.lexbunker-search {
+		padding-right: var(--lexbunker-gap);
+	}
+
+	.lexbunker-key {
+		display: none;
 	}
 }
 

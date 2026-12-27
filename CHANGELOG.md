@@ -3,6 +3,8 @@
 ## Unreleased
 
 - In the words pane, "Text" is a boxed button like the page buttons beside it, and the control it opens takes a row of its own between the head and the words, so the words stay in view while their size and line length are changed. Its two rows of buttons no longer touch, and the box of words is as wide as the pane at every line length, so its scrollbar is at the pane's edge and not part-way across it.
+- The case's name in the bar has the room the line about your agent used to hold empty until an agent had read something, so a long name is cut later or not at all.
+- In a narrow window the bar is two rows, the case and then search with Mail and the menu beside it, where Mail and the menu had a third row to themselves.
 
 ## 0.4.0
 
