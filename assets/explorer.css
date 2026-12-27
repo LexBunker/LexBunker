@@ -953,11 +953,12 @@ body {
 	cursor: default;
 }
 
+/* The room kept for a scrollbar is kept on both sides, so a folder's ring, drawn inside the list, stands as far from the left edge as from the right. */
 .lexbunker-folders {
 	height: var(--lexbunker-folders-height);
 	max-height: 40vh;
 	overflow-y: auto;
-	scrollbar-gutter: stable;
+	scrollbar-gutter: stable both-edges;
 	margin-bottom: var(--lexbunker-gap);
 	border: 1px solid var(--lexbunker-line);
 	border-radius: var(--lexbunker-radius);

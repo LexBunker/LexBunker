@@ -14,8 +14,8 @@
 - "Connect an agent…" says where the settings go before they are made as well as after, and "Copy" stands in its place beside Close, waiting until there are settings to copy. Close used to stand short of the dialog's edge over an empty band.
 - In "Mail", "Tick all messages" is a boxed button with what the dialog last did beside it, over the list; the words to look for are as wide as the day under them; a long case name takes two lines of the heading at most, and is said whole in its tip; and the rule over the last row is darker and thicker while more of the dialog lies under it.
 - The heading "Never add mail naming" is now "Addresses to leave out".
-- "Kept addresses" is no longer ringed when a click opens it; the keyboard still brings the ring. Help's text, which takes the keyboard as it opens, is ringed inside its own edge as the panes are.
-- A button that cannot be pressed yet, such as "Copy", "Add messages" or "Tick all messages", is drawn plain with readable words and a faint edge, where it was faded to half its strength.
+- "Kept addresses" is no longer ringed when a click opens it; the keyboard still brings the ring. Help's text, which takes the keyboard as it opens, is ringed inside its own edge as the panes are. In "Add a case", a folder's ring stands as far from the list's right edge as from its left, where it stopped short of the right edge at the room kept for a scrollbar.
+- A button that cannot be pressed yet, such as "Copy", "Add messages" or "Tick all messages", is drawn plain with readable words and a dashed edge, where it was faded to half its strength.
 - In a narrow window the question "Clear all … lines?" has a line of its own over its buttons, where it was squeezed beside them and cut off.
 
 ## 0.4.0
