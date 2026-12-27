@@ -28,9 +28,8 @@ const SAYS = {
 /** What to do about Apple Mail when the site is started this way, for a person who adds mail. */
 const MAIL = 'Started this way, the site runs as PHP itself, not as Terminal: to add mail from Apple Mail, give the PHP named above Full Disk Access in System Settings, Privacy & Security.';
 
-/** The question asked before writing the item, by the state it is in. */
+/** The question asked before writing the item, by the state it is in: what is there now, what will be written, what it runs, and where what it prints goes. */
 const writing = ( status ) => {
-	const runs = `Each time you log in to this Mac, macOS will run ${ status.command }. What it prints goes to ${ status.log }. It starts the site at login and does not start it again if it stops. You can turn it off from this menu.`;
 	const before = {
 		stale: `${ status.path } no longer matches how this site runs${ status.moved ? ': the PHP it starts is no longer there, as after an upgrade' : '' }. It runs ${ status.was }. LexBunker will write it again.`,
 		disabled: `${ status.path } is in place, but macOS has it turned off. LexBunker will write it again and turn it on.`,
@@ -38,7 +37,12 @@ const writing = ( status ) => {
 	}[ status.state ] || `LexBunker will write ${ status.path }.`;
 	return {
 		title: 'stale' === status.state ? 'Write the login item again?' : 'Start this site when this Mac starts?',
-		about: `${ before } ${ runs } ${ api.canMail ? MAIL : '' }`.trim(),
+		about: [
+			before,
+			`Each time you log in to this Mac, macOS will run ${ status.command }`,
+			`What it prints goes to ${ status.log }. It starts the site at login and does not start it again if it stops. You can turn it off from this menu.`,
+			...( api.canMail ? [ MAIL ] : [] ),
+		],
 		go: 'stale' === status.state ? 'Write it again' : 'Start it with the Mac',
 		keep: 'Not now',
 	};

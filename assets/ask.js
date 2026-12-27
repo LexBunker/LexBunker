@@ -14,7 +14,7 @@ import { el } from './dom.js';
 import { voice } from './speak.js';
 
 const title = el( 'h2', { id: 'lexbunker-ask-title' } );
-const about = el( 'p', { id: 'lexbunker-ask-about' } );
+const about = el( 'div', { id: 'lexbunker-ask-about' } );
 const keep = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Keep it' } );
 const go = el( 'button', { className: 'lexbunker-button is-primary', type: 'button' } );
 
@@ -55,7 +55,7 @@ question.addEventListener( 'close', () => ! question.open && settle( false ) );
  *
  * @param {Object} asked       What to ask.
  * @param {string} asked.title The question, as the dialog's heading.
- * @param {string} asked.about What goes and what stays.
+ * @param {string|string[]} asked.about What goes and what stays: a paragraph, or several.
  * @param {string} asked.go    The words on the button that goes ahead.
  * @param {string} asked.keep  The words on the button that does not; "Keep it" when not given.
  * @return {Promise<boolean>} True when the person chose to go ahead; false for "Keep it" or Escape.
@@ -64,7 +64,7 @@ export const ask = ( asked ) => new Promise( ( told ) => {
 	// A question still open is answered as "Keep it" before another is asked.
 	settle( false );
 	title.textContent = asked.title;
-	about.textContent = asked.about;
+	about.replaceChildren( ...[ asked.about ].flat().map( ( text ) => el( 'p', { textContent: text } ) ) );
 	go.textContent = asked.go;
 	keep.textContent = asked.keep || 'Keep it';
 	answer = told;

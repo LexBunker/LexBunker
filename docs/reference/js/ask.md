@@ -33,7 +33,7 @@ Asks, and waits for the answer.
 
 - `{Object} asked`: What to ask.
 - `{string} asked.title`: The question, as the dialog's heading.
-- `{string} asked.about`: What goes and what stays.
+- `{string|string[]} asked.about`: What goes and what stays: a paragraph, or several.
 - `{string} asked.go`: The words on the button that goes ahead.
 - `{string} asked.keep`: The words on the button that does not; "Keep it" when not given.
 - Returns `{Promise<boolean>}`: True when the person chose to go ahead; false for "Keep it" or Escape.

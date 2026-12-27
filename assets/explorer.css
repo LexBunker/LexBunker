@@ -955,6 +955,11 @@ body {
 	margin: 0 0 var(--lexbunker-gap);
 }
 
+/* A paragraph may name a file by its whole path, longer than a narrow dialog is wide: it breaks where it must. */
+.lexbunker-dialog p {
+	overflow-wrap: anywhere;
+}
+
 /* Running text: a line of no more than the measure, and leaded for reading. */
 .lexbunker-dialog p,
 .lexbunker-first p {
