@@ -80,6 +80,8 @@ feature that serves none of these does not belong here.
 | [assets/folder.js](reference/js/folder.md) | Reads a case's folder a few papers at a time. |
 | [assets/help.js](reference/js/help.md) | "Help…": the one place the screen explains itself. |
 | [assets/kinds.js](reference/js/kinds.md) | What a paper is: its kind, from the short fixed list the site reads the court's document types into (includes/kind.php). |
+| [assets/mail-new.js](reference/js/mail-new.md) | Which messages of a case were added by the automatic update and have not been opened since: the "new" flags and the count on the Mail button. |
+| [assets/mail-watch.js](reference/js/mail-watch.md) | Asks for the automatic update of a case's kept mail again while the screen stays open and in view. |
 | [assets/mail.js](reference/js/mail.md) | "Mail": a dialog that finds, in Apple Mail on this Mac, the messages from, to or copied to one address, and adds to the open case the ones the person ticks. |
 | [assets/menu.js](reference/js/menu.md) | A button that opens a menu, as the keyboard and a screen reader expect one (the WAI-ARIA menu button): Enter, Space or the down arrow opens it with the first item ready, the arrows, Home, End and a letter move among the items, Escape closes it and goes back to the button, Tab closes it and moves on, and a click anywhere else closes it. |
 | [assets/ocr-page.js](reference/js/ocr-page.md) | A picture of one page of a PDF, drawn by pdf.js at the size OCR reads best. pdf.js takes the file apart in its own worker; only the drawing is done here. |

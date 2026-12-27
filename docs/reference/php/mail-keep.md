@@ -114,7 +114,7 @@ when the switch is off, no address is kept, or Apple Mail cannot be read
 (which is not worth saying, so nothing is written either).
 
 - `int $case_id`: The case.
-- Returns `array{due: bool, addresses: list<string>, skip_automated: bool}`
+- Returns `array{due: bool, addresses: list<string>, skip_automated: bool, wait: int}`: `wait` is the seconds after which asking again can find it due: the page keeps no clock of its own.
 
 ### lexbunker_route_mail_keep()
 
