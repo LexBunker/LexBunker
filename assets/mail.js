@@ -457,10 +457,11 @@ const keptTitle = el( 'h3', { className: 'lexbunker-kept-title', id: 'lexbunker-
 keptTitle.addEventListener( 'blur', () => keptTitle.classList.remove( 'is-pointed' ) );
 // Read out with each "Stop keeping", which it is about.
 const keptStay = el( 'span', { id: 'lexbunker-kept-stay', textContent: 'When you stop keeping an address, the messages already added stay in this case.' } );
-const keptAbout = el( 'p', { id: 'lexbunker-kept-about' }, [ 'Update adds the mail of these addresses to this case without your ticking each message. If you have connected an agent, it can read every message added. ', keptStay ] );
+const keptAbout = el( 'p', { id: 'lexbunker-kept-about' }, [ 'Update adds the mail of these addresses to this case without your ticking each message, from the day under Since when one is given. If you have connected an agent, it can read every message added. ', keptStay ] );
 
 const keepField = el( 'input', { className: 'lexbunker-field', type: 'text', inputMode: 'email', autocomplete: 'off', spellcheck: false, placeholder: 'name@example.com, or @example.com for everyone there', id: 'lexbunker-kept-field' } );
 const keepBoxes = ROLES.map( ( [ value, label ] ) => el( 'label', {}, [ el( 'input', { type: 'checkbox', value, checked: true } ), label ] ) );
+const keepSince = el( 'input', { className: 'lexbunker-field', type: 'date', id: 'lexbunker-kept-since' } );
 const keepNow = el( 'input', { type: 'checkbox', checked: true } );
 const keepAdd = el( 'button', { className: 'lexbunker-button', type: 'submit', textContent: 'Keep' } );
 // Always there, so a refusal comes and goes without moving the list under it.
@@ -468,7 +469,10 @@ const keepRefused = el( 'p', { className: 'lexbunker-kept-refused', id: 'lexbunk
 const keeping = el( 'form', { className: 'lexbunker-kept-add' }, [
 	el( 'label', { htmlFor: keepField.id, textContent: 'Address to keep up to date' } ),
 	keepField,
-	el( 'fieldset', { className: 'lexbunker-kept-roles' }, [ el( 'legend', { textContent: 'Mail where it is' } ), ...keepBoxes ] ),
+	el( 'div', { className: 'lexbunker-kept-set' }, [
+		el( 'fieldset', { className: 'lexbunker-kept-roles' }, [ el( 'legend', { textContent: 'Mail where it is' } ), ...keepBoxes ] ),
+		el( 'label', { className: 'lexbunker-kept-since' }, [ 'Since', keepSince ] ),
+	] ),
 	el( 'label', { className: 'lexbunker-kept-choice' }, [ keepNow, 'Add its mail now' ] ),
 	keepAdd,
 	keepRefused,
@@ -594,13 +598,19 @@ const keptRows = new Map();
 /** Rows made since the page was loaded, so each has ids of its own. */
 let keptMade = 0;
 
+/** " from March 12, 2031 on" for an address kept from a day, whose mail is counted from it; nothing for one kept whole. */
+const fromOn = ( one ) => ( one.since ? ` from ${ dayOf( one.since ) } on` : '' );
+
 /** How much of an address's mail the case holds, and the day of the newest. */
 const holdsOf = ( one ) => ( one.messages_added
-	? `${ plural( one.messages_added, 'message', 'messages' ) } in this case, the newest from ${ dayOf( one.last_message_date ) }.`
-	: 'No message in this case.' );
+	? `${ plural( one.messages_added, 'message', 'messages' ) } in this case${ fromOn( one ) }, the newest from ${ dayOf( one.last_message_date ) }.`
+	: `No message in this case${ fromOn( one ) }.` );
 
-/** Whether Mail has ever been looked through for an address and held nothing: most likely it is mistyped. */
-const noneFound = ( one ) => one.mailbox_matches === 0 && ! one.messages_added;
+/** Whether Mail has ever been looked through for an address and held nothing: most likely it is mistyped. An address kept from a day may simply have sent nothing since. */
+const noneFound = ( one ) => one.mailbox_matches === 0 && ! one.messages_added && ! one.since;
+
+/** What Mail held of an address when it was counted, and when: from its first day on, when it has one. */
+const heldOn = ( one, count, when ) => ( one.since ? `On ${ when } Mail held ${ count }${ fromOn( one ) }` : `Mail held ${ count } on ${ when }` );
 
 /** What is known of whether the case is up to date for an address: only what was counted when Mail was last looked through for it, and the day that was. */
 const stateOf = ( one ) => {
@@ -613,10 +623,10 @@ const stateOf = ( one ) => {
 		return `Mail held nothing for it on ${ when }. Check the spelling.`;
 	}
 	if ( one.coverage === 'gap' ) {
-		return `Mail held ${ one.mailbox_matches_exact ? '' : 'at least ' }${ held.toLocaleString() } on ${ when }, ${ one.gap.toLocaleString() } more than this case holds.`;
+		return `${ heldOn( one, `${ one.mailbox_matches_exact ? '' : 'at least ' }${ held.toLocaleString() }`, when ) }, ${ one.gap.toLocaleString() } more than this case holds.`;
 	}
 	if ( one.coverage === 'covered' ) {
-		return `Up to date on ${ when }, when Mail held ${ held.toLocaleString() }.`;
+		return `Up to date on ${ when }, when Mail held ${ held.toLocaleString() }${ fromOn( one ) }.`;
 	}
 	return `Mail held more than one search lists on ${ when }, so there may be mail this case lacks.`;
 };
@@ -628,6 +638,10 @@ const fillRow = ( row, one ) => {
 	row.state.textContent = stateOf( one );
 	row.state.classList.toggle( 'is-flagged', noneFound( one ) );
 	row.boxes.forEach( ( box ) => ( box.checked = one.roles.includes( box.value ) ) );
+	// A day being typed is left as it is.
+	if ( document.activeElement !== row.since ) {
+		row.since.value = one.since || '';
+	}
 };
 
 /** Says how many addresses are kept, and of how many Mail held nothing; with none, says so in the list's place. Nothing of it shows while messages are found. */
@@ -707,6 +721,8 @@ const updatedSaid = ( did ) => [
 const updateRow = async ( one, mine ) => {
 	const row = keptRows.get( one );
 	const did = { added: 0, completed: 0, held: 0, left: 0, barred: 0, failed: [], papers: [], refused: '' };
+	// A first day changed just before is written before the address is updated from it.
+	await row.saving;
 	const mailbox = source.value.trim();
 	const skip = keptQuiet.checked;
 	row.did.classList.remove( 'is-failed' );
@@ -835,6 +851,39 @@ const keptRow = ( one ) => {
 			}
 		} );
 	} );
+	// The first day of its mail kept: written when the field is left or Enter is pressed in it, so a day half typed is not taken for a whole one.
+	row.saving = Promise.resolve();
+	row.since = el( 'input', { className: 'lexbunker-field', type: 'date' } );
+	row.since.setAttribute( 'aria-labelledby', `${ id }-since ${ id }-address` );
+	const saveSince = () => {
+		const day = row.since.value;
+		if ( row.since.validity.badInput ) {
+			say( `${ name }: give the whole day under Since, or clear it to keep all of its mail.`, true );
+			return;
+		}
+		if ( day === ( row.one.since || '' ) ) {
+			return;
+		}
+		row.saving = ( async () => {
+			try {
+				await post( '/mail/keep', { address: name, roles: row.one.roles, since: day } );
+				keptChanged++;
+				row.one = { ...row.one, since: day };
+				say( day ? `${ name }: its mail from ${ dayOf( day ) } on is now kept up to date.` : `${ name }: all of its mail is now kept up to date.` );
+				await readKept();
+			} catch ( error ) {
+				row.since.value = row.one.since || '';
+				say( error.message, true );
+			}
+		} )();
+	};
+	row.since.addEventListener( 'blur', saveSince );
+	row.since.addEventListener( 'keydown', ( event ) => {
+		if ( event.key === 'Enter' ) {
+			event.preventDefault();
+			saveSince();
+		}
+	} );
 	row.holds = el( 'span', { className: 'lexbunker-kept-holds' } );
 	row.state = el( 'span', { className: 'lexbunker-kept-state' } );
 	row.did = el( 'span', { className: 'lexbunker-kept-did' } );
@@ -875,7 +924,10 @@ const keptRow = ( one ) => {
 			// One line for what is known and what an update is doing or came to, so a row is as tall updating as not.
 			el( 'span', {}, [ row.state, ' ', row.did ] ),
 		] ),
-		roles,
+		el( 'div', { className: 'lexbunker-kept-set' }, [
+			roles,
+			el( 'label', { className: 'lexbunker-kept-since' }, [ el( 'span', { id: `${ id }-since`, textContent: 'Since' } ), row.since ] ),
+		] ),
 		row.update,
 		row.stop,
 	] );
@@ -923,9 +975,16 @@ keeping.addEventListener( 'submit', async ( event ) => {
 		return;
 	}
 	const roles = keepBoxes.map( ( box ) => box.firstChild ).filter( ( box ) => box.checked ).map( ( box ) => box.value );
+	if ( keepSince.validity.badInput ) {
+		keepRefuse( 'Give the whole day under Since, or clear it to keep all of the mail.' );
+		keepSince.focus( { preventScroll: true } );
+		return;
+	}
 	let name;
+	let day;
 	try {
-		( { address: name } = await post( '/mail/keep', { address: keepField.value, roles } ) );
+		// With no day given, an address already kept keeps the day it has.
+		( { address: name, since: day } = await post( '/mail/keep', { address: keepField.value, roles, ...( keepSince.value ? { since: keepSince.value } : {} ) } ) );
 		// A reading asked for before this is out of date.
 		keptChanged++;
 	} catch ( error ) {
@@ -934,11 +993,12 @@ keeping.addEventListener( 'submit', async ( event ) => {
 		return;
 	}
 	const already = keptRows.has( name );
-	keepField.value = '';
+	keepField.value = keepSince.value = '';
 	keepRefuse( '' );
 	await readKept().catch( ( error ) => say( error.message, true ) );
 	keptRows.get( name )?.item.scrollIntoView( { block: 'nearest' } );
-	const said = already ? `${ name } was already kept; mail where it is ${ rolesSaid( roles.length ? roles : ROLES.map( ( [ value ] ) => value ) ) } is now kept up to date. ` : `${ name } is kept. `;
+	const from = day ? `, its mail from ${ dayOf( day ) } on` : '';
+	const said = already ? `${ name } was already kept; mail where it is ${ rolesSaid( roles.length ? roles : ROLES.map( ( [ value ] ) => value ) ) } is now kept up to date${ from }. ` : `${ name } is kept${ from }. `;
 	if ( keepNow.checked && keptRows.has( name ) ) {
 		await updateKeptRows( [ name ], said );
 	} else {

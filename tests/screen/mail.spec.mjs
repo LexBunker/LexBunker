@@ -276,8 +276,9 @@ test( "By keys alone: \"Kept addresses\" is a view of its own in the Mail dialog
 		if ( first.rows.length !== 1 || ! /^sam@poe-law\.example \| 5 messages in this case, the newest from March \d+, 2031\. \| Mail held 6 on \w+ \d+, \d{4}, 1 more than this case holds\.$/.test( first.rows[ 0 ] ) || first.count !== '1 address.' ) {
 			return `The list says "${ first.count }" and holds: ${ first.rows.join( ' / ' ) }.`;
 		}
-		const listed = ( await tree( `${ mailDialog } .lexbunker-kept-list` ) ).filter( ( node ) => [ 'list', 'listitem', 'checkbox', 'button', 'group' ].includes( node.role ) ).map( ( node ) => `${ node.role } ${ node.name || '' }`.trim() );
-		const wantListed = [ 'list Kept addresses', 'listitem', 'group Mail where it is sam@poe-law.example', 'checkbox From sam@poe-law.example', 'checkbox To sam@poe-law.example', 'checkbox Cc sam@poe-law.example', 'button Update sam@poe-law.example', 'button Stop keeping sam@poe-law.example' ];
+		// The first day is a date field named with the address; the browser gives it a button of its own that opens a calendar.
+		const listed = ( await tree( `${ mailDialog } .lexbunker-kept-list` ) ).filter( ( node ) => [ 'list', 'listitem', 'checkbox', 'button', 'group', 'Date' ].includes( node.role ) ).map( ( node ) => `${ node.role } ${ node.name || '' }`.trim() );
+		const wantListed = [ 'list Kept addresses', 'listitem', 'group Mail where it is sam@poe-law.example', 'checkbox From sam@poe-law.example', 'checkbox To sam@poe-law.example', 'checkbox Cc sam@poe-law.example', 'Date Since sam@poe-law.example', 'button Show date picker Show date picker', 'button Update sam@poe-law.example', 'button Stop keeping sam@poe-law.example' ];
 		if ( listed.join( ' | ' ) !== wantListed.join( ' | ' ) ) {
 			return `A screen reader finds in the list: ${ listed.join( ' | ' ) }.`;
 		}
@@ -328,9 +329,12 @@ test( "By keys alone: \"Kept addresses\" is a view of its own in the Mail dialog
 			return `Space left "${ unticked.name }" ticked.`;
 		}
 		await page.keyboard.press( 'Tab' );
-		await on( 'One Tab on from the roles', 'Update smm@poe-law.example' );
+		await on( 'One Tab on from the roles', 'Since smm@poe-law.example' );
+		// The day's own parts each take a Tab.
+		await pressTo( 'Tab', onText, 'Update', VIEWER_PRESSES );
+		await on( 'Past the first day', 'Update smm@poe-law.example' );
 		await page.keyboard.press( 'Tab' );
-		await on( 'Two Tabs on from the roles', 'Stop keeping smm@poe-law.example' );
+		await on( 'One Tab on from Update', 'Stop keeping smm@poe-law.example' );
 		const stays = await page.evaluate( () => document.getElementById( document.activeElement.getAttribute( 'aria-describedby' ) )?.textContent || '' );
 		if ( ! /the messages already added stay in this case/.test( stays ) ) {
 			return `"Stop keeping" is described as: "${ stays }".`;
@@ -375,6 +379,74 @@ test( "By keys alone: \"Kept addresses\" is a view of its own in the Mail dialog
 		await page.keyboard.press( 'Escape' );
 		await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, mailDialog );
 		await on( 'After Escape', /^Mail(, \d+ new messages?)?$/ );
+		return true;
+	} )();
+	expect( said ).toBe( true );
+} );
+
+test( "By keys alone: an address is kept from a day, its mail from before that day is not added and not counted, and the day is changed on its row, where a day half typed is not taken", async ( { page, roe } ) => {
+	const { on, pressTo } = await keysOf( page );
+	const said = await ( async () => {
+		const noteIs = ( pattern ) => page.waitForFunction( ( [ selector, source ] ) => new RegExp( source ).test( document.querySelector( `${ selector } .lexbunker-mail-note` ).textContent ), [ mailDialog, pattern.source ], { timeout: STEP_MS } ).catch( async () => {
+			throw new Error( `The note under the dialog says "${ await page.$eval( `${ mailDialog } .lexbunker-mail-note`, ( note ) => note.textContent ) }", not ${ pattern }.` );
+		} );
+		/** The one row's lines, its day and the messages the case holds, by the day each was sent. */
+		const rowNow = () => page.evaluate( ( selector ) => {
+			const row = document.querySelector( `${ selector } .lexbunker-kept-row` );
+			return {
+				lines: [ ...row.querySelector( '.lexbunker-kept-who' ).children ].map( ( line ) => line.textContent.trim() ).join( ' | ' ),
+				since: row.querySelector( 'input[type="date"]' ).value,
+			};
+		}, mailDialog );
+		await page.keyboard.press( 'Shift' );
+		await page.focus( '.lexbunker-mail-open' );
+		await page.keyboard.press( 'Enter' );
+		await page.waitForSelector( `${ mailDialog }[open]` );
+		await pressTo( 'Tab', onText, 'Kept addresses', VIEWER_PRESSES );
+		await page.keyboard.press( 'Enter' );
+		await page.keyboard.press( 'Tab' );
+		await on( 'One Tab on from the heading', 'Address to keep up to date' );
+		await page.keyboard.type( 'sam@poe-law.example' );
+		// Past the three roles to the day, which is typed as the field shows it: month, day and year.
+		await pressTo( 'Tab', () => document.activeElement.id === 'lexbunker-kept-since', '', VIEWER_PRESSES );
+		await on( 'On the first day', 'Since' );
+		await page.keyboard.type( '03122031' );
+		await pressTo( 'Tab', onText, 'Keep', VIEWER_PRESSES );
+		await page.keyboard.press( 'Enter' );
+		// Of its six messages in Mail, 1003 on the day and 1004 after it are added; 1006 after it is not on this Mac.
+		await noteIs( /^sam@poe-law\.example is kept, its mail from March 12, 2031 on\. 2 messages added\./ );
+		await page.waitForFunction( ( selector ) => / more than this case holds\./.test( document.querySelector( `${ selector } .lexbunker-kept-row` )?.textContent || '' ), mailDialog, { timeout: STEP_MS } );
+		const kept = await rowNow();
+		if ( kept.since !== '2031-03-12' || ! /^sam@poe-law\.example \| 2 messages in this case from March 12, 2031 on, the newest from March 15, 2031\. \| On \w+ \d+, \d{4} Mail held 3 from March 12, 2031 on, 1 more than this case holds\./.test( kept.lines ) ) {
+			return `Kept from March 12, the row's day is "${ kept.since }" and it says: ${ kept.lines }.`;
+		}
+		// On the row, the day is named with the address; half a day typed and Enter keeps the day as it was.
+		await page.focus( `${ mailDialog } .lexbunker-kept-row input[type="date"]` );
+		await on( 'On the row\'s day', 'Since sam@poe-law.example' );
+		await page.keyboard.press( 'Backspace' );
+		await page.keyboard.press( 'Enter' );
+		await noteIs( /^sam@poe-law\.example: give the whole day under Since, or clear it to keep all of its mail\.$/ );
+		await page.keyboard.type( '03' );
+		// A later day, and Enter: the day is written, and what was counted from the old one is forgotten.
+		await page.keyboard.press( 'Shift+Tab' );
+		await page.keyboard.type( '03162031' );
+		await page.keyboard.press( 'Enter' );
+		await noteIs( /^sam@poe-law\.example: its mail from March 16, 2031 on is now kept up to date\.$/ );
+		await page.waitForFunction( ( selector ) => /No message in this case from March 16, 2031 on\./.test( document.querySelector( `${ selector } .lexbunker-kept-row` ).textContent ), mailDialog, { timeout: STEP_MS } );
+		const later = await rowNow();
+		if ( later.since !== '2031-03-16' || ! /\| Mail has not been looked through for it yet\./.test( later.lines ) ) {
+			return `Kept from March 16, the row's day is "${ later.since }" and it says: ${ later.lines }.`;
+		}
+		await pressTo( 'Tab', onText, 'Update', VIEWER_PRESSES );
+		await page.keyboard.press( 'Enter' );
+		await noteIs( /^sam@poe-law\.example: Nothing new to add\.$/ );
+		// The row is read again once the update ends.
+		await page.waitForFunction( ( selector ) => /Mail held/.test( document.querySelector( `${ selector } .lexbunker-kept-row` ).textContent ), mailDialog, { timeout: STEP_MS } ).catch( () => null );
+		const updated = await rowNow();
+		const held = await page.$$eval( '.lexbunker-row.is-mail', ( rows ) => rows.length );
+		if ( ! /\| On \w+ \d+, \d{4} Mail held 1 from March 16, 2031 on, 1 more than this case holds\./.test( updated.lines ) || held !== 2 ) {
+			return `Updated from March 16, the row says: ${ updated.lines }, and the list holds ${ held } messages.`;
+		}
 		return true;
 	} )();
 	expect( said ).toBe( true );

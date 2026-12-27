@@ -24,6 +24,9 @@ const LEXBUNKER_STRESS_CASE = 'I2099000789';
 const LEXBUNKER_STRESS_MESSAGES = 320;
 const LEXBUNKER_STRESS_ADDED    = 260;
 
+/** The day the appraiser's mail is kept from, part way through the made-up store, so one kept address counts only its later mail. */
+const LEXBUNKER_STRESS_KEPT_SINCE = '2030-09-01';
+
 /** The made-up people who write to one another, by address: who they are, as Mail keeps a name. */
 const LEXBUNKER_STRESS_PEOPLE = array(
 	'counsel'   => array( 'morgan.poe@poe-doe-and-example-llp.example', 'Morgan T. Poe, Esq.' ),
@@ -231,7 +234,7 @@ function lexbunker_stress_seed(): void {
 	$pdfs = glob( $case['folder'] . '/1_*.pdf' );
 	$ids  = lexbunker_stress_mail_store( WP_CONTENT_DIR . '/stress-mail', (string) $pdfs[0] );
 	$told = lexbunker_add_mail( $case['id'], array_slice( $ids, 0, LEXBUNKER_STRESS_ADDED ) );
-	// Ten kept addresses, in the states the Mail dialog tells apart: most counted in Mail, as a search or an Update leaves them; two that are a slip of the hand for another and so match nothing; one kept and never looked for.
+	// Ten kept addresses, in the states the Mail dialog tells apart: most counted in Mail, as a search or an Update leaves them; one kept only from a day; two that are a slip of the hand for another and so match nothing; one kept and never looked for.
 	$kept = array(
 		LEXBUNKER_STRESS_PEOPLE['counsel'][0]   => array(),
 		LEXBUNKER_STRESS_PEOPLE['paralegal'][0] => array(),
@@ -244,7 +247,7 @@ function lexbunker_stress_seed(): void {
 		LEXBUNKER_STRESS_MISTYPED[1]            => array( 'from', 'to' ),
 	);
 	foreach ( $kept as $address => $roles ) {
-		lexbunker_mail_keep_address( $case['id'], $address, $roles );
+		lexbunker_mail_keep_address( $case['id'], $address, $roles, LEXBUNKER_STRESS_PEOPLE['appraiser'][0] === $address ? LEXBUNKER_STRESS_KEPT_SINCE : null );
 		$roles = $roles ? $roles : LEXBUNKER_MAIL_ROLES;
 		$found = lexbunker_mail_find( $address, $roles );
 		lexbunker_mail_note_search(

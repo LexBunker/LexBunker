@@ -1392,7 +1392,7 @@ body {
 	color: var(--lexbunker-quiet);
 }
 
-/* Keeping another: its label over the field, then on one line the field, the roles, whether its mail is added now, and the button; under them, room for why an address was refused. In a narrower dialog the field has a line to itself. */
+/* Keeping another: its label over the field, then on one line the field, the roles over its first day, whether its mail is added now, and the button; under them, room for why an address was refused. In a narrower dialog the field has a line to itself. */
 .lexbunker-kept-add {
 	display: grid;
 	grid-template-columns: minmax(var(--lexbunker-kept-field-min), 1fr) auto auto auto;
@@ -1430,8 +1430,26 @@ body {
 }
 
 .lexbunker-kept-roles legend,
-.lexbunker-kept-lead {
+.lexbunker-kept-lead,
+.lexbunker-kept-since {
 	color: var(--lexbunker-quiet);
+}
+
+/* In the form and on a row, the roles and, under them, the first day of the address's mail kept: its word, then the day. */
+.lexbunker-kept-set {
+	display: grid;
+	justify-items: start;
+	min-width: 0;
+}
+
+.lexbunker-kept-since {
+	display: flex;
+	gap: var(--lexbunker-gap);
+	align-items: center;
+}
+
+.lexbunker-kept-since > .lexbunker-field {
+	color: var(--lexbunker-ink);
 }
 
 .lexbunker-kept-roles label,
@@ -1581,7 +1599,7 @@ body {
 		grid-template-columns: minmax(0, 1fr) auto;
 	}
 
-	.lexbunker-kept-add > .lexbunker-kept-roles {
+	.lexbunker-kept-add > .lexbunker-kept-set {
 		grid-column: 1 / -1;
 	}
 }
@@ -1594,7 +1612,7 @@ body {
 	}
 
 	.lexbunker-kept-row > .lexbunker-kept-who,
-	.lexbunker-kept-row > .lexbunker-kept-roles {
+	.lexbunker-kept-row > .lexbunker-kept-set {
 		flex: 1 0 100%;
 	}
 
