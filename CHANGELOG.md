@@ -9,6 +9,12 @@
 - In a narrow window a paper's row is two lines, its title across the row and the day and pages under it in small type, where the title had about a third of the row.
 - A found passage stands a little under the line that says which paper and page it is from, where the two all but touched.
 - The line under the open paper is laid out by the reader's width. In a wide reader it is one row; in a narrower one what is said of the paper has the first row, and the kind, "Set", "Read again" and "Check the words" share the rows under it, each reaching both edges. "Set" is one of the line's buttons, ruled off as the others are, where it was a box of its own. A button of that line with the keyboard shows its whole ring.
+- Every dialog ends the same way: a rule, then its buttons, with what the dialog last did beside them. "Add a case" says what it could not do there, where it kept an empty band under the folders.
+- A list in a dialog that holds nothing says so in the middle of its box. In "Mail" that line stood left of the middle, in "What your agent has read" at the top of a tall empty box, and the two lists of "Kept addresses" said it two ways; the addresses left out are now in a box as the kept ones are.
+- "Connect an agent…" says where the settings go before they are made as well as after, and "Copy" stands in its place beside Close, waiting until there are settings to copy. Close used to stand short of the dialog's edge over an empty band.
+- In "Mail", "Tick all messages" is a boxed button with what the dialog last did beside it, over the list; the words to look for are as wide as the day under them; a long case name takes two lines of the heading at most, and is said whole in its tip; and the rule over the last row darkens while more of the dialog lies under it.
+- The heading "Never add mail naming" is now "Addresses to leave out".
+- In a narrow window the question "Clear all … lines?" has a line of its own over its buttons, where it was squeezed beside them and cut off.
 
 ## 0.4.0
 
