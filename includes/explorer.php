@@ -71,6 +71,8 @@ function lexbunker_render_front(): void {
 		'connect'   => lexbunker_connect(),
 		// The kinds a paper can be, by name, as the screen writes them.
 		'kinds'     => lexbunker_kind_labels(),
+		// Which LexBunker this is, for the foot of the More menu and of Help.
+		'version'   => lexbunker_version_line(),
 	);
 	nocache_headers();
 	// phpcs:disable WordPress.WP.EnqueuedResources -- this document has no wp_head(): a theme's and other plugins' assets stay out of it.

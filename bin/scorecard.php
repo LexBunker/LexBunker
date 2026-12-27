@@ -108,6 +108,88 @@ $check(
 	}
 );
 
+$check(
+	'version-commit',
+	'Install',
+	'Names the commit a git checkout is at, from a plain .git, a worktree, packed refs or a detached HEAD, and nothing for a release or a .git it cannot read',
+	static function () {
+		$base = get_temp_dir() . 'lexbunker-git-' . wp_generate_password( 8, false );
+		$one  = str_repeat( 'a1', 20 );
+		$two  = str_repeat( 'b2', 20 );
+		$put  = static function ( string $path, string $text ): void {
+			wp_mkdir_p( dirname( $path ) );
+			file_put_contents( $path, $text ); // phpcs:ignore
+		};
+		// Each plugin folder, the files under it, and the commit it should be named by.
+		$cases = array(
+			'a plain .git with the branch in a file of its own' => array(
+				array(
+					'.git/HEAD'            => "ref: refs/heads/main\n",
+					'.git/refs/heads/main' => "$one\n",
+				),
+				substr( $one, 0, 7 ),
+			),
+			'a branch only in packed-refs'                      => array(
+				array(
+					'.git/HEAD'        => "ref: refs/heads/main\n",
+					'.git/packed-refs' => "# pack-refs with: peeled fully-peeled sorted\n$two refs/heads/other\n$one refs/heads/main\n^$two\n",
+				),
+				substr( $one, 0, 7 ),
+			),
+			'a detached HEAD'                                   => array( array( '.git/HEAD' => "$two\n" ), substr( $two, 0, 7 ) ),
+			'a worktree, its branch in the main checkout'       => array(
+				array(
+					'.git'                                => "gitdir: ../main/.git/worktrees/w\n",
+					'../main/.git/worktrees/w/HEAD'       => "ref: refs/heads/feat\n",
+					'../main/.git/worktrees/w/commondir'  => "../..\n",
+					'../main/.git/refs/heads/feat'        => "$two\n",
+					'../main/.git/packed-refs'            => "$one refs/heads/feat\n",
+				),
+				substr( $two, 0, 7 ),
+			),
+			'no .git, as in a release'                          => array( array( 'lexbunker.php' => '' ), '' ),
+			'a HEAD that is neither a commit nor a ref'         => array( array( '.git/HEAD' => "nonsense\n" ), '' ),
+			'a branch that is nowhere'                          => array( array( '.git/HEAD' => "ref: refs/heads/gone\n" ), '' ),
+			'a branch that holds no commit'                     => array(
+				array(
+					'.git/HEAD'            => "ref: refs/heads/main\n",
+					'.git/refs/heads/main' => "not a commit\n",
+				),
+				'',
+			),
+			'a ref that climbs out of .git'                     => array(
+				array(
+					'.git/HEAD' => "ref: refs/../../outside\n",
+					'outside'   => "$one\n",
+				),
+				'',
+			),
+			'a .git file that names no folder'                  => array( array( '.git' => "garbage\n" ), '' ),
+			'a .git file naming a folder that is not there'     => array( array( '.git' => "gitdir: /nowhere/at/all\n" ), '' ),
+		);
+		$wrong = array();
+		foreach ( array_values( $cases ) as $at => list( $files, $want ) ) {
+			$root = "$base/$at/plugin";
+			wp_mkdir_p( $root );
+			foreach ( $files as $path => $text ) {
+				// wp_mkdir_p() refuses a path with "..", so a file beside the plugin's folder is named without it.
+				$put( str_replace( '/plugin/../', '/', "$root/$path" ), $text );
+			}
+			$got = lexbunker_commit( $root );
+			if ( $got !== $want ) {
+				$wrong[] = array_keys( $cases )[ $at ] . " gave \"$got\", not \"$want\"";
+			}
+		}
+		require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
+		require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-direct.php';
+		( new WP_Filesystem_Direct( null ) )->rmdir( $base, true );
+		if ( ! preg_match( '/^LexBunker ' . preg_quote( LEXBUNKER_VERSION, '/' ) . '(?: \([0-9a-f]{7}\))?$/', lexbunker_version_line() ) ) {
+			$wrong[] = 'the line on screen is "' . lexbunker_version_line() . '"';
+		}
+		return $wrong ? implode( '; ', $wrong ) . '.' : true;
+	}
+);
+
 /* ---- Reading a New York case ---- */
 
 // What case-status answers with no case named, asked while the site holds no case and again while it holds one; the check is among the tools'.

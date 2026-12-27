@@ -42,6 +42,12 @@ const LEXBUNKER_UPDATE_RETRY = HOUR_IN_SECONDS;
 /** How long the ask may take, in seconds. */
 const LEXBUNKER_UPDATE_TIMEOUT = 5;
 
+/** How many characters of a commit name it on screen, as `git rev-parse --short` does. */
+const LEXBUNKER_COMMIT_SHORT = 7;
+
+/** The most bytes read of one file git keeps: HEAD, a ref and a worktree's .git are one line; packed-refs is a line for each branch and tag. */
+const LEXBUNKER_GIT_FILE_MAX = 1048576;
+
 add_filter( 'pre_set_site_transient_update_plugins', 'lexbunker_offer_update' );
 add_filter( 'plugins_api', 'lexbunker_describe_update', 10, 3 );
 
@@ -174,4 +180,88 @@ function lexbunker_describe_update( $result, $action, $args ) {
 			'changelog'   => wpautop( esc_html( $release['notes'] ) ),
 		),
 	);
+}
+
+/**
+ * The line that says which LexBunker this is, as the foot of the More menu
+ * and of Help show it: the version, and the short commit when the plugin
+ * runs from a git checkout, so someone running it from source can tell
+ * which code is live.
+ */
+function lexbunker_version_line(): string {
+	$commit = lexbunker_commit( dirname( LEXBUNKER_FILE ) );
+	return 'LexBunker ' . LEXBUNKER_VERSION . ( '' === $commit ? '' : " ($commit)" );
+}
+
+/**
+ * The short commit a git checkout of the plugin is at, read from the files
+ * git keeps in the plugin's own .git: no git command is run, and no folder
+ * above the plugin is looked at, so a release kept inside a site's own
+ * repository does not take that repository's commit. A .git is a folder, or
+ * in a worktree a file naming the folder that holds its HEAD; the branch
+ * HEAD names is a file of its own or a line of packed-refs.
+ *
+ * @param string $root The plugin's folder.
+ * @return string Seven hex characters, or empty when there is no .git, as in a release, or anything in it is missing or not as git writes it.
+ */
+function lexbunker_commit( string $root ): string {
+	$git = $root . '/.git';
+	if ( is_file( $git ) ) {
+		if ( ! preg_match( '/^gitdir: (.+?)\s*$/', lexbunker_git_file( $git ), $named ) ) {
+			return '';
+		}
+		$git = path_is_absolute( $named[1] ) ? $named[1] : $root . '/' . $named[1];
+	}
+	if ( ! is_dir( $git ) ) {
+		return '';
+	}
+	// A worktree's folder holds its HEAD; the branches are in the main checkout's, which its commondir names.
+	$common = trim( lexbunker_git_file( $git . '/commondir' ) );
+	$common = '' === $common ? $git : ( path_is_absolute( $common ) ? $common : $git . '/' . $common );
+	$head   = trim( lexbunker_git_file( $git . '/HEAD' ) );
+	if ( ! preg_match( '#^ref: (refs/[A-Za-z0-9._/-]+)$#', $head, $ref ) ) {
+		// A detached HEAD is the commit itself.
+		return lexbunker_short_commit( $head );
+	}
+	if ( str_contains( $ref[1], '..' ) ) {
+		return '';
+	}
+	foreach ( array( $git, $common ) as $folder ) {
+		$loose = trim( lexbunker_git_file( $folder . '/' . $ref[1] ) );
+		if ( '' !== $loose ) {
+			return lexbunker_short_commit( $loose );
+		}
+	}
+	foreach ( explode( "\n", lexbunker_git_file( $common . '/packed-refs' ) ) as $line ) {
+		$parts = explode( ' ', trim( $line ) );
+		if ( 2 === count( $parts ) && $parts[1] === $ref[1] ) {
+			return lexbunker_short_commit( $parts[0] );
+		}
+	}
+	return '';
+}
+
+/**
+ * The first characters of a commit's name, when it is one.
+ *
+ * @param string $name What a ref or HEAD holds.
+ * @return string The short commit, or empty when the name is not 40 or 64 hex characters.
+ */
+function lexbunker_short_commit( string $name ): string {
+	return preg_match( '/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/', $name ) ? substr( $name, 0, LEXBUNKER_COMMIT_SHORT ) : '';
+}
+
+/**
+ * One of the small files git keeps, as text.
+ *
+ * @param string $path The file.
+ * @return string What it holds, or empty when it is not a readable file or is larger than one of git's would be.
+ */
+function lexbunker_git_file( string $path ): string {
+	if ( ! is_file( $path ) || ! is_readable( $path ) || filesize( $path ) > LEXBUNKER_GIT_FILE_MAX ) {
+		return '';
+	}
+	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a small file on this computer.
+	$text = file_get_contents( $path );
+	return false === $text ? '' : $text;
 }
