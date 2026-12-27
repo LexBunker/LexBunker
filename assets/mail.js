@@ -47,8 +47,8 @@ const until = el( 'input', { className: 'lexbunker-field', type: 'date', id: 'le
 const find = el( 'button', { className: 'lexbunker-button', type: 'submit', textContent: 'Find messages' } );
 const found = el( 'div', { className: 'lexbunker-found', role: 'group', ariaLabel: 'Messages found' } );
 // Always there, so the list under it stays put; it can be pressed once a search lists a message that can be added.
-const all = el( 'button', { className: 'lexbunker-link lexbunker-found-all', type: 'button', textContent: 'Tick all messages', disabled: true } );
-// Always there, so a count and a refusal come and go without moving the buttons under them.
+const all = el( 'button', { className: 'lexbunker-button lexbunker-found-all', type: 'button', textContent: 'Tick all messages', disabled: true } );
+// Always there, beside that button, so a count and a refusal come and go without moving the list under them.
 const note = el( 'p', { className: 'lexbunker-mail-note' } );
 // Said beside the button that does it: a message added is one an agent can read.
 const reads = el( 'p', { className: 'lexbunker-mail-reads', id: 'lexbunker-mail-reads', textContent: 'If you have connected an agent, it can read every message you add, by ticking, with Update or automatically for the kept addresses. What a hosted agent reads goes to the company that runs it. Leave out mail with your own lawyer unless you mean it to be read.' } );
@@ -81,13 +81,11 @@ const asking = el( 'form', { className: 'lexbunker-mail-ask' }, [
 	find,
 ] );
 
+// Everything over the last row is one box, which scrolls when the window is too short for it: the row that closes the dialog stays on screen.
+const body = el( 'div', { className: 'lexbunker-mail-body' }, [ title, about, asking, el( 'div', { className: 'lexbunker-found-head' }, [ all, note ] ), found, reads ] );
+const lastRow = el( 'div', { className: 'lexbunker-dialog-row' }, [ updating, close, add ] );
 /** The dialog itself, for the explorer to place. */
-export const mail = el( 'dialog', { className: 'lexbunker-dialog lexbunker-mail' }, [
-	// Everything over the last row is one box, which scrolls when the window is too short for it: the row that closes the dialog stays on screen.
-	el( 'div', { className: 'lexbunker-mail-body' }, [ title, about, asking, all, found, note, reads ] ),
-	el( 'div', { className: 'lexbunker-dialog-row' }, [ updating, close, add ] ),
-	voice(),
-] );
+export const mail = el( 'dialog', { className: 'lexbunker-dialog lexbunker-mail' }, [ body, lastRow, voice() ] );
 mail.setAttribute( 'aria-labelledby', title.id );
 mail.setAttribute( 'aria-describedby', about.id );
 
@@ -494,7 +492,7 @@ const keptChoices = el( 'div', { className: 'lexbunker-kept-choices' }, [
 ] );
 /* ---- The addresses this case never takes mail from: under the kept addresses ---- */
 
-const neverTitle = el( 'h3', { className: 'lexbunker-never-title', id: 'lexbunker-never-title', textContent: 'Never add mail naming' } );
+const neverTitle = el( 'h3', { className: 'lexbunker-never-title', id: 'lexbunker-never-title', textContent: 'Addresses to leave out' } );
 const neverAbout = el( 'p', { className: 'lexbunker-never-about', id: 'lexbunker-never-about', textContent: 'A message is not added to this case, by ticking, Update or automatically, when its From, To, Cc or Bcc names one of these addresses. Use @example.com for everyone at a domain. Messages already in the case stay until you remove them.' } );
 const neverField = el( 'input', { className: 'lexbunker-field', type: 'text', inputMode: 'email', autocomplete: 'off', spellcheck: false, placeholder: 'name@example.com, or @example.com for everyone there', id: 'lexbunker-never-field' } );
 const neverAdd = el( 'button', { className: 'lexbunker-button', type: 'submit', textContent: 'Never add' } );
@@ -562,6 +560,12 @@ const keptSometimes = [ keptCount, keptList, keptNone, keptWhere ];
 asking.before( keptTitle, keptAbout, keeping, keptCount, keptList, keptNone, keptChoices, keptWhere, neverBox );
 const back = el( 'button', { className: 'lexbunker-button lexbunker-dialog-aside', type: 'button', textContent: 'Back to finding messages', hidden: true } );
 updating.before( back );
+
+/** Marks the last row while the box over it holds more than shows, so the rule between them is drawn as an edge that something lies under. */
+const markMore = () => lastRow.classList.toggle( 'is-over-more', body.scrollHeight - body.scrollTop - body.clientHeight > 1 );
+body.addEventListener( 'scroll', markMore, { passive: true } );
+const sized = new ResizeObserver( markMore );
+[ body, ...body.children ].forEach( ( part ) => sized.observe( part ) );
 
 /** Everything that finds and adds messages, which the kept addresses stand in place of. */
 const finding = [ about, asking, all, found, reads, updating, add ];
@@ -1037,6 +1041,7 @@ export const showMail = ( current, onAdded ) => {
 	open.caseId = current.id;
 	open.onAdded = onAdded;
 	title.textContent = `Mail for ${ current.name }`;
+	tipText( title, title.textContent, true );
 	mail.showModal();
 	address.focus( { preventScroll: true } );
 	readChoices();

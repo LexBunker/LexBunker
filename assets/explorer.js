@@ -236,8 +236,8 @@ const chooser = el( 'dialog', { className: 'lexbunker-dialog' }, [
 		chooserAbout,
 		crumbs,
 		folders,
-		chooserNote,
 		el( 'div', { className: 'lexbunker-dialog-row' }, [
+			chooserNote,
 			el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Cancel', onclick: () => chooser.close() } ),
 			chooserGo,
 		] ),

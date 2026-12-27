@@ -27,6 +27,8 @@ body {
 	/* A paper's row in a narrow window, where its day and its pages go under its title: a line of text and a line of small type. */
 	--lexbunker-row-stacked: max(52px, 3.75em);
 	--lexbunker-passage-lines: 2;
+	/* The most lines a dialog's heading takes when it names a case. */
+	--lexbunker-heading-lines: 2;
 	--lexbunker-control-height: var(--lexbunker-target);
 	--lexbunker-list-width: minmax(420px, 2fr);
 	--lexbunker-read-width: 3fr;
@@ -945,6 +947,7 @@ body {
 	max-height: 40vh;
 	overflow-y: auto;
 	scrollbar-gutter: stable;
+	margin-bottom: var(--lexbunker-gap);
 	border: 1px solid var(--lexbunker-line);
 	border-radius: var(--lexbunker-radius);
 }
@@ -970,19 +973,34 @@ body {
 	font-variant-numeric: tabular-nums;
 }
 
-.lexbunker-note {
-	min-height: 1.5em;
-	margin: var(--lexbunker-gap) 0;
+/* What the chooser could not do, beside its buttons as what a dialog last did is. */
+.lexbunker-dialog .lexbunker-note {
+	margin: 0;
 	color: var(--lexbunker-flag);
 }
 
-/* A dialog's buttons: what closes it and, last, the one thing it is for, at the right; what is beside the point of it, at the left. */
+/* A dialog's buttons: what closes it and, last, the one thing it is for, at the right; what is beside the point of it, at the left. Every dialog ends with this row, under a rule that parts it from what the dialog holds. */
 .lexbunker-dialog-row {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: flex-end;
 	gap: var(--lexbunker-gap);
+	padding-top: var(--lexbunker-gap);
+	border-top: 1px solid var(--lexbunker-rule);
+}
+
+/* A box in a dialog that holds nothing says so in its middle, on a line as wide as the box. */
+.lexbunker-dialog .lexbunker-empty {
+	max-width: none;
+	padding: calc(2 * var(--lexbunker-gap)) var(--lexbunker-gap);
+}
+
+.lexbunker-folders:has(> .lexbunker-empty),
+.lexbunker-found:not([hidden]):has(> .lexbunker-empty),
+.lexbunker-reads-box:has(> .lexbunker-empty:not([hidden])) {
+	display: grid;
+	align-content: center;
 }
 
 .lexbunker-dialog-aside {
@@ -1020,15 +1038,21 @@ body {
 	overflow: auto;
 }
 
+/* Where the settings go, said under their box before they are made and after. */
 .lexbunker-dialog .lexbunker-where {
 	margin: var(--lexbunker-gap) 0;
 	color: var(--lexbunker-quiet);
 }
 
-/* What the dialog last did, beside its buttons: it takes the room they leave. */
-.lexbunker-said {
-	flex: 1;
+/* What the dialog last did, beside its buttons: it takes the room they leave, and a line of its own over them when its words need more than that. */
+.lexbunker-said,
+.lexbunker-dialog .lexbunker-note,
+.lexbunker-dialog .lexbunker-mail-note {
+	flex: 1 1 auto;
 	min-width: 0;
+}
+
+.lexbunker-said {
 	align-self: center;
 	color: var(--lexbunker-quiet);
 }
@@ -1210,7 +1234,7 @@ body {
 	--lexbunker-list-around: 38rem;
 }
 
-/* What is asked: the address on a line of its own, then which places count and the days, then the button. */
+/* What is asked, on one grid: a label and its field, twice to a line, and a last column for the button that finds. The address has a line of its own, as do the places that count. */
 .lexbunker-mail-ask {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr) auto;
@@ -1222,6 +1246,11 @@ body {
 .lexbunker-mail-ask > #lexbunker-mail-address,
 .lexbunker-mail-ask > .lexbunker-mail-hint {
 	grid-column: 2 / -1;
+}
+
+/* A label begins its line. */
+.lexbunker-mail-ask > label[for="lexbunker-mail-since"] {
+	grid-column: 1;
 }
 
 /* Under the address, what else its field takes, close under the field it speaks of. */
@@ -1255,9 +1284,18 @@ body {
 	scroll-padding: var(--lexbunker-ring-room);
 }
 
-.lexbunker-mail > .lexbunker-dialog-row {
-	padding-top: var(--lexbunker-gap);
-	border-top: 1px solid var(--lexbunker-rule);
+/* The row under the box has no gap over it, since the box scrolls up to its rule; while more of the box lies under the row, the rule is the darker line that edges a pane. */
+.lexbunker-mail > .lexbunker-dialog-row.is-over-more {
+	border-top-color: var(--lexbunker-line);
+}
+
+/* The heading names the case, and a long name is two lines of it at most, said whole in its tip. */
+.lexbunker-mail-body > h2 {
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: var(--lexbunker-heading-lines);
+	line-clamp: var(--lexbunker-heading-lines);
+	overflow: hidden;
 }
 
 .lexbunker-mail-body > .lexbunker-found {
@@ -1265,11 +1303,7 @@ body {
 	height: auto;
 	min-height: calc(3 * var(--lexbunker-row-height));
 	max-height: none;
-}
-
-/* The words to look for end the line they share with where to look. */
-.lexbunker-mail-ask > #lexbunker-mail-keyword {
-	grid-column: 4 / -1;
+	margin-bottom: var(--lexbunker-gap);
 }
 
 .lexbunker-mail-update {
@@ -1369,24 +1403,18 @@ body {
 	align-items: center;
 }
 
-.lexbunker-mail-body > .lexbunker-kept-list {
+/* Each list of addresses is a box; with no address in it, the box says so. */
+.lexbunker-mail-body > .lexbunker-kept-list,
+.lexbunker-dialog .lexbunker-kept-none,
+.lexbunker-never-list {
 	padding: 0;
 	border: 1px solid var(--lexbunker-line);
 	border-radius: var(--lexbunker-radius);
 	list-style: none;
 }
 
-/* With no address kept, the list's box says so. */
 .lexbunker-dialog .lexbunker-kept-none {
-	max-width: none;
 	margin: 0 0 var(--lexbunker-gap);
-	border: 1px solid var(--lexbunker-line);
-	border-radius: var(--lexbunker-radius);
-}
-
-/* A list of addresses that holds none says so in a line's room, not a pane's. */
-.lexbunker-dialog .lexbunker-kept-none,
-.lexbunker-never-list > .lexbunker-empty {
 	padding: calc(2 * var(--lexbunker-gap)) var(--lexbunker-gap);
 }
 
@@ -1462,7 +1490,7 @@ body {
 
 .lexbunker-dialog .lexbunker-never-said {
 	min-height: calc(var(--lexbunker-prose-leading) * 1em);
-	margin: 0;
+	margin: var(--lexbunker-nudge) 0;
 }
 
 .lexbunker-dialog .lexbunker-never-said.is-failed {
@@ -1470,9 +1498,7 @@ body {
 }
 
 .lexbunker-never-list {
-	margin: 0;
-	padding: 0;
-	list-style: none;
+	margin: 0 0 var(--lexbunker-gap);
 }
 
 .lexbunker-never-row {
@@ -1672,19 +1698,18 @@ body {
 	text-align: right;
 }
 
-/* The button that ticks every message listed stands over the list's left edge, and is no wider than its words. */
-.lexbunker-dialog .lexbunker-found-all {
-	align-self: flex-start;
-	max-width: 100%;
-	padding: var(--lexbunker-nudge) 0;
-	white-space: normal;
-	text-align: left;
+/* Over the list, on one line: the button that ticks every message listed, then what the dialog last did. The line is a button tall with or without either, so the list under it stays put. */
+.lexbunker-found-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--lexbunker-nudge) var(--lexbunker-gap);
+	min-height: var(--lexbunker-control-height);
+	margin-bottom: var(--lexbunker-gap);
 }
 
-/* What the dialog last did. It keeps its room when it is empty, so the buttons under it stay put. */
 .lexbunker-dialog .lexbunker-mail-note {
-	min-height: 1.5em;
-	margin: var(--lexbunker-gap) 0;
+	margin: 0;
 	color: var(--lexbunker-quiet);
 	/* It names an address, which breaks rather than runs past a narrow dialog. */
 	overflow-wrap: anywhere;
@@ -1963,12 +1988,6 @@ body {
 
 .lexbunker-read-link:focus-visible {
 	outline-offset: calc(-1 * var(--lexbunker-outline-width));
-}
-
-.lexbunker-dialog .lexbunker-reads-none {
-	margin: 0;
-	padding: var(--lexbunker-gap);
-	color: var(--lexbunker-quiet);
 }
 
 /* Help: running text in a box that scrolls between the heading and Close. A window sets the box's height, so it is the same at the start of the text and at its end. */

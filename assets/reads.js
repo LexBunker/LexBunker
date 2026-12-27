@@ -69,7 +69,7 @@ const about = el( 'p', {
 // How many lines there are: the list shows a dozen of them at a time.
 const counted = el( 'p', { className: 'lexbunker-reads-count', hidden: true } );
 const rows = el( 'ol', { className: 'lexbunker-reads-list' } );
-const none = el( 'p', { className: 'lexbunker-reads-none', textContent: 'Your agent has read nothing yet.', hidden: true } );
+const none = el( 'p', { className: 'lexbunker-reads-none lexbunker-empty', textContent: 'Your agent has read nothing yet.', hidden: true } );
 const said = el( 'span', { className: 'lexbunker-said' } );
 // Clearing cannot be undone and is seldom wanted: it stands apart from Close, at the row's other end, and asks before it clears.
 const clear = el( 'button', { className: 'lexbunker-button lexbunker-dialog-aside', type: 'button', textContent: 'Clear the list', hidden: ! api.canWrite } );
