@@ -74,6 +74,28 @@ Permission: `lexbunker_can_import()`. Who may add a case or have a folder read: 
 
 Answered by `lexbunker_route_read()`.
 
+## GET `/lexbunker/v1/login-item`
+
+Answers with the login item's status (lexbunker_login_item_status()).
+
+Permission: `lexbunker_can_set_login_item()`. Who may read or change the login item: an administrator, in person, which is signed in to this site in a browser on a request the screen signed, on a site where one can work.
+
+Takes no arguments.
+
+Answered by `lexbunker_route_login_item_status()`.
+
+## POST `/lexbunker/v1/login-item`
+
+Turns the login item on or off, and answers with its status after.
+
+Permission: `lexbunker_can_set_login_item()`. Who may read or change the login item: an administrator, in person, which is signed in to this site in a browser on a request the screen signed, on a site where one can work.
+
+| Argument | Type | In the | Required | Default | What it is |
+| --- | --- | --- | --- | --- | --- |
+| `on` | boolean | request | yes |  | True to write the login item, or write it again; false to take it away. |
+
+Answered by `lexbunker_route_login_item()`.
+
 ## GET `/lexbunker/v1/mail/<id>`
 
 One message of a case, for the reader: its `subject`, who it is `from`,

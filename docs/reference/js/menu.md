@@ -15,7 +15,7 @@ opens can return there.
 ### menuButton
 
 ```js
-menuButton( button, menu )
+menuButton( button, menu, opened = () => {} )
 ```
 
 Makes a button and a menu into a menu button. The menu's items are the
@@ -23,5 +23,6 @@ elements in it with the role `menuitem`, buttons or links.
 
 - `{HTMLElement} button`: The button.
 - `{HTMLElement} menu`: The menu, which starts hidden.
+- `{Function} opened`: Told each time the menu opens, for an item that reads what it says afresh.
 - Returns `{Object}`: `close()`, which shuts the menu and, when the keyboard was in it, goes back to the button; and `isOpen()`.
 

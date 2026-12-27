@@ -24,6 +24,7 @@ that holds one case it can be left out.
 | [`forget`](#wp-lexbunker-forget) | Removes a case from the record. |
 | [`import`](#wp-lexbunker-import) | Reads a folder of PDFs into its case. |
 | [`kind`](#wp-lexbunker-kind) | Shows what a paper is, sets it, or goes back to what the court gives. |
+| [`login-item`](#wp-lexbunker-login-item) | Says whether this site starts when the Mac starts, or stops it from |
 | [`mail`](#wp-lexbunker-mail) | Finds mail in Apple Mail to or from an address, and adds the messages chosen to a case. |
 | [`ocr`](#wp-lexbunker-ocr) | Reads, on this computer, the scanned pages nothing has read yet. |
 | [`orders`](#wp-lexbunker-orders) | Lists the court's orders, oldest first, with the notices of entry tied to each. |
@@ -275,6 +276,36 @@ Success: NYSCEF Doc. No. 12 is trial-exhibit-list, set by a person.
 
 $ wp lexbunker kind 12 --court
 Success: NYSCEF Doc. No. 12 has no kind.
+```
+
+## wp lexbunker login-item
+
+Says whether this site starts when the Mac starts, or stops it from
+
+starting then.
+
+The login item is written from the More menu on the site, and only
+there: it runs the same PHP, address and router as the server that is
+running now, and only that server knows them. The command line is not
+that server, so it cannot write one; it finds the items that serve this
+site's folder in ~/Library/LaunchAgents, and can say what each runs or
+take it away.
+
+```
+wp lexbunker login-item [<action>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[<action>]` | What to do. | `status` | `status`, `on`, `off` |
+
+```
+$ wp lexbunker login-item
+/Users/you/Library/LaunchAgents/org.lexbunker.site.8080.plist runs /opt/homebrew/bin/php -S localhost:8080 -t /Users/you/Sites/roe /Users/you/Sites/roe/router.php
+macOS has it loaded.
+
+$ wp lexbunker login-item off
+Success: Removed /Users/you/Library/LaunchAgents/org.lexbunker.site.8080.plist. This site no longer starts when the Mac starts.
 ```
 
 ## wp lexbunker mail

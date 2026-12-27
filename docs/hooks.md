@@ -28,6 +28,45 @@ Fired in `includes/explorer.php`:
 apply_filters( 'lexbunker_import_box', LEXBUNKER_IMPORT_BOX )
 ```
 
+## lexbunker_login_item_facts
+
+Filter. Filters the facts a login item is built from. A test gives made-up
+facts, with folders of its own in place of ~/Library.
+
+- `array|null $facts`: As lexbunker_login_item_found() gives them; null where none is offered.
+
+Fired in `includes/login-item.php`:
+
+```php
+apply_filters( 'lexbunker_login_item_facts', lexbunker_login_item_found( lexbunker_login_item_seen() ) )
+```
+
+## lexbunker_login_item_runner
+
+Filter. Filters what runs launchctl, plutil and sysctl for the login item. A
+test answers in their place, so no check ever reaches this Mac's own.
+
+- `callable|null $runner`: Given the arguments, returns `code` and `out`; null to run them.
+
+Fired in `includes/login-item.php`:
+
+```php
+apply_filters( 'lexbunker_login_item_runner', null )
+```
+
+## lexbunker_login_item_places
+
+Filter. Filters where the command line looks for login items. A test gives a
+folder of its own in place of ~/Library/LaunchAgents.
+
+- `array{uid: int, agents: string} $places`: The user and the folder; the folder is '' where this is not a Mac.
+
+Fired in `includes/login-item.php`:
+
+```php
+apply_filters( 'lexbunker_login_item_places', array( 'uid' => $seen['uid'], 'agents' => 'Darwin' !== $seen['os'] || '' === $seen['home'] ? '' : rtrim( $seen['home'], '/' ) . '/Library/LaunchAgents', ) )
+```
+
 ## lexbunker_mail_store
 
 Filter. Filters where Apple Mail's store is. A test points it at a made-up store; a person whose mail lives on another disk points it there.

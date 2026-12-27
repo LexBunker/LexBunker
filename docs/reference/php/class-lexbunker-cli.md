@@ -373,6 +373,24 @@ Only the messages added to the case are written, the oldest first. Each becomes 
 - `array $args`: The case, when given.
 - `array $assoc_args`: The addresses, the folder, and whether one PDF of everything and the pictures among the words are written.
 
+### Lexbunker_CLI::login_item()
+
+```php
+public function login_item( array $args ): void
+```
+
+Says whether this site starts when the Mac starts, or stops it from
+starting then.
+
+The login item is written from the More menu on the site, and only
+there: it runs the same PHP, address and router as the server that is
+running now, and only that server knows them. The command line is not
+that server, so it cannot write one; it finds the items that serve this
+site's folder in ~/Library/LaunchAgents, and can say what each runs or
+take it away.
+
+- `array $args`: The action.
+
 ### Lexbunker_CLI::answer()
 
 ```php
