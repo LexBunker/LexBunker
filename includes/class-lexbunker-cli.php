@@ -700,7 +700,7 @@ class Lexbunker_CLI {
 	 * : Count the messages copied to the address.
 	 *
 	 * [--since=<day>]
-	 * : The first day to look in, yyyy-mm-dd. With `--keep`, the first day of the address's mail to keep: Update adds only messages sent on or after it, and counts only those. `--since=` with nothing after it keeps all of its mail again; left out, the day already kept stays.
+	 * : The first day to look in, yyyy-mm-dd. With `--keep`, the first day of the address's mail to keep: Update adds only messages sent on or after it, and counts only those. `--since=all` keeps all of its mail again; left out, the day already kept stays.
 	 *
 	 * [--until=<day>]
 	 * : The last day to look in, yyyy-mm-dd.
@@ -785,8 +785,8 @@ class Lexbunker_CLI {
 	 *     # Keep one address from a day on, leaving its older mail out, and add what it has sent since.
 	 *     $ wp lexbunker mail I2099000123 --keep=counsel@example.com --since=2031-03-01 --update
 	 *     Success: Jane Q Roe v. John Q Public: counsel@example.com is kept, its mail from 2031-03-01 on.
-	 *     counsel@example.com: 2 added, 1 already in the case, 0 left out, 0 refused, 0 failed.
-	 *     Success: Jane Q Roe v. John Q Public: 2 messages added, 0 left out, 0 refused, 0 failed, from 1 address.
+	 *     counsel@example.com: 2 added, 0 completed with attachments Mail downloaded since, 1 already in the case, 0 left out, 0 refused, 0 failed.
+	 *     Success: Jane Q Roe v. John Q Public: 2 messages added, 0 completed with attachments Mail downloaded since, 0 left out, 0 refused, 0 failed, from 1 address.
 	 *
 	 *     # The addresses kept, and how much of each the case holds.
 	 *     $ wp lexbunker mail I2099000123 --kept
@@ -1084,7 +1084,7 @@ class Lexbunker_CLI {
 	 * Keeps the address given by `--keep`, with its roles and first day, and says so.
 	 *
 	 * @param array $case       The case.
-	 * @param array $assoc_args The `keep`, `from`, `to`, `cc` and `since` given.
+	 * @param array $assoc_args The `keep`, `from`, `to`, `cc` and `since` given; `since` is `all` for all of its mail.
 	 * @return string The address as kept.
 	 */
 	private function mail_keep( array $case, array $assoc_args ): string {
@@ -1093,7 +1093,8 @@ class Lexbunker_CLI {
 			$typed = lexbunker_mail_single_address( (string) $assoc_args['keep'] );
 			$roles = lexbunker_mail_coverage_records( $case['id'] )[ $typed ]['roles'] ?? LEXBUNKER_MAIL_ROLES;
 		}
-		$address = self::answer( lexbunker_mail_keep_address( $case['id'], (string) $assoc_args['keep'], $roles, isset( $assoc_args['since'] ) ? (string) $assoc_args['since'] : null ) );
+		$asked   = isset( $assoc_args['since'] ) ? (string) $assoc_args['since'] : null;
+		$address = self::answer( lexbunker_mail_keep_address( $case['id'], (string) $assoc_args['keep'], $roles, 'all' === $asked ? '' : $asked ) );
 		$since   = lexbunker_mail_coverage_records( $case['id'] )[ $address ]['since'] ?? '';
 		WP_CLI::success( sprintf( '' === $since ? '%s: %s is kept, all of its mail.' : '%s: %s is kept, its mail from %s on.', $case['name'], $address, $since ) );
 		return $address;

@@ -429,6 +429,39 @@ $check(
 	}
 );
 
+$check(
+	'cli-mail-keep',
+	'Mail',
+	'`wp lexbunker mail --keep` keeps an address from a day with the roles given, `--update` beside it adds only that mail, `--kept` lists the address with its roles, day and counts, `--since=all` keeps all of its mail again with the roles it had, and a day not on the calendar is refused',
+	static function () use ( $wp, $rows ) {
+		$term = wp_insert_term( 'Mail keep command case', LEXBUNKER_CASE );
+		$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
+		$out  = ( static function () use ( $id, $wp, $rows ) {
+			$counsel = GENERATED_MAIL_COUNSEL;
+			$bad     = $wp( "mail {$id} --keep={$counsel} --since=2031-13-01" );
+			if ( 0 === $bad->return_code || lexbunker_mail_kept_addresses( $id ) ) {
+				return 'A day not on the calendar printed "' . trim( $bad->stdout . $bad->stderr ) . '" and kept ' . wp_json_encode( lexbunker_mail_kept_addresses( $id ) ) . '.';
+			}
+			// From counsel on or after 2031-03-12: 1004, and 1006, which is not on this Mac.
+			$ran = $wp( "mail {$id} --keep={$counsel} --from --since=2031-03-12 --update" );
+			if ( 0 !== $ran->return_code || ! str_contains( $ran->stdout, "{$counsel} is kept, its mail from 2031-03-12 on." ) || ! str_contains( $ran->stdout, "{$counsel}: 1 added," ) ) {
+				return 'Kept from a day and updated, the command printed "' . trim( $ran->stdout . $ran->stderr ) . '".';
+			}
+			$kept = $rows( "mail {$id} --kept --format=json" );
+			if ( ! is_array( $kept ) || array( 'address', 'roles', 'since', 'in_case', 'mail_held', 'counted' ) !== array_keys( $kept[0] ?? array() ) || array( $counsel, 'from', '2031-03-12', 1, '2' ) !== array_slice( array_values( $kept[0] ), 0, 5 ) ) {
+				return is_array( $kept ) ? '`--kept` listed ' . wp_json_encode( $kept ) . '.' : $kept;
+			}
+			$whole = $wp( "mail {$id} --keep={$counsel} --since=all" );
+			$again = $rows( "mail {$id} --kept --format=json" );
+			return 0 === $whole->return_code && str_contains( $whole->stdout, "{$counsel} is kept, all of its mail." ) && is_array( $again ) && 'from' === ( $again[0]['roles'] ?? '' ) && '' === ( $again[0]['since'] ?? null ) ? true : 'With the day cleared, the command printed "' . trim( $whole->stdout . $whole->stderr ) . '" and `--kept` listed ' . wp_json_encode( $again ) . '.';
+		} )();
+		if ( $id ) {
+			lexbunker_forget_case( $id );
+		}
+		return $out;
+	}
+);
+
 if ( $mail_update_case ) {
 	lexbunker_forget_case( $mail_update_case );
 }

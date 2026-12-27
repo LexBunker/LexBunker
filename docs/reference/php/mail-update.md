@@ -11,6 +11,10 @@ its attachments is given those Mail has downloaded since. A request does
 one batch of one address, so a mailbox of thousands is added over many
 short requests.
 
+An address kept from a first day adds only its mail sent on or after that
+day; the messages the case already holds from before it are still given
+attachments Mail has downloaded since, since that adds no message.
+
 ## Functions
 
 ### lexbunker_register_mail_update_routes()
@@ -64,7 +68,9 @@ Adds one batch of the messages a case lacks for one saved address; the
 route and `wp lexbunker mail --update` both do it here, and the answer is
 the route's (see lexbunker_route_mail_update()). From Apple Mail, the
 messages to complete (lexbunker_mail_to_complete()) come first, and share
-the batch with the messages to add.
+the batch with the messages to add. For an address kept from a first day,
+only the messages sent on or after it are added or counted as `held`;
+the case's older ones are found only to be completed.
 
 - `int $case_id`: The case.
 - `string $address`: One of the addresses kept for the case.

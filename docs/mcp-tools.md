@@ -343,7 +343,7 @@ Answered by `lexbunker_tool_email_thread()`.
 
 ## lexbunker-email-coverage
 
-For each address the person has searched Mail for: how many messages Mail held (mailbox_matches, null when never counted: unknown is not zero), how many the case holds (messages_added), the gap between them, the day of the last message in the case, `attachments_not_stored` (attachments of those messages that are only listed, so their contents are not in the case), and when the person last looked through what Mail found (reviewed_at). Say there is nothing after a date only for an address with complete: true; any other row means the case may be missing mail. This tool does not read Mail; it reads what the person's own searches wrote down.
+For each address the person has searched Mail for: how many messages Mail held (mailbox_matches, null when never counted: unknown is not zero), how many the case holds (messages_added), the gap between them, the day of the last message in the case, `attachments_not_stored` (attachments of those messages that are only listed, so their contents are not in the case), and when the person last looked through what Mail found (reviewed_at). When `since` is a day, the person keeps only the mail of that address from that day on, and both counts and `complete` speak only of messages sent on or after it: older mail may be missing on purpose. Say there is nothing after a date only for an address with complete: true; any other row means the case may be missing mail. This tool does not read Mail; it reads what the person's own searches wrote down.
 
 Known to WordPress as the ability `lexbunker/email-coverage` ("Mail coverage").
 

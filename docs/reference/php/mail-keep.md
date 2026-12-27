@@ -69,23 +69,25 @@ function lexbunker_mail_kept_addresses( int $case_id ): array
 The addresses kept for a case, with the roles each counts in.
 
 - `int $case_id`: The case.
-- Returns `list<array{address: string, roles: list<string>}>`
+- Returns `list<array{address: string, roles: list<string>, since: string}>`: `since` is the first day of its mail kept, or '' for all of it.
 
 ### lexbunker_mail_keep_address()
 
 ```php
-function lexbunker_mail_keep_address( int $case_id, string $typed, array $roles )
+function lexbunker_mail_keep_address( int $case_id, string $typed, array $roles, ?string $since = null )
 ```
 
-Keeps one address, or changes the roles of one already kept. What was
-counted for it stays while the roles do; a count made for other roles
-says nothing of these, so with the roles it is forgotten, and the address
-is not counted until Mail is next looked through for it.
+Keeps one address, or changes the roles or first day of one already kept.
+What was counted for it stays while the roles and the day do; a count
+made for other roles or from another day says nothing of these, so with
+either it is forgotten, and the address is not counted until Mail is next
+looked through for it.
 
 - `int $case_id`: The case.
 - `string $typed`: What was typed: one address, or `@example.test`.
 - `array $roles`: Which of from, to and cc it counts in; all three when none.
-- Returns `string|WP_Error`: The address as kept, in small letters; or why it is not one address.
+- `string|null $since`: The first day of its mail to keep, yyyy-mm-dd; '' for all of it; null to leave the day as it was.
+- Returns `string|WP_Error`: The address as kept, in small letters; or why it is not one address, or the day is not one.
 
 ### lexbunker_mail_unkeep_address()
 
@@ -124,8 +126,8 @@ function lexbunker_route_mail_keep( WP_REST_Request $request )
 
 Keeps an address for a case.
 
-- `WP_REST_Request $request`: The request, with the `case`, `address` and `roles`.
-- Returns `array{address: string}|WP_Error`
+- `WP_REST_Request $request`: The request, with the `case`, `address`, `roles` and, when it changes, `since`.
+- Returns `array{address: string, since: string}|WP_Error`: The address as kept and its first day, '' for none.
 
 ### lexbunker_route_mail_unkeep()
 

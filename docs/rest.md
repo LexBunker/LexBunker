@@ -169,6 +169,7 @@ Permission: `lexbunker_can_mail()`. Who may look through Mail and choose from it
 | `case` | integer | request | yes |  | The case, by id. |
 | `address` | string | request | yes |  | One address, or @example.test for everyone at a domain. |
 | `roles` | array | request |  | `["from","to","cc"]` | Which of from, to and cc the address counts in. |
+| `since` | string | request |  |  | The first day of its mail to keep, yyyy-mm-dd; empty for all of it. Left out, the day kept stays as it was. |
 
 Answered by `lexbunker_route_mail_keep()`.
 

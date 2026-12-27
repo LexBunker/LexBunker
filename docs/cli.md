@@ -299,7 +299,7 @@ macOS lets a program read Mail's folder only with Full Disk Access
 runs in.
 
 ```
-wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since=<day>] [--until=<day>] [--mailbox=<path>] [--keyword=<words>] [--mine=<addresses>] [--never=<addresses>] [--allow=<addresses>] [--never-list] [--except=<addresses>] [--unanswered] [--by-address] [--oldest-first] [--add=<ids>] [--update] [--skip-automated] [--remove=<file>] [--format=<format>]
+wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since=<day>] [--until=<day>] [--mailbox=<path>] [--keyword=<words>] [--mine=<addresses>] [--never=<addresses>] [--allow=<addresses>] [--never-list] [--except=<addresses>] [--unanswered] [--by-address] [--oldest-first] [--add=<ids>] [--keep=<address>] [--kept] [--update] [--skip-automated] [--remove=<file>] [--format=<format>]
 ```
 
 | Option | What it is | Default | One of |
@@ -309,7 +309,7 @@ wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since
 | `[--from]` | Count the messages from the address. |  |  |
 | `[--to]` | Count the messages to the address. |  |  |
 | `[--cc]` | Count the messages copied to the address. |  |  |
-| `[--since=<day>]` | The first day to look in, yyyy-mm-dd. |  |  |
+| `[--since=<day>]` | The first day to look in, yyyy-mm-dd. With `--keep`, the first day of the address's mail to keep: Update adds only messages sent on or after it, and counts only those. `--since=all` keeps all of its mail again; left out, the day already kept stays. |  |  |
 | `[--until=<day>]` | The last day to look in, yyyy-mm-dd. |  |  |
 | `[--mailbox=<path>]` | Look in a mailbox exported from any mail program instead of in Apple Mail: a `.mbox` file, a `.eml` file, or a folder of them. |  |  |
 | `[--keyword=<words>]` | Only the messages whose subject or own words hold these words, in any case of letter. |  |  |
@@ -322,6 +322,8 @@ wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since
 | `[--by-address]` | Instead of the messages, one line for each address found: how many messages it is on, how many of them the case holds, how many Mail has not downloaded, and its first and last day. With a domain, every address at it that the mail names. Leave out --add. |  |  |
 | `[--oldest-first]` | List the oldest message first, as an exhibit runs, and not the newest. |  |  |
 | `[--add=<ids>]` | Add these messages to the case: the ids the list gives, with commas between them. |  |  |
+| `[--keep=<address>]` | Keep one address, or `@example.com` for everyone at a domain, up to date for the case, as "Kept addresses" in the Mail dialog does: `--update` and the automatic update then add its mail. `--from`, `--to` and `--cc` say where it counts, all three when none is given (an address already kept keeps its own), and `--since` the first day of its mail to keep. Nothing is added unless `--update` is given too, which then adds this address's mail alone. |  |  |
+| `[--kept]` | List the addresses kept for the case: where each counts, its first day, how many of its messages the case holds from that day on, and what Mail held when it was last counted. |  |  |
 | `[--update]` | Go through every address kept for the case and add the messages it lacks, as Update in the Mail dialog does, in batches, then write each address's coverage record again. A message the case holds without some of its attachments is given those Apple Mail has downloaded since, and counted as completed. Prints a line for each address. Name the case when the site holds several; `--address` narrows it to one kept address, and `--mailbox` reads an exported mailbox instead of Apple Mail. |  |  |
 | `[--skip-automated]` | With `--update`: leave out messages a machine sent. Without it the case's own choice applies; `--no-skip-automated` adds them. |  |  |
 | `[--remove=<file>]` | Take a message out of the case, by the file name `papers` and the list give it. Mail is not touched. |  |  |
@@ -342,6 +344,21 @@ $ wp lexbunker mail I2099000123 --update
 counsel@example.com: 3 added, 5 already in the case, 1 left out, 0 refused, 0 failed.
 clerk@example.com: 0 added, 2 already in the case, 0 left out, 1 refused, 0 failed.
 Success: Jane Q Roe v. John Q Public: 3 messages added, 1 left out, 1 refused, 0 failed, from 2 addresses.
+
+# Keep one address from a day on, leaving its older mail out, and add what it has sent since.
+$ wp lexbunker mail I2099000123 --keep=counsel@example.com --since=2031-03-01 --update
+Success: Jane Q Roe v. John Q Public: counsel@example.com is kept, its mail from 2031-03-01 on.
+counsel@example.com: 2 added, 0 completed with attachments Mail downloaded since, 1 already in the case, 0 left out, 0 refused, 0 failed.
+Success: Jane Q Roe v. John Q Public: 2 messages added, 0 completed with attachments Mail downloaded since, 0 left out, 0 refused, 0 failed, from 1 address.
+
+# The addresses kept, and how much of each the case holds.
+$ wp lexbunker mail I2099000123 --kept
++---------------------+------------+------------+---------+-----------+------------+
+| address             | roles      | since      | in_case | mail_held | counted    |
++---------------------+------------+------------+---------+-----------+------------+
+| counsel@example.com | from,to,cc | 2031-03-01 | 3       | 3         | 2031-03-20 |
+| clerk@example.com   | from       |            | 2       |           |            |
++---------------------+------------+------------+---------+-----------+------------+
 
 # Never take mail naming one address or a whole domain; what the case holds already stays.
 $ wp lexbunker mail I2099000123 --never=privileged@example.com,@example-firm.com

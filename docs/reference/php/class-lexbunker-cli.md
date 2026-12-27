@@ -313,6 +313,29 @@ Changes or prints the case's never-add list, and says how many messages already 
 - `array $case`: The case.
 - `array $assoc_args`: The `never`, `allow` and `never-list` given.
 
+### Lexbunker_CLI::mail_keep()
+
+```php
+private function mail_keep( array $case, array $assoc_args ): string
+```
+
+Keeps the address given by `--keep`, with its roles and first day, and says so.
+
+- `array $case`: The case.
+- `array $assoc_args`: The `keep`, `from`, `to`, `cc` and `since` given; `since` is `all` for all of its mail.
+- Returns `string`: The address as kept.
+
+### Lexbunker_CLI::mail_kept()
+
+```php
+private function mail_kept( array $case, array $assoc_args ): void
+```
+
+Lists the addresses kept for the case, with what it holds of each.
+
+- `array $case`: The case.
+- `array $assoc_args`: The `format` given.
+
 ### Lexbunker_CLI::mail_update()
 
 ```php
