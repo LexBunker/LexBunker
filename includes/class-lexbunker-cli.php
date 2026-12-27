@@ -1252,6 +1252,80 @@ class Lexbunker_CLI {
 	}
 
 	/**
+	 * Says whether this site starts when the Mac starts, or stops it from
+	 * starting then.
+	 *
+	 * The login item is written from the More menu on the site, and only
+	 * there: it runs the same PHP, address and router as the server that is
+	 * running now, and only that server knows them. The command line is not
+	 * that server, so it cannot write one; it finds the items that serve this
+	 * site's folder in ~/Library/LaunchAgents, and can say what each runs or
+	 * take it away.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<action>]
+	 * : What to do.
+	 * ---
+	 * default: status
+	 * options:
+	 *   - status
+	 *   - on
+	 *   - off
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker login-item
+	 *     /Users/you/Library/LaunchAgents/org.lexbunker.site.8080.plist runs /opt/homebrew/bin/php -S localhost:8080 -t /Users/you/Sites/roe /Users/you/Sites/roe/router.php
+	 *     macOS has it loaded.
+	 *
+	 *     $ wp lexbunker login-item off
+	 *     Success: Removed /Users/you/Library/LaunchAgents/org.lexbunker.site.8080.plist. This site no longer starts when the Mac starts.
+	 *
+	 * @subcommand login-item
+	 *
+	 * @param array $args The action.
+	 */
+	public function login_item( array $args ): void {
+		$action = $args[0] ?? 'status';
+		if ( 'on' === $action ) {
+			WP_CLI::error( 'Turn it on from the More menu on the site, "Start when this Mac starts". Only the running server knows the PHP, address and router it was started with, and the login item runs those.' );
+		}
+		$places = lexbunker_login_item_places();
+		if ( '' === $places['agents'] ) {
+			WP_CLI::error( 'A login item is something macOS keeps, and this site does not run on a Mac.' );
+		}
+		$files = lexbunker_login_item_files( $places['agents'], ABSPATH );
+		if ( ! $files ) {
+			WP_CLI::success( 'No login item starts this site when the Mac starts.' );
+			return;
+		}
+		foreach ( $files as $path ) {
+			$label = basename( $path, '.plist' );
+			if ( 'off' === $action ) {
+				self::answer( lexbunker_login_item_remove( $path, $label, $places['uid'] ) );
+				WP_CLI::success( sprintf( 'Removed %s. This site no longer starts when the Mac starts.', $path ) );
+				continue;
+			}
+			$runs  = lexbunker_login_item_file_runs( (string) file_get_contents( $path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a small file on this Mac.
+			$print = lexbunker_login_item_print( $places['uid'], $label );
+			WP_CLI::log( sprintf( '%s runs %s', $path, lexbunker_login_item_command( $runs ) ) );
+			if ( $runs && ! is_executable( $runs[0] ) ) {
+				WP_CLI::warning( sprintf( 'The PHP it starts, %s, is no longer there. Choose "Start when this Mac starts" in the More menu on the site to write it again.', $runs[0] ) );
+			}
+			$booted = lexbunker_login_item_booted( lexbunker_login_item_run( array( '/usr/sbin/sysctl', '-n', 'kern.boottime' ) )['out'] );
+			if ( 0 === $print['code'] ) {
+				WP_CLI::log( 'macOS has it loaded.' );
+			} elseif ( (int) filemtime( $path ) >= $booted ) {
+				WP_CLI::log( 'macOS loads it at the next login.' );
+			} else {
+				WP_CLI::warning( 'macOS did not load it when this Mac last started. It may be turned off in System Settings, General, Login Items.' );
+			}
+		}
+	}
+
+	/**
 	 * What a shared function answered, or the command's end: a failure stops
 	 * the command with the function's own sentence and a non-zero exit.
 	 *

@@ -72,6 +72,7 @@ require_once __DIR__ . '/includes/search.php';
 require_once __DIR__ . '/includes/tools.php';
 require_once __DIR__ . '/includes/reads.php';
 require_once __DIR__ . '/includes/connect.php';
+require_once __DIR__ . '/includes/login-item.php';
 require_once __DIR__ . '/includes/explorer.php';
 require_once __DIR__ . '/includes/doctor.php';
 require_once __DIR__ . '/includes/updates.php';
