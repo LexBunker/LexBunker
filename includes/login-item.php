@@ -486,21 +486,26 @@ function lexbunker_login_item_places(): array {
 }
 
 /**
- * The login items in a folder that start a site from this folder: their
- * files' paths. The command line is not the server, so it finds this site's
- * item by the folder it serves (`-t`), not by a port it cannot know.
+ * The login items in a folder that serve this site: their files' paths.
+ * The command line is not the server, so it finds this site's item by the
+ * folder the item serves (`-t`), not by a port it cannot know. The server
+ * names that folder by its real path, and WordPress may be in a folder
+ * inside it, so an item serves the site when WordPress's real folder is
+ * that folder or inside it.
  *
  * @param string $agents The LaunchAgents folder.
- * @param string $root   The folder the site is served from.
+ * @param string $site   WordPress's folder (ABSPATH).
  * @return list<string>
  */
-function lexbunker_login_item_files( string $agents, string $root ): array {
+function lexbunker_login_item_files( string $agents, string $site ): array {
+	$real  = static fn ( string $path ): string => rtrim( (string) ( realpath( $path ) ? realpath( $path ) : $path ), '/' ) . '/';
+	$site  = $real( $site );
 	$found = array();
 	$files = glob( $agents . '/' . LEXBUNKER_LOGIN_LABEL . '*.plist' );
 	foreach ( $files ? $files : array() as $path ) {
 		$runs = lexbunker_login_item_file_runs( (string) file_get_contents( $path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a small file on this Mac.
 		$at   = array_search( '-t', $runs, true );
-		if ( false !== $at && rtrim( (string) ( $runs[ $at + 1 ] ?? '' ), '/' ) === rtrim( $root, '/' ) ) {
+		if ( false !== $at && isset( $runs[ $at + 1 ] ) && str_starts_with( $site, $real( $runs[ $at + 1 ] ) ) ) {
 			$found[] = $path;
 		}
 	}

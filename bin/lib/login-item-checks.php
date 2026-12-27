@@ -392,10 +392,18 @@ $check(
 			static function ( array $facts ) use ( $wp ) {
 				$none = $wp( 'login-item' );
 				lexbunker_login_item_on( $facts );
+				// The server names its folder by its real path, and WordPress may be in a folder inside the one it serves.
+				$found = array(
+					'this folder'      => lexbunker_login_item_files( $facts['agents'], ABSPATH ),
+					'by another name'  => lexbunker_login_item_files( $facts['agents'], ABSPATH . 'wp-content/..' ),
+					'a folder inside'  => lexbunker_login_item_files( $facts['agents'], ABSPATH . 'wp-content/' ),
+					'a folder outside' => lexbunker_login_item_files( $facts['agents'], dirname( ABSPATH ) ),
+				);
 				$status = $wp( 'login-item status' );
 				$on     = $wp( 'login-item on' );
 				$off    = $wp( 'login-item off' );
 				$said   = array(
+					'found'  => $found,
 					'none'   => array( $none->return_code, $none->stdout ),
 					'status' => array( $status->return_code, $status->stdout, $status->stderr ),
 					'on'     => array( $on->return_code, str_contains( $on->stderr, 'More menu' ) ),
@@ -403,6 +411,12 @@ $check(
 				);
 				$path   = lexbunker_login_item_path( $facts );
 				$wants  = array(
+					'found'  => array(
+						'this folder'      => array( $path ),
+						'by another name'  => array( $path ),
+						'a folder inside'  => array( $path ),
+						'a folder outside' => array(),
+					),
 					'none'   => array( 0, 'Success: No login item starts this site when the Mac starts.' ),
 					'status' => array( 0, $path . ' runs ' . lexbunker_login_item_command( lexbunker_login_item_runs( $facts ) ) . "\nmacOS has it loaded.", 'Warning: The PHP it starts, /opt/example/bin/php, is no longer there. Choose "Start when this Mac starts" in the More menu on the site to write it again.' ),
 					'on'     => array( 1, true ),
