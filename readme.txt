@@ -47,6 +47,8 @@ To connect an agent:
 
 The settings have the agent's app run `npx @automattic/mcp-wordpress-remote`, a small program that passes the agent's questions to your site, so the computer needs Node.js. WordPress makes application passwords only on a site that uses https or is marked as local: for a site of your own at an address like `http://localhost`, add `define( 'WP_ENVIRONMENT_TYPE', 'local' );` to wp-config.php. Making the settings again replaces the password. Any other MCP client can ask `/wp-json/lexbunker/mcp` on your site with an application password.
 
+If you run the site on your Mac with PHP's built-in server (`php -S`), it stops when the Mac restarts, and so does your agent's connection to it. "Start when this Mac starts" in the "⋯" menu says whether the site starts again when you log in, and can write or remove the login item in ~/Library/LaunchAgents that starts the same server. Only an administrator of a site marked local is offered it, and an agent cannot set it. `wp lexbunker login-item` says what it runs, and `wp lexbunker login-item off` removes it.
+
 == Frequently Asked Questions ==
 
 = Does it copy or upload my files? =
