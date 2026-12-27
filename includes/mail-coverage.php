@@ -8,6 +8,11 @@
  * (lexbunker_can_mail()); they read only this record, so an address Mail
  * was never asked about is unknown, which is not the same as none.
  *
+ * A kept address may carry a first day (`since`): Update then adds only its
+ * mail sent on or after that day, and both what Mail held and what the case
+ * holds are counted from that day on, so mail left out of the case on
+ * purpose is not counted as missing.
+ *
  * @package LexBunker
  */
 
@@ -22,7 +27,7 @@ const LEXBUNKER_MAIL_ROLES = array( 'from', 'to', 'cc' );
  * What the Mail screen has recorded of each address of a case.
  *
  * @param int $case_id The case.
- * @return array<string, array{matches: int|null, exact: bool, roles: list<string>, counted_at: string, reviewed_at: string}> By address or domain (`@example.test`), in small letters.
+ * @return array<string, array{matches: int|null, exact: bool, roles: list<string>, since: string, counted_at: string, reviewed_at: string}> By address or domain (`@example.test`), in small letters. `since` is the first day kept, yyyy-mm-dd, or '' for all of its mail.
  */
 function lexbunker_mail_coverage_records( int $case_id ): array {
 	$out = array();
@@ -34,11 +39,34 @@ function lexbunker_mail_coverage_records( int $case_id ): array {
 			'matches'     => isset( $one['matches'] ) ? max( 0, (int) $one['matches'] ) : null,
 			'exact'       => (bool) ( $one['exact'] ?? false ),
 			'roles'       => array_values( array_intersect( LEXBUNKER_MAIL_ROLES, (array) ( $one['roles'] ?? LEXBUNKER_MAIL_ROLES ) ) ),
+			'since'       => lexbunker_mail_day( (string) ( $one['since'] ?? '' ) ),
 			'counted_at'  => (string) ( $one['counted_at'] ?? '' ),
 			'reviewed_at' => (string) ( $one['reviewed_at'] ?? '' ),
 		);
 	}
 	return $out;
+}
+
+/**
+ * A day as yyyy-mm-dd, when it is one that is on the calendar.
+ *
+ * @param string $said The day as given.
+ * @return string The day, or '' when it is none.
+ */
+function lexbunker_mail_day( string $said ): string {
+	$said = trim( $said );
+	return preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $said, $m ) && checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ? $said : '';
+}
+
+/**
+ * The messages found that were sent on or after a day.
+ *
+ * @param list<array> $messages The messages, each with `sent` as yyyy-mm-dd hh:mm on Mail's clock.
+ * @param string      $since    The first day, yyyy-mm-dd; '' for every message.
+ * @return list<array>
+ */
+function lexbunker_mail_sent_since( array $messages, string $since ): array {
+	return '' === $since ? $messages : array_values( array_filter( $messages, static fn ( array $message ): bool => substr( (string) $message['sent'], 0, 10 ) >= $since ) );
 }
 
 /**
@@ -70,9 +98,13 @@ function lexbunker_mail_coverage_stored( int $case_id ): array {
 }
 
 /**
- * Writes down what a search of Mail found. Only a search with no days and
- * no word, for one address or domain, counts messages: anything narrower
- * counts only part of what Mail holds.
+ * Writes down what a search of Mail found. Only a search with no last day
+ * and no word, for one address or domain, counts messages: anything
+ * narrower counts only part of what Mail holds. For an address kept from a
+ * first day, only the messages found from that day on are counted, and a
+ * search that began after that day counts nothing; the day itself stays.
+ * When Mail held more than a search lists, the count is still whole if the
+ * oldest message listed is from before the first day.
  *
  * @param int        $case_id The case.
  * @param array      $asked   What was asked: `address`, `roles`, `since`, `until` and `keyword`.
@@ -80,19 +112,23 @@ function lexbunker_mail_coverage_stored( int $case_id ): array {
  */
 function lexbunker_mail_note_search( int $case_id, array $asked, ?array $found ): void {
 	$address = lexbunker_mail_single_address( (string) $asked['address'] );
-	$narrow  = '' !== trim( (string) $asked['since'] . (string) $asked['until'] . (string) $asked['keyword'] );
+	$records = lexbunker_mail_coverage_stored( $case_id );
+	$first   = lexbunker_mail_day( (string) ( $records[ $address ]['since'] ?? '' ) );
+	$began   = trim( (string) $asked['since'] );
+	$narrow  = '' !== trim( (string) $asked['until'] . (string) $asked['keyword'] ) || ( '' !== $began && ( '' === $first || $began > $first ) );
 	if ( '' === $address || $narrow || null === $found ) {
 		return;
 	}
+	$counted             = lexbunker_mail_sent_since( $found['messages'], $first );
+	$oldest              = $found['messages'] ? substr( (string) end( $found['messages'] )['sent'], 0, 10 ) : '';
 	$now                 = ( new DateTimeImmutable( 'now', lexbunker_mail_zone() ) )->format( 'Y-m-d\TH:i:sP' );
-	$records             = lexbunker_mail_coverage_stored( $case_id );
 	$records[ $address ] = array(
-		'matches'     => count( array_filter( $found['messages'], static fn ( array $message ): bool => empty( $message['refused'] ) ) ),
-		'exact'       => ! $found['more'],
+		'matches'     => count( array_filter( $counted, static fn ( array $message ): bool => empty( $message['refused'] ) ) ),
+		'exact'       => ! $found['more'] || ( '' !== $first && '' !== $oldest && $oldest < $first ),
 		'roles'       => array_values( array_intersect( LEXBUNKER_MAIL_ROLES, (array) $asked['roles'] ) ),
 		'counted_at'  => $now,
 		'reviewed_at' => $now,
-	);
+	) + ( '' === $first ? array() : array( 'since' => $first ) );
 	update_term_meta( $case_id, 'mail_coverage', wp_slash( $records ) );
 }
 
@@ -128,19 +164,24 @@ function lexbunker_mail_note_review( int $case_id, string $address ): void {
  * missing: the address was counted in full, the case holds that many, and a
  * person looked through what was found.
  *
- * @param list<array>                                                                                              $index  The case's messages, as lexbunker_mail_case_index() gives them.
- * @param string                                                                                                   $address The address or domain.
- * @param array{matches: int|null, exact: bool, roles: list<string>, counted_at: string, reviewed_at: string}|null $record What was recorded of it.
+ * For an address kept from a first day (`since`), the messages the case
+ * holds are counted from that day on, as Mail's count is; messages from
+ * before it stay in the case and are not counted here.
+ *
+ * @param list<array>                                                                                                             $index  The case's messages, as lexbunker_mail_case_index() gives them.
+ * @param string                                                                                                                  $address The address or domain.
+ * @param array{matches: int|null, exact: bool, roles: list<string>, since: string, counted_at: string, reviewed_at: string}|null $record What was recorded of it.
  * @return array<string, mixed>
  */
 function lexbunker_mail_coverage_row( array $index, string $address, ?array $record ): array {
 	$roles = $record['roles'] ?? LEXBUNKER_MAIL_ROLES;
+	$since = (string) ( $record['since'] ?? '' );
 	$who   = array( $address );
 	$added = 0;
 	$last  = null;
 	$bare  = 0;
 	foreach ( $index as $row ) {
-		if ( lexbunker_mail_row_has( $row, $who, $roles ) ) {
+		if ( ( '' === $since || $row['date'] >= $since ) && lexbunker_mail_row_has( $row, $who, $roles ) ) {
 			++$added;
 			$bare += count( array_filter( array_column( $row['attachments'], 'stored' ), static fn ( bool $stored ): bool => ! $stored ) );
 			$last  = null === $last || $row['date'] > $last ? $row['date'] : $last;
@@ -158,6 +199,7 @@ function lexbunker_mail_coverage_row( array $index, string $address, ?array $rec
 	$reviewed = '' !== ( $record['reviewed_at'] ?? '' ) ? $record['reviewed_at'] : null;
 	return array(
 		'address'                => $address,
+		'since'                  => '' === $since ? null : $since,
 		'coverage'               => $state,
 		'mailbox_matches'        => $matches,
 		'mailbox_matches_exact'  => null === $matches ? null : $exact,

@@ -47,6 +47,10 @@ function lexbunker_register_mail_keep_routes(): void {
 					'items'       => array( 'type' => 'string' ),
 					'description' => 'Which of from, to and cc the address counts in.',
 				),
+				'since'   => array(
+					'type'        => 'string',
+					'description' => 'The first day of its mail to keep, yyyy-mm-dd; empty for all of it. Left out, the day kept stays as it was.',
+				),
 			),
 		),
 		'/mail/unkeep'   => array(
@@ -116,7 +120,7 @@ function lexbunker_mail_keep_save( int $case_id, array $change ): void {
  * The addresses kept for a case, with the roles each counts in.
  *
  * @param int $case_id The case.
- * @return list<array{address: string, roles: list<string>}>
+ * @return list<array{address: string, roles: list<string>, since: string}> `since` is the first day of its mail kept, or '' for all of it.
  */
 function lexbunker_mail_kept_addresses( int $case_id ): array {
 	$out = array();
@@ -124,36 +128,46 @@ function lexbunker_mail_kept_addresses( int $case_id ): array {
 		$out[] = array(
 			'address' => $address,
 			'roles'   => $record['roles'] ? $record['roles'] : LEXBUNKER_MAIL_ROLES,
+			'since'   => $record['since'],
 		);
 	}
 	return $out;
 }
 
 /**
- * Keeps one address, or changes the roles of one already kept. What was
- * counted for it stays while the roles do; a count made for other roles
- * says nothing of these, so with the roles it is forgotten, and the address
- * is not counted until Mail is next looked through for it.
+ * Keeps one address, or changes the roles or first day of one already kept.
+ * What was counted for it stays while the roles and the day do; a count
+ * made for other roles or from another day says nothing of these, so with
+ * either it is forgotten, and the address is not counted until Mail is next
+ * looked through for it.
  *
- * @param int    $case_id The case.
- * @param string $typed   What was typed: one address, or `@example.test`.
- * @param array  $roles   Which of from, to and cc it counts in; all three when none.
- * @return string|WP_Error The address as kept, in small letters; or why it is not one address.
+ * @param int         $case_id The case.
+ * @param string      $typed   What was typed: one address, or `@example.test`.
+ * @param array       $roles   Which of from, to and cc it counts in; all three when none.
+ * @param string|null $since   The first day of its mail to keep, yyyy-mm-dd; '' for all of it; null to leave the day as it was.
+ * @return string|WP_Error The address as kept, in small letters; or why it is not one address, or the day is not one.
  */
-function lexbunker_mail_keep_address( int $case_id, string $typed, array $roles ) {
+function lexbunker_mail_keep_address( int $case_id, string $typed, array $roles, ?string $since = null ) {
 	$address = lexbunker_mail_single_address( $typed );
 	if ( '' === $address ) {
 		return new WP_Error( 'lexbunker_mail_keep_one', __( 'Give one address, or @ and a domain for everyone there.', 'lexbunker' ), array( 'status' => 400 ) );
+	}
+	$day = null === $since ? null : lexbunker_mail_day( $since );
+	if ( null !== $since && '' !== trim( $since ) && '' === $day ) {
+		return new WP_Error( 'lexbunker_mail_keep_day', __( 'Give the first day as a date, such as 2031-03-12, or leave it empty for all of the mail.', 'lexbunker' ), array( 'status' => 400 ) );
 	}
 	$roles   = array_values( array_intersect( LEXBUNKER_MAIL_ROLES, $roles ) );
 	$roles   = $roles ? $roles : LEXBUNKER_MAIL_ROLES;
 	$records = lexbunker_mail_coverage_stored( $case_id );
 	$record  = (array) ( $records[ $address ] ?? array() );
 	$counted = array_values( array_intersect( LEXBUNKER_MAIL_ROLES, (array) ( $record['roles'] ?? LEXBUNKER_MAIL_ROLES ) ) );
-	if ( $counted !== $roles ) {
+	$was     = lexbunker_mail_day( (string) ( $record['since'] ?? '' ) );
+	$day     = $day ?? $was;
+	if ( $counted !== $roles || $day !== $was ) {
 		unset( $record['matches'], $record['exact'], $record['counted_at'] );
 	}
-	$records[ $address ] = array_merge( $record, array( 'roles' => $roles ) );
+	unset( $record['since'] );
+	$records[ $address ] = array_merge( $record, array( 'roles' => $roles ), '' === $day ? array() : array( 'since' => $day ) );
 	update_term_meta( $case_id, 'mail_coverage', wp_slash( $records ) );
 	return $address;
 }
@@ -213,16 +227,22 @@ function lexbunker_mail_auto_claim( int $case_id ): array {
 /**
  * Keeps an address for a case.
  *
- * @param WP_REST_Request $request The request, with the `case`, `address` and `roles`.
- * @return array{address: string}|WP_Error
+ * @param WP_REST_Request $request The request, with the `case`, `address`, `roles` and, when it changes, `since`.
+ * @return array{address: string, since: string}|WP_Error The address as kept and its first day, '' for none.
  */
 function lexbunker_route_mail_keep( WP_REST_Request $request ) {
 	$case_id = (int) $request['case'];
 	if ( ! get_term( $case_id, LEXBUNKER_CASE ) instanceof WP_Term ) {
 		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
-	$address = lexbunker_mail_keep_address( $case_id, (string) $request['address'], array_map( 'strval', (array) $request['roles'] ) );
-	return is_wp_error( $address ) ? $address : array( 'address' => $address );
+	$address = lexbunker_mail_keep_address( $case_id, (string) $request['address'], array_map( 'strval', (array) $request['roles'] ), null === $request['since'] ? null : (string) $request['since'] );
+	if ( is_wp_error( $address ) ) {
+		return $address;
+	}
+	return array(
+		'address' => $address,
+		'since'   => lexbunker_mail_coverage_records( $case_id )[ $address ]['since'] ?? '',
+	);
 }
 
 /**

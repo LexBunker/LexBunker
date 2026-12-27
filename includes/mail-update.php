@@ -9,6 +9,10 @@
  * one batch of one address, so a mailbox of thousands is added over many
  * short requests.
  *
+ * An address kept from a first day adds only its mail sent on or after that
+ * day; the messages the case already holds from before it are still given
+ * attachments Mail has downloaded since, since that adds no message.
+ *
  * @package LexBunker
  */
 
@@ -129,7 +133,9 @@ function lexbunker_route_mail_update( WP_REST_Request $request ) {
  * route and `wp lexbunker mail --update` both do it here, and the answer is
  * the route's (see lexbunker_route_mail_update()). From Apple Mail, the
  * messages to complete (lexbunker_mail_to_complete()) come first, and share
- * the batch with the messages to add.
+ * the batch with the messages to add. For an address kept from a first day,
+ * only the messages sent on or after it are added or counted as `held`;
+ * the case's older ones are found only to be completed.
  *
  * @param int    $case_id The case.
  * @param string $address One of the addresses kept for the case.
@@ -161,7 +167,7 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
 	$new      = array();
 	$have     = 0;
 	$refused  = 0;
-	foreach ( $found['messages'] as $message ) {
+	foreach ( lexbunker_mail_sent_since( $found['messages'], $record['since'] ) as $message ) {
 		if ( ( '' !== $message['key'] && isset( $held[ $message['key'] ] ) ) ) {
 			$have += in_array( $message['id'], $complete, true ) ? 0 : 1;
 		} elseif ( ! empty( $message['refused'] ) ) {

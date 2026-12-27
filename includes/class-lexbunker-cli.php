@@ -700,7 +700,7 @@ class Lexbunker_CLI {
 	 * : Count the messages copied to the address.
 	 *
 	 * [--since=<day>]
-	 * : The first day to look in, yyyy-mm-dd.
+	 * : The first day to look in, yyyy-mm-dd. With `--keep`, the first day of the address's mail to keep: Update adds only messages sent on or after it, and counts only those. `--since=` with nothing after it keeps all of its mail again; left out, the day already kept stays.
 	 *
 	 * [--until=<day>]
 	 * : The last day to look in, yyyy-mm-dd.
@@ -737,6 +737,12 @@ class Lexbunker_CLI {
 	 *
 	 * [--add=<ids>]
 	 * : Add these messages to the case: the ids the list gives, with commas between them.
+	 *
+	 * [--keep=<address>]
+	 * : Keep one address, or `@example.com` for everyone at a domain, up to date for the case, as "Kept addresses" in the Mail dialog does: `--update` and the automatic update then add its mail. `--from`, `--to` and `--cc` say where it counts, all three when none is given (an address already kept keeps its own), and `--since` the first day of its mail to keep. Nothing is added unless `--update` is given too, which then adds this address's mail alone.
+	 *
+	 * [--kept]
+	 * : List the addresses kept for the case: where each counts, its first day, how many of its messages the case holds from that day on, and what Mail held when it was last counted.
 	 *
 	 * [--update]
 	 * : Go through every address kept for the case and add the messages it lacks, as Update in the Mail dialog does, in batches, then write each address's coverage record again. A message the case holds without some of its attachments is given those Apple Mail has downloaded since, and counted as completed. Prints a line for each address. Name the case when the site holds several; `--address` narrows it to one kept address, and `--mailbox` reads an exported mailbox instead of Apple Mail.
@@ -776,6 +782,21 @@ class Lexbunker_CLI {
 	 *     clerk@example.com: 0 added, 2 already in the case, 0 left out, 1 refused, 0 failed.
 	 *     Success: Jane Q Roe v. John Q Public: 3 messages added, 1 left out, 1 refused, 0 failed, from 2 addresses.
 	 *
+	 *     # Keep one address from a day on, leaving its older mail out, and add what it has sent since.
+	 *     $ wp lexbunker mail I2099000123 --keep=counsel@example.com --since=2031-03-01 --update
+	 *     Success: Jane Q Roe v. John Q Public: counsel@example.com is kept, its mail from 2031-03-01 on.
+	 *     counsel@example.com: 2 added, 1 already in the case, 0 left out, 0 refused, 0 failed.
+	 *     Success: Jane Q Roe v. John Q Public: 2 messages added, 0 left out, 0 refused, 0 failed, from 1 address.
+	 *
+	 *     # The addresses kept, and how much of each the case holds.
+	 *     $ wp lexbunker mail I2099000123 --kept
+	 *     +---------------------+------------+------------+---------+-----------+------------+
+	 *     | address             | roles      | since      | in_case | mail_held | counted    |
+	 *     +---------------------+------------+------------+---------+-----------+------------+
+	 *     | counsel@example.com | from,to,cc | 2031-03-01 | 3       | 3         | 2031-03-20 |
+	 *     | clerk@example.com   | from       |            | 2       |           |            |
+	 *     +---------------------+------------+------------+---------+-----------+------------+
+	 *
 	 *     # Never take mail naming one address or a whole domain; what the case holds already stays.
 	 *     $ wp lexbunker mail I2099000123 --never=privileged@example.com,@example-firm.com
 	 *     Success: Jane Q Roe v. John Q Public: never adding mail naming privileged@example.com, @example-firm.com.
@@ -814,6 +835,16 @@ class Lexbunker_CLI {
 			return;
 		}
 		$mailbox = (string) ( $assoc_args['mailbox'] ?? '' );
+		if ( isset( $assoc_args['keep'] ) ) {
+			$assoc_args['address'] = $this->mail_keep( $case, $assoc_args );
+			if ( empty( $assoc_args['update'] ) ) {
+				return;
+			}
+		}
+		if ( ! empty( $assoc_args['kept'] ) ) {
+			$this->mail_kept( $case, $assoc_args );
+			return;
+		}
 		if ( ! empty( $assoc_args['update'] ) ) {
 			$this->mail_update( $case, $assoc_args );
 			return;
@@ -1047,6 +1078,53 @@ class Lexbunker_CLI {
 		if ( $held ) {
 			WP_CLI::warning( sprintf( '%s already in the case %s an address on the list and %s. Take one out with --remove=<file>: %s', 1 === count( $held ) ? '1 message' : count( $held ) . ' messages', 1 === count( $held ) ? 'names' : 'name', 1 === count( $held ) ? 'stays' : 'stay', implode( ', ', $held ) ) );
 		}
+	}
+
+	/**
+	 * Keeps the address given by `--keep`, with its roles and first day, and says so.
+	 *
+	 * @param array $case       The case.
+	 * @param array $assoc_args The `keep`, `from`, `to`, `cc` and `since` given.
+	 * @return string The address as kept.
+	 */
+	private function mail_keep( array $case, array $assoc_args ): string {
+		$roles = array_keys( array_filter( array_intersect_key( $assoc_args, array_flip( LEXBUNKER_MAIL_ROLES ) ) ) );
+		if ( ! $roles ) {
+			$typed = lexbunker_mail_single_address( (string) $assoc_args['keep'] );
+			$roles = lexbunker_mail_coverage_records( $case['id'] )[ $typed ]['roles'] ?? LEXBUNKER_MAIL_ROLES;
+		}
+		$address = self::answer( lexbunker_mail_keep_address( $case['id'], (string) $assoc_args['keep'], $roles, isset( $assoc_args['since'] ) ? (string) $assoc_args['since'] : null ) );
+		$since   = lexbunker_mail_coverage_records( $case['id'] )[ $address ]['since'] ?? '';
+		WP_CLI::success( sprintf( '' === $since ? '%s: %s is kept, all of its mail.' : '%s: %s is kept, its mail from %s on.', $case['name'], $address, $since ) );
+		return $address;
+	}
+
+	/**
+	 * Lists the addresses kept for the case, with what it holds of each.
+	 *
+	 * @param array $case       The case.
+	 * @param array $assoc_args The `format` given.
+	 */
+	private function mail_kept( array $case, array $assoc_args ): void {
+		$records = lexbunker_mail_coverage_records( $case['id'] );
+		$index   = $records ? lexbunker_mail_case_index( $case['id'] ) : array();
+		$rows    = array();
+		foreach ( lexbunker_mail_kept_addresses( $case['id'] ) as $one ) {
+			$row    = lexbunker_mail_coverage_row( $index, $one['address'], $records[ $one['address'] ] );
+			$rows[] = array(
+				'address'   => $one['address'],
+				'roles'     => implode( ',', $one['roles'] ),
+				'since'     => $one['since'],
+				'in_case'   => $row['messages_added'],
+				'mail_held' => null === $row['mailbox_matches'] ? '' : ( $row['mailbox_matches_exact'] ? '' : 'at least ' ) . $row['mailbox_matches'],
+				'counted'   => null === $row['counted_at'] ? '' : substr( $row['counted_at'], 0, 10 ),
+			);
+		}
+		if ( ! $rows ) {
+			WP_CLI::success( sprintf( '%s: no address is kept up to date.', $case['name'] ) );
+			return;
+		}
+		WP_CLI\Utils\format_items( 'count' === ( $assoc_args['format'] ?? 'table' ) ? 'table' : $assoc_args['format'] ?? 'table', $rows, array( 'address', 'roles', 'since', 'in_case', 'mail_held', 'counted' ) );
 	}
 
 	/**

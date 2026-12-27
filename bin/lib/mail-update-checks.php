@@ -362,6 +362,73 @@ $check(
 	}
 );
 
+$check(
+	'mail-update-since',
+	'Mail',
+	'An address kept from a first day: Update adds only its mail sent on or after that day, a message added by hand from before it stays and is not counted, an older message the case holds is still given attachments Mail downloaded since, the day outlasts an update and a plain search, and a day that is not on the calendar is refused',
+	static function () use ( $mail_update_press, $mail_ask ) {
+		$beside = glob( (string) lexbunker_mail_store() . '/*/*/*/Data/1/Attachments/1004' )[0] ?? '';
+		$away   = $beside . '-away';
+		if ( '' === $beside || ! rename( $beside, $away ) ) {
+			return 'The made-up store has no attachments beside message 1004 to take away.';
+		}
+		$term = wp_insert_term( 'Mail since case', LEXBUNKER_CASE );
+		$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
+		$out  = ( static function () use ( $id, $beside, $away, $mail_update_press, $mail_ask ) {
+			$keep   = static fn ( string $since ): WP_REST_Response => $mail_ask( 'POST', '/mail/keep', array( 'case' => $id, 'address' => GENERATED_MAIL_COUNSEL, 'since' => $since ) );
+			$record = static fn (): array => lexbunker_mail_coverage_records( $id )[ GENERATED_MAIL_COUNSEL ] ?? array();
+			$days   = static fn (): string => implode( ',', array_column( lexbunker_mail_case_index( $id ), 'date' ) );
+			$counts = static fn (): array => array_intersect_key( lexbunker_mail_coverage_row( lexbunker_mail_case_index( $id ), GENERATED_MAIL_COUNSEL, $record() ), array_flip( array( 'since', 'mailbox_matches', 'messages_added', 'gap' ) ) );
+			$bad    = $keep( '2031-02-30' );
+			if ( 400 !== $bad->get_status() || array() !== $record() ) {
+				return 'A day not on the calendar was answered ' . $bad->get_status() . ' and kept: ' . wp_json_encode( $record() ) . '.';
+			}
+			$kept = $keep( '2031-03-12' )->get_data();
+			if ( '2031-03-12' !== ( $kept['since'] ?? '' ) ) {
+				return 'Kept from 2031-03-12, the site answered ' . wp_json_encode( $kept ) . '.';
+			}
+			// 1003 on the day itself and 1004 after it; 1001, 1002 and 12345 are older, and 1006 is not on this Mac.
+			$first = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			if ( 2 !== $first['added'] || 0 !== $first['held'] || '2031-03-12,2031-03-15' !== $days() ) {
+				return 'Updated from 2031-03-12: ' . wp_json_encode( $first ) . ', and the case holds messages of ' . $days() . '.';
+			}
+			lexbunker_add_mail( $id, array( 1001 ), false );
+			$want = array(
+				'since'           => '2031-03-12',
+				'mailbox_matches' => 3,
+				'messages_added'  => 2,
+				'gap'             => 1,
+			);
+			if ( $want !== $counts() ) {
+				return 'With 1001 added by hand, the counts from 2031-03-12 are ' . wp_json_encode( $counts() ) . '.';
+			}
+			// From a later day 1004 is older, and it lacks its attachments: once Mail has them, the update completes it and adds nothing.
+			$keep( '2031-03-16' );
+			rename( $away, $beside );
+			$second = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			if ( 0 !== $second['added'] || 1 !== $second['completed'] || '2031-03-10,2031-03-12,2031-03-15' !== $days() ) {
+				return 'Updated from 2031-03-16 once Mail had 1004\'s attachments: ' . wp_json_encode( $second ) . ', and the case holds messages of ' . $days() . '.';
+			}
+			$mail_ask( 'GET', '/mail/find', array( 'case' => $id, 'address' => GENERATED_MAIL_COUNSEL ) );
+			$saved = $mail_ask( 'GET', '/mail/saved', array( 'case' => $id, 'coverage' => true ) )->get_data()['kept'][0] ?? array();
+			if ( '2031-03-16' !== $record()['since'] || 1 !== $record()['matches'] || '2031-03-16' !== ( $saved['since'] ?? '' ) || 0 !== ( $saved['messages_added'] ?? -1 ) ) {
+				return 'After a plain search the record is ' . wp_json_encode( $record() ) . ' and the kept address reads ' . wp_json_encode( $saved ) . '.';
+			}
+			$keep( '' );
+			if ( '' !== $record()['since'] || null !== $record()['matches'] ) {
+				return 'With the day cleared the record is ' . wp_json_encode( $record() ) . '.';
+			}
+			$third = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			return 2 === $third['added'] && '2030-11-02,2031-03-10,2031-03-10,2031-03-12,2031-03-15' === $days() ? true : 'With the day cleared, the update said ' . wp_json_encode( $third ) . ' and the case holds messages of ' . $days() . '.';
+		} )();
+		is_dir( $away ) && rename( $away, $beside );
+		if ( $id ) {
+			lexbunker_forget_case( $id );
+		}
+		return $out;
+	}
+);
+
 if ( $mail_update_case ) {
 	lexbunker_forget_case( $mail_update_case );
 }
