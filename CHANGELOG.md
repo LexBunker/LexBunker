@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- In the words pane, "Text" is a boxed button like the page buttons beside it, and the control it opens takes a row of its own between the head and the words, so the words stay in view while their size and line length are changed. Its two rows of buttons no longer touch, and the box of words is as wide as the pane at every line length, so its scrollbar is at the pane's edge and not part-way across it.
+
 ## 0.4.0
 
 - Every numbered paper of a New York case now says what kind it is, where the court's document type for it is one of a short fixed list: an order, a proposed order, an order to show cause (signed or proposed), a notice of entry, proof of service, a statement of net worth, a trial exhibit list, witness list, stipulated facts or minutes, or a transcript. The kind is read from the type on the court's Document List, or, for a number the list has no entry for, from the name of the court's download; no paper's words are read to decide one, except that a transcript is still also told by its pages. A type that is not on the list leaves a paper with no kind, and a download name cut too short to tell two kinds apart gives none. A federal paper has a kind only if it is a transcript.

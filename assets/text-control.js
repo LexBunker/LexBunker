@@ -39,18 +39,23 @@ const remember = ( key, at ) => {
 export function textControl( pane ) {
 	let size = recall( SIZE_KEY, SIZES.length );
 	let width = recall( WIDTH_KEY, WIDTHS.length );
-	const button = el( 'button', { className: 'lexbunker-link lexbunker-text-open', type: 'button', textContent: 'Text', ariaExpanded: 'false' } );
+	const button = el( 'button', { className: 'lexbunker-button lexbunker-text-open', type: 'button', textContent: 'Text', ariaExpanded: 'false' } );
 	button.setAttribute( 'aria-controls', 'lexbunker-text-panel' );
 	const sizeName = el( 'span', { className: 'lexbunker-text-value' } );
 	const widthName = el( 'span', { className: 'lexbunker-text-value' } );
 	const step = ( label, text, onclick ) => el( 'button', { className: 'lexbunker-step', type: 'button', textContent: text, ariaLabel: label, onclick } );
+	/** One choice: what it is called and what it is now, which go one under the other where the pane is narrow, then the two buttons that change it. */
+	const row = ( name, value, less, more ) => el( 'div', { className: 'lexbunker-text-row' }, [
+		el( 'span', { className: 'lexbunker-text-name' }, [ el( 'span', { textContent: name } ), value ] ),
+		el( 'span', { className: 'lexbunker-steps' }, [ less, more ] ),
+	] );
 	const smaller = step( 'Smaller text', '−', () => change( 'size', -1 ) );
 	const larger = step( 'Larger text', '+', () => change( 'size', 1 ) );
 	const narrower = step( 'Shorter lines', '−', () => change( 'width', -1 ) );
 	const wider = step( 'Longer lines', '+', () => change( 'width', 1 ) );
 	const panel = el( 'div', { id: 'lexbunker-text-panel', className: 'lexbunker-text-panel', role: 'group', ariaLabel: 'How the words are shown', hidden: true }, [
-		el( 'div', { className: 'lexbunker-text-row' }, [ el( 'span', { textContent: 'Text size' } ), sizeName, smaller, larger ] ),
-		el( 'div', { className: 'lexbunker-text-row' }, [ el( 'span', { textContent: 'Line length' } ), widthName, narrower, wider ] ),
+		row( 'Text size', sizeName, smaller, larger ),
+		row( 'Line length', widthName, narrower, wider ),
 	] );
 
 	/** Shows the choices, and sets them on the pane. */

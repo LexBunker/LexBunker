@@ -571,50 +571,56 @@ body {
 	text-decoration: underline;
 }
 
-/* The words pane: a head, the page's words, a status line. Only the words scroll. */
+/* The words pane: a head, the Text control while it is open, the page's words, a status line. Only the words scroll. */
 .lexbunker-words {
-	position: relative;
 	display: grid;
-	grid-template-rows: minmax(var(--lexbunker-control-height), auto) minmax(0, 1fr) auto;
+	grid-template-rows: minmax(var(--lexbunker-control-height), auto) auto minmax(0, 1fr) auto;
 }
 
-/* Over the words, not in the pane's rows: opening it moves nothing. */
+.lexbunker-words > .lexbunker-words-head {
+	grid-row: 1;
+}
+
+/* A row of the pane's own, between the head and the words: opening it moves the words down and covers none of them, so a change is seen as it is made. */
 .lexbunker-text-panel {
-	position: absolute;
-	top: var(--lexbunker-control-height);
-	right: var(--lexbunker-nudge);
-	left: var(--lexbunker-nudge);
-	z-index: var(--lexbunker-layer);
-	margin-left: auto;
-	max-width: max-content;
-	padding: var(--lexbunker-nudge) var(--lexbunker-gap);
-	background: var(--lexbunker-surface);
-	border: 1px solid var(--lexbunker-line);
-	border-radius: var(--lexbunker-radius);
-	box-shadow: var(--lexbunker-shadow);
+	grid-row: 2;
+	display: grid;
+	gap: var(--lexbunker-gap);
+	padding: var(--lexbunker-gap);
+	border-bottom: 1px solid var(--lexbunker-rule);
 }
 
-.lexbunker-text-open {
-	min-width: var(--lexbunker-target);
-	min-height: var(--lexbunker-target);
+.lexbunker-words > .lexbunker-words-box {
+	grid-row: 3;
+}
+
+.lexbunker-words > .lexbunker-status {
+	grid-row: 4;
 }
 
 .lexbunker-text-row {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--lexbunker-gap);
 	min-height: var(--lexbunker-target);
 }
 
-.lexbunker-text-row > span:first-child {
+/* What a choice is called and what it is now: side by side, or one under the other where the pane is too narrow for both beside the buttons. */
+.lexbunker-text-name {
+	display: flex;
 	flex: 1;
+	flex-wrap: wrap;
+	column-gap: var(--lexbunker-gap);
+	min-width: 0;
 }
 
+.lexbunker-text-name > span:first-child {
+	flex: 1 0 auto;
+}
+
+/* As wide as its longest value, so the two values begin in one column and nothing moves as they change. */
 .lexbunker-text-value {
 	min-width: var(--lexbunker-text-value-width);
-	flex: 1;
-	text-align: right;
 	font-variant-numeric: tabular-nums;
 }
 

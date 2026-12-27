@@ -11,8 +11,16 @@ const WINDOW = { width: 1000, height: 560 };
 const OCR_WAIT_MS = 4 * 60 * 1000;
 /** A word no paper uses. */
 const MADE_UP = 'zyxquorvex';
+/** Presses of "Shorter lines" from the longest line to the shortest. */
+const SHORTER_PRESSES = 3;
+/** The least height the words keep while the Text control is open above them, in CSS pixels. */
+const WORDS_ROOM_PX = 150;
+/** The least room between the two rows of the Text control's step buttons, in CSS pixels. */
+const ROWS_APART_PX = 8;
+/** The width of the pane's border, which is all that stands between the box of words and the pane's edge. */
+const PANE_BORDER_PX = 1;
 
-test( `A paper OCR read offers "Check the words" and a paper with the court's own text does not; the words open in the list's place, moving nothing, and fit a ${ WINDOW.width }×${ WINDOW.height } window; the arrow keys and "/" type in them; a corrected word is saved as it is typed and found by search; the document tool quotes it and says a person made it; and "Put back what OCR read" asks first, keeps the correction on Escape, then restores the page`, async ( { page, roe, quiet } ) => {
+test( `A paper OCR read offers "Check the words" and a paper with the court's own text does not; the words open in the list's place, moving nothing, and fit a ${ WINDOW.width }×${ WINDOW.height } window; the Text control opens in a row of its own above the words, which stay in view, and Escape puts it away; the arrow keys and "/" type in them; a corrected word is saved as it is typed and found by search; the document tool quotes it and says a person made it; and "Put back what OCR read" asks first, keeps the correction on Escape, then restores the page`, async ( { page, roe, quiet } ) => {
 	const text = ( selector ) => page.$eval( selector, ( n ) => n.textContent );
 	const rows = () => page.$$eval( '.lexbunker-row', ( nodes ) => nodes.map( ( n ) => n.innerText.replace( /\s+/g, ' ' ) ) );
 	/** Chooses a paper by its number and waits for the reader's line to name it. */
@@ -92,6 +100,37 @@ test( `A paper OCR read offers "Check the words" and a paper with the court's ow
 		expect( await boxes(), 'the bar and the reader' ).toBe( before );
 		expect( open.head ).toMatch( /^Words on page 1 of 1NYSCEF Doc\. No\. 9/ );
 		expect( open.at ).toMatch( /^page=1\b/ );
+	} );
+
+	await test.step( 'the Text control', async () => {
+		await page.click( '.lexbunker-text-open' );
+		for ( let press = 0; press < SHORTER_PRESSES; press++ ) {
+			await page.click( '.lexbunker-text-panel button[aria-label="Shorter lines"]' );
+		}
+		const shown = await page.evaluate( () => {
+			const at = ( selector ) => document.querySelector( selector ).getBoundingClientRect();
+			const [ pane, panel, area ] = [ '.lexbunker-words', '.lexbunker-text-panel', '.lexbunker-words-box' ].map( at );
+			const rows = [ ...document.querySelectorAll( '.lexbunker-text-row' ) ].map( ( row ) => row.querySelector( 'button' ).getBoundingClientRect() );
+			return {
+				expanded: document.querySelector( '.lexbunker-text-open' ).ariaExpanded,
+				boxed: parseFloat( getComputedStyle( document.querySelector( '.lexbunker-text-open' ) ).borderTopWidth ) > 0,
+				under: area.top >= panel.bottom,
+				room: area.height,
+				edge: Math.round( pane.right - area.right ),
+				apart: rows[ 1 ].top - rows[ 0 ].bottom,
+				scrolls: [ ...document.querySelectorAll( '.lexbunker-words, .lexbunker-words *' ) ].filter( ( node ) => /auto|scroll/.test( getComputedStyle( node ).overflowY ) ).map( ( node ) => node.className ),
+			};
+		} );
+		expect( { expanded: shown.expanded, boxed: shown.boxed, under: shown.under, scrolls: shown.scrolls }, 'the opener says it is open and has a box as the page buttons do, the words begin under the control, and only the box of words scrolls' ).toEqual( { expanded: 'true', boxed: true, under: true, scrolls: [ 'lexbunker-words-box' ] } );
+		expect( shown.room, 'the height the words keep with the control open' ).toBeGreaterThanOrEqual( WORDS_ROOM_PX );
+		expect( shown.edge, "how far the box of words, and so its scrollbar, stops short of the pane's right edge at the shortest line" ).toBeLessThanOrEqual( PANE_BORDER_PX );
+		expect( shown.apart, 'the room between the two rows of step buttons' ).toBeGreaterThanOrEqual( ROWS_APART_PX );
+		for ( let press = 0; press < SHORTER_PRESSES; press++ ) {
+			await page.click( '.lexbunker-text-panel button[aria-label="Longer lines"]' );
+		}
+		await page.keyboard.press( 'Escape' );
+		expect( await page.evaluate( () => `${ document.querySelector( '.lexbunker-text-panel' ).hidden ? 'shut' : 'open' } | ${ document.querySelector( '.lexbunker-words' ).hidden ? 'pane shut' : 'pane open' } | ${ document.activeElement.textContent }` ), 'after Escape' ).toBe( 'shut | pane open | Text' );
+		await page.focus( '.lexbunker-words-box' );
 	} );
 
 	await test.step( 'keys', async () => {
