@@ -5,6 +5,9 @@
 - In the words pane, "Text" is a boxed button like the page buttons beside it, and the control it opens takes a row of its own between the head and the words, so the words stay in view while their size and line length are changed. Its two rows of buttons no longer touch, and the box of words is as wide as the pane at every line length, so its scrollbar is at the pane's edge and not part-way across it.
 - The case's name in the bar has the room the line about your agent used to hold empty until an agent had read something, so a long name is cut later or not at all.
 - In a narrow window the bar is two rows, the case and then search with Mail and the menu beside it, where Mail and the menu had a third row to themselves.
+- In the list, "not read" and the other flags stand in one line at the end of the title's column, where each followed its own title. A paper with no day shows a quiet dash in that column, which is not read out.
+- In a narrow window a paper's row is two lines, its title across the row and the day and pages under it in small type, where the title had about a third of the row.
+- A found passage stands a little under the line that says which paper and page it is from, where the two all but touched.
 
 ## 0.4.0
 

@@ -24,6 +24,8 @@ body {
 	/* Every row of the list has one of two heights, so the list can keep in the page only the rows in view (assets/window.js). A paper is one line; a found passage is a line that says where it is from, and two lines of it. */
 	--lexbunker-row-height: max(var(--lexbunker-target), 2.2em);
 	--lexbunker-hit-height: max(76px, 5.5em);
+	/* A paper's row in a narrow window, where its day and its pages go under its title: a line of text and a line of small type. */
+	--lexbunker-row-stacked: max(52px, 3.75em);
 	--lexbunker-passage-lines: 2;
 	--lexbunker-control-height: var(--lexbunker-target);
 	--lexbunker-list-width: minmax(420px, 2fr);
@@ -769,7 +771,7 @@ body {
 	font-variant-numeric: tabular-nums;
 }
 
-/* The title and, after it, what there is to flag. The title gives way; the flag is always whole. */
+/* The title and, at the column's end, what there is to flag, so the flags stand in one line down the list whether a title is cut short or not. The title gives way; the flag is always whole. */
 .lexbunker-title {
 	display: flex;
 	align-items: baseline;
@@ -785,19 +787,27 @@ body {
 
 .lexbunker-flag {
 	flex: none;
-	margin-left: var(--lexbunker-gap);
+	margin-left: auto;
+	padding-left: var(--lexbunker-gap);
 	color: var(--lexbunker-flag);
 	font-size: var(--lexbunker-small);
 }
 
 /* "not read" and "reading" take the same room, so a title is not cut anew when one becomes the other. */
 .lexbunker-flag.is-unread {
+	box-sizing: content-box;
 	min-width: var(--lexbunker-unread-width);
 }
 
+/* A paper whose file name gives no day has a quiet mark in the day's column, which is not read out, so the column does not look as if it failed to load. */
+.lexbunker-row:not(.lexbunker-hit) > .lexbunker-filed:empty::before {
+	content: "\2013" / "";
+}
+
+/* Where a passage is from stands a little off the passage, so each found row reads as a heading and its lines. */
 .lexbunker-hit {
 	grid-template-columns: minmax(0, 1fr);
-	gap: 2px;
+	gap: var(--lexbunker-nudge);
 	align-content: center;
 	height: var(--lexbunker-hit-height);
 }
@@ -2010,6 +2020,10 @@ body {
 
 /* Narrower still, the bar is two rows in the order the keyboard meets them: the case beside the mark, as wide as the row leaves; then search, which takes what Mail and the menu at the row's end leave it. */
 @media (max-width: 40em) {
+	.lexbunker {
+		--lexbunker-row-height: var(--lexbunker-row-stacked);
+	}
+
 	.lexbunker-case {
 		flex: 1 1 calc(100% - var(--lexbunker-mark-size) - var(--lexbunker-gap));
 		max-width: none;
@@ -2036,6 +2050,44 @@ body {
 	}
 
 	.lexbunker-key {
+		display: none;
+	}
+
+	/* A paper's row is two lines: its number and its title, which has the row's width, and under the title in small type the day it was filed and its pages. A paper with neither is its title alone. */
+	.lexbunker-row:not(.lexbunker-hit) {
+		grid-template-columns: var(--lexbunker-no-width) auto minmax(0, 1fr);
+		gap: 0;
+		align-content: center;
+	}
+
+	.lexbunker-row > .lexbunker-no {
+		grid-area: 1 / 1;
+		margin-right: var(--lexbunker-gap);
+	}
+
+	.lexbunker-row > .lexbunker-title,
+	.lexbunker-row.is-mail > .lexbunker-title {
+		grid-area: 1 / 2 / auto / -1;
+	}
+
+	.lexbunker-row > .lexbunker-filed,
+	.lexbunker-row > .lexbunker-pages {
+		grid-row: 2;
+		font-size: var(--lexbunker-small);
+		text-align: left;
+	}
+
+	.lexbunker-row > .lexbunker-filed {
+		grid-column: 2;
+		margin-right: var(--lexbunker-gap);
+	}
+
+	.lexbunker-row > .lexbunker-pages {
+		grid-column: 3;
+	}
+
+	.lexbunker-row > .lexbunker-filed:empty,
+	.lexbunker-row > .lexbunker-pages:empty {
 		display: none;
 	}
 }

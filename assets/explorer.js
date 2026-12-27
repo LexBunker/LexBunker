@@ -546,12 +546,16 @@ const tokenPx = ( name ) => {
 	return height;
 };
 
+/** How tall each row was when the list was last drawn. */
+let rowsTall = 0;
+
 /** Puts the rows in the list, where it is scrolled to, and says how many there are. */
 const drawRows = () => {
 	const searching = state.query !== '';
 	fitNumbers();
 	if ( state.rows.length ) {
-		rows.show( state.rows.length, tokenPx( searching ? HIT_HEIGHT : ROW_HEIGHT ), rowAt );
+		rowsTall = tokenPx( searching ? HIT_HEIGHT : ROW_HEIGHT );
+		rows.show( state.rows.length, rowsTall, rowAt );
 	} else {
 		list.replaceChildren( el( 'p', { className: 'lexbunker-empty', textContent: searching ? 'No page uses those words.' : 'This folder holds no PDFs.' } ) );
 	}
@@ -1222,6 +1226,16 @@ rereadItem.addEventListener( 'click', async () => {
 	const current = state.cases.find( ( c ) => c.id === state.caseId );
 	if ( current ) {
 		await addFolder( current.folder, reading );
+	}
+} );
+
+// A narrow window gives a paper's row two lines (explorer.css): when the window's width changes the height of a row, the list is laid out again at it, with the chosen row in view.
+window.addEventListener( 'resize', () => {
+	if ( state.rows.length && tokenPx( state.query ? HIT_HEIGHT : ROW_HEIGHT ) !== rowsTall ) {
+		drawRows();
+		if ( state.chosen >= 0 ) {
+			rows.reveal( state.chosen );
+		}
 	}
 } );
 
