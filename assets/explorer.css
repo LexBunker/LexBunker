@@ -811,6 +811,25 @@ body {
 	content: "\2013" / "";
 }
 
+/* A message the automatic update added and no one has opened: the word, in the accent, in the title's line; and its count on the Mail button. */
+.lexbunker-new {
+	flex: none;
+	margin-left: var(--lexbunker-gap);
+	color: var(--lexbunker-accent);
+	font-size: var(--lexbunker-small);
+	font-weight: 700;
+}
+
+.lexbunker-new-count {
+	margin-left: var(--lexbunker-gap);
+	padding: 0 var(--lexbunker-gap);
+	border-radius: var(--lexbunker-gap);
+	background: var(--lexbunker-accent);
+	color: var(--lexbunker-on-accent);
+	font-size: var(--lexbunker-small);
+	font-weight: 700;
+}
+
 /* Where a passage is from stands a little off the passage, so each found row reads as a heading and its lines. */
 .lexbunker-hit {
 	grid-template-columns: minmax(0, 1fr);

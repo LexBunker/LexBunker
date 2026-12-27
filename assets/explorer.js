@@ -21,6 +21,8 @@ import { readFolder } from './folder.js';
 import { words, openWords, closeWords, finishWords, wordsOpen } from './words.js';
 import { connect, showConnect } from './connect.js';
 import { help, showHelp } from './help.js';
+import { watchMail } from './mail-watch.js';
+import { noteNew, isNew, clearNew, countNew } from './mail-new.js';
 import { mail, showMail, updateKept, message, showMessage, hideMessage } from './mail.js';
 import { menuButton } from './menu.js';
 import { moved } from './rove.js';
@@ -176,6 +178,7 @@ const moreButton = el( 'button', {
 } );
 const rereadItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Read this folder again' } );
 const addItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Add a case…' } );
+const seenItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Mark new mail as read' } );
 const menu = el( 'div', { className: 'lexbunker-menu', role: 'menu', hidden: true }, [ rereadItem, addItem ] );
 if ( ! api.canImport ) {
 	menu.replaceChildren();
@@ -207,7 +210,9 @@ if ( api.admin ) {
 }
 menu.append( el( 'a', { role: 'menuitem', href: api.signOut, textContent: 'Sign out' } ) );
 // Mail is a place of its own, beside search and the menu, for whoever may add mail.
-const mailButton = el( 'button', { className: 'lexbunker-button lexbunker-mail-open', type: 'button', textContent: 'Mail', hidden: ! api.canMail } );
+/** How many messages the automatic update added that have not been opened; empty when none (refreshNew()). */
+const mailNew = el( 'span', { className: 'lexbunker-new-count', hidden: true } );
+const mailButton = el( 'button', { className: 'lexbunker-button lexbunker-mail-open', type: 'button', hidden: ! api.canMail }, [ 'Mail', mailNew ] );
 const more = el( 'div', { className: 'lexbunker-more-wrap' }, [ moreButton, menu ] );
 // The button says whether its menu is open, and stays pressed while it is.
 const moreMenu = menuButton( moreButton, menu );
@@ -429,6 +434,7 @@ const paperName = ( paper ) =>
 			paper.title,
 			paper.filed ? `sent ${ spokenDate( paper.filed ) }` : '',
 			paper.mail.absent ? `${ plural( paper.mail.absent, 'attachment', 'attachments' ) } not downloaded in Mail` : '',
+			isNew( state.caseId, paper.id ) ? 'new' : '',
 		].filter( Boolean ).join( ', ' )
 		: [
 			paper.number === null ? '' : `Document ${ paper.number }`,
@@ -455,6 +461,7 @@ const mailRow = ( paper ) =>
 			cell( 'lexbunker-tag', 'Email' ),
 			tipped( el( 'span', { className: 'lexbunker-title-text' }, [ tipped( el( 'b', { textContent: sender( paper ) } ), sender( paper ) ), ` ${ paper.title }` ] ), `${ sender( paper ) }: ${ paper.title }` ),
 			paper.mail.absent ? cell( 'lexbunker-flag', `${ plural( paper.mail.absent, 'attachment', 'attachments' ) } not downloaded` ) : '',
+			isNew( state.caseId, paper.id ) ? cell( 'lexbunker-new', 'New' ) : '',
 		] ) ),
 		gridcell( cell( 'lexbunker-pages', '' ) ),
 	] );
@@ -567,6 +574,7 @@ const drawRows = () => {
 	const messages = searching ? 0 : state.rows.filter( ( paper ) => paper.mail ).length;
 	const files = state.papers.filter( ( paper ) => ! paper.mail ).length;
 	kinds.fill( state.papers, state.kind );
+	refreshNew();
 	// Kept to one kind, the line names it and says how many of the case's files are shown.
 	count.textContent = ( state.kind ? `${ KINDS[ state.kind ] }: ` : '' ) + ( searching
 		? plural( state.rows.length, 'page', 'pages' )
@@ -668,6 +676,12 @@ const choose = ( index, at = 1 ) => {
 		viewer.title = NO_PAPER;
 		viewer.hidden = true;
 		showMessage( id, api.canMail, openPaper, removedMail, correctedPages );
+		// Opened, a message is no longer new.
+		if ( isNew( state.caseId, id ) ) {
+			clearNew( state.caseId, [ id ] );
+			refreshNew();
+			rows.redraw();
+		}
 	} else {
 		// Words open on another paper are that paper's: they are kept and closed before this one is shown, as they are before a message.
 		if ( state.open && state.open.id !== id ) {
@@ -1188,19 +1202,53 @@ const takeMail = async ( current ) => {
 };
 
 let mailedTimer = 0;
-/** Adds the mail of the case's kept addresses when the site says it is time, and says in the status bar how much came. */
-const keepMailCurrent = () => {
+/** Adds the mail of the case's kept addresses when the site says it is time, flags what came as new and says so; answers the seconds the site says to wait. */
+const askKept = () => {
 	const current = state.cases.find( ( c ) => c.id === state.caseId );
 	if ( ! api.canMail || ! current ) {
-		return;
+		return Promise.resolve();
 	}
-	updateKept( current, () => takeMail( current ), ( added ) => {
-		mailed.textContent = `Mail: ${ added.toLocaleString() } added`;
-		speak( mailed.textContent );
-		clearTimeout( mailedTimer );
-		mailedTimer = setTimeout( () => ( mailed.textContent = '' ), MAILED_SHOWN );
-	} );
+	return updateKept(
+		current,
+		( papers ) => {
+			const fresh = papers.filter( ( paper ) => paper.mail ).map( ( paper ) => paper.id );
+			noteNew( current.id, fresh );
+			if ( fresh.length ) {
+				speak( `${ plural( fresh.length, 'new message', 'new messages' ) } added to this case` );
+			}
+			return takeMail( current );
+		},
+		( added ) => {
+			mailed.textContent = `Mail: ${ added.toLocaleString() } added`;
+			clearTimeout( mailedTimer );
+			mailedTimer = setTimeout( () => ( mailed.textContent = '' ), MAILED_SHOWN );
+		}
+	);
 };
+// Asked again while the screen is open and in view (assets/mail-watch.js); each case opened or chosen asks at once.
+const keepMailCurrent = watchMail( askKept );
+
+/** Shows how many messages are new on the Mail button, and, when any are, the menu's way to let them all go. */
+const refreshNew = () => {
+	const n = state.caseId && state.papers.length ? countNew( state.caseId, state.papers ) : 0;
+	const said = plural( n, 'new message', 'new messages' );
+	mailNew.hidden = ! n;
+	mailNew.textContent = n ? n.toLocaleString() : '';
+	mailButton.ariaLabel = n ? `Mail, ${ said }` : null;
+	if ( n ) {
+		seenItem.isConnected || ( menu.firstChild && menu.prepend( seenItem ) );
+	} else {
+		seenItem.remove();
+	}
+	return n;
+};
+
+seenItem.addEventListener( 'click', () => {
+	clearNew( state.caseId );
+	refreshNew();
+	rows.redraw();
+	speak( 'New mail marked as read.' );
+} );
 
 chooser.querySelector( 'form' ).addEventListener( 'submit', async ( event ) => {
 	event.preventDefault();
