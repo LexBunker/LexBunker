@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The accessibility check no longer counts the workers that read scanned pages as windows a page opened on its own (WCAG 3.2.5), which failed it while a case was being read.
+- A message added while Apple Mail had not yet downloaded its attachments is given them by the next Update, `wp lexbunker mail --update` or automatic update once Mail has them: each PDF as a paper of its own, and a file that is not a PDF by its name, no longer marked as not downloaded. Such a message is read again only when Mail has something new of it, so one whose attachments Mail never downloads is not read on every update. The update says how many messages were completed this way, apart from those added (`completed` in its answer), and does not complete a message that names an address the case never takes mail from.
 - In the words pane, "Text" is a boxed button like the page buttons beside it, and the control it opens takes a row of its own between the head and the words, so the words stay in view while their size and line length are changed. Its two rows of buttons no longer touch, and the box of words is as wide as the pane at every line length, so its scrollbar is at the pane's edge and not part-way across it.
 - The case's name in the bar has the room the line about your agent used to hold empty until an agent had read something, so a long name is cut later or not at all.
 - In a narrow window the bar is two rows, the case and then search with Mail and the menu beside it, where Mail and the menu had a third row to themselves.

@@ -4,8 +4,10 @@
  * a case has been searched for, added in one click. Each address is searched
  * as the dialog searches (all days, the From, To and Cc the address was
  * counted with), and the messages the case does not hold are added by the
- * same routine as ticking them. A request does one batch of one address, so
- * a mailbox of thousands is added over many short requests.
+ * same routine as ticking them. A message the case holds without some of
+ * its attachments is given those Mail has downloaded since. A request does
+ * one batch of one address, so a mailbox of thousands is added over many
+ * short requests.
  *
  * @package LexBunker
  */
@@ -108,10 +110,13 @@ function lexbunker_route_mail_saved( WP_REST_Request $request ): array {
 
 /**
  * Adds one batch of the messages a case lacks for one saved address, and
- * answers with `added`, `kept`, `left_out`, `refused` and `failed` counts, `held` (the
- * messages of the address the case already held, told on the first batch
- * only), `next` (where the following request starts) and `more`. When the
- * last batch is done the address's record is written again.
+ * answers with `added`, `completed` (messages the case held that were given
+ * attachments Mail downloaded since), `kept`, `left_out`, `refused` and
+ * `failed` counts, `held` (the messages of the address the case already
+ * held, told on the first batch only), `next` (where the following request
+ * starts), `more`, and `papers`: the rows of the messages added and
+ * completed. When the last batch is done the address's record is written
+ * again.
  *
  * @param WP_REST_Request $request The request, with the `case`, `address`, `mailbox`, `skip_automated` and `offset`.
  */
@@ -122,13 +127,15 @@ function lexbunker_route_mail_update( WP_REST_Request $request ) {
 /**
  * Adds one batch of the messages a case lacks for one saved address; the
  * route and `wp lexbunker mail --update` both do it here, and the answer is
- * the route's (see lexbunker_route_mail_update()).
+ * the route's (see lexbunker_route_mail_update()). From Apple Mail, the
+ * messages to complete (lexbunker_mail_to_complete()) come first, and share
+ * the batch with the messages to add.
  *
  * @param int    $case_id The case.
  * @param string $address One of the addresses kept for the case.
  * @param string $mailbox The exported mailbox to look in, or '' for Apple Mail.
  * @param bool   $skip    Whether to leave out messages a machine sent.
- * @param int    $offset  How many of the messages the case lacks were left out or failed in earlier batches.
+ * @param int    $offset  How many of the messages to complete and to add were left out or failed in earlier batches.
  * @return array|WP_Error
  */
 function lexbunker_mail_update_batch( int $case_id, string $address, string $mailbox, bool $skip, int $offset ) {
@@ -149,35 +156,42 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
 	if ( is_wp_error( $found ) ) {
 		return $found;
 	}
-	$held    = lexbunker_mail_keys( $case_id );
-	$new     = array();
-	$have    = 0;
-	$refused = 0;
+	$held     = lexbunker_mail_keys( $case_id );
+	$complete = '' === $mailbox ? lexbunker_mail_to_complete( $case_id, $held, $found['messages'] ) : array();
+	$new      = array();
+	$have     = 0;
+	$refused  = 0;
 	foreach ( $found['messages'] as $message ) {
 		if ( ( '' !== $message['key'] && isset( $held[ $message['key'] ] ) ) ) {
-			++$have;
+			$have += in_array( $message['id'], $complete, true ) ? 0 : 1;
 		} elseif ( ! empty( $message['refused'] ) ) {
 			++$refused;
 		} elseif ( 'absent' !== $message['on_disk'] ) {
 			$new[] = $message['id'];
 		}
 	}
-	$batch = array_slice( $new, $offset, LEXBUNKER_MAIL_BATCH );
-	$tally = array(
+	$todo   = array_merge( $complete, $new );
+	$batch  = array_slice( $todo, $offset, LEXBUNKER_MAIL_BATCH );
+	$adding = array_values( array_diff( $batch, $complete ) );
+	$tally  = array(
 		'added'    => array(),
 		'kept'     => 0,
 		'left_out' => 0,
 		'refused'  => 0,
 		'failed'   => array(),
 	);
-	if ( $batch ) {
-		$tally = '' === $mailbox ? lexbunker_add_mail( $case_id, $batch, $skip ) : lexbunker_add_mailbox( $case_id, $mailbox, array_map( 'strval', $batch ), $skip );
+	$mended = lexbunker_mail_complete( $case_id, array_values( array_intersect( $batch, $complete ) ), $held );
+	if ( $adding && ! is_wp_error( $mended ) ) {
+		$tally = '' === $mailbox ? lexbunker_add_mail( $case_id, $adding, $skip ) : lexbunker_add_mailbox( $case_id, $mailbox, array_map( 'strval', $adding ), $skip );
 	}
-	if ( is_wp_error( $tally ) ) {
-		return $tally;
+	if ( is_wp_error( $mended ) || is_wp_error( $tally ) ) {
+		return is_wp_error( $mended ) ? $mended : $tally;
 	}
+	$tally['kept']  += $mended['kept'];
+	$tally['failed'] = array_merge( $mended['failed'], $tally['failed'] );
+	// A message completed, or read and found no further along, leaves the list; one that failed stays in it, and is passed over.
 	$next = $offset + $tally['left_out'] + $tally['refused'] + count( $tally['failed'] );
-	$more = $offset + count( $batch ) < count( $new );
+	$more = $offset + count( $batch ) < count( $todo );
 	// An address let go while it was updated stays let go: its count is not written back.
 	if ( ! $more && isset( lexbunker_mail_coverage_stored( $case_id )[ $address ] ) ) {
 		lexbunker_mail_note_search(
@@ -194,19 +208,20 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
 	}
 	$court  = (string) get_term_meta( $case_id, 'court', true );
 	$papers = array();
-	foreach ( $tally['added'] as $id ) {
+	foreach ( array_merge( $tally['added'], $mended['completed'] ) as $id ) {
 		$papers[] = lexbunker_paper_row( $id, $court );
 	}
 	return array(
-		'added'    => count( $tally['added'] ),
-		'kept'     => $tally['kept'],
-		'left_out' => $tally['left_out'],
-		'refused'  => $tally['refused'] + ( 0 === $offset ? $refused : 0 ),
-		'failed'   => $tally['failed'],
-		'held'     => 0 === $offset ? $have : 0,
-		'next'     => $next,
-		'more'     => $more,
-		'papers'   => $papers,
+		'added'     => count( $tally['added'] ),
+		'completed' => count( $mended['completed'] ),
+		'kept'      => $tally['kept'],
+		'left_out'  => $tally['left_out'],
+		'refused'   => $tally['refused'] + ( 0 === $offset ? $refused : 0 ),
+		'failed'    => $tally['failed'],
+		'held'      => 0 === $offset ? $have : 0,
+		'next'      => $next,
+		'more'      => $more,
+		'papers'    => $papers,
 	);
 }
 
@@ -221,7 +236,7 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
  * @param string    $only    One kept address to update, or '' for all of them.
  * @param string    $mailbox The exported mailbox to look in, or '' for Apple Mail.
  * @param bool|null $skip    Whether to leave out messages a machine sent; null for the case's saved choice.
- * @return list<array{address: string, added: int, held: int, left_out: int, refused: int, failed: list<array{id: string, why: string}>, stalled: bool}>|WP_Error
+ * @return list<array{address: string, added: int, completed: int, held: int, left_out: int, refused: int, failed: list<array{id: string, why: string}>, stalled: bool}>|WP_Error
  */
 function lexbunker_mail_update_case( int $case_id, string $only = '', string $mailbox = '', ?bool $skip = null ) {
 	$skip ??= lexbunker_mail_keep_settings( $case_id )['skip_automated'];
@@ -234,13 +249,14 @@ function lexbunker_mail_update_case( int $case_id, string $only = '', string $ma
 	$out = array();
 	foreach ( $wanted as $address ) {
 		$row    = array(
-			'address'  => $address,
-			'added'    => 0,
-			'held'     => 0,
-			'left_out' => 0,
-			'refused'  => 0,
-			'failed'   => array(),
-			'stalled'  => false,
+			'address'   => $address,
+			'added'     => 0,
+			'completed' => 0,
+			'held'      => 0,
+			'left_out'  => 0,
+			'refused'   => 0,
+			'failed'    => array(),
+			'stalled'   => false,
 		);
 		$offset = 0;
 		do {
@@ -248,15 +264,96 @@ function lexbunker_mail_update_case( int $case_id, string $only = '', string $ma
 			if ( is_wp_error( $batch ) ) {
 				return $batch;
 			}
-			$row['added']    += $batch['added'];
-			$row['held']     += $batch['held'] + $batch['kept'];
-			$row['left_out'] += $batch['left_out'];
-			$row['refused']  += $batch['refused'];
-			$row['failed']    = array_merge( $row['failed'], $batch['failed'] );
-			$row['stalled']   = $batch['more'] && 0 === $batch['added'] && 0 === $batch['kept'] && $batch['next'] === $offset;
-			$offset           = $batch['next'];
+			$row['added']     += $batch['added'];
+			$row['completed'] += $batch['completed'];
+			$row['held']      += $batch['held'] + $batch['kept'];
+			$row['left_out']  += $batch['left_out'];
+			$row['refused']   += $batch['refused'];
+			$row['failed']     = array_merge( $row['failed'], $batch['failed'] );
+			$row['stalled']    = $batch['more'] && 0 === $batch['added'] && 0 === $batch['completed'] && 0 === $batch['kept'] && $batch['next'] === $offset;
+			$offset            = $batch['next'];
 		} while ( $batch['more'] && ! $row['stalled'] );
 		$out[] = $row;
 	}
 	return $out;
+}
+
+/**
+ * The messages found that the case holds without some of their attachments
+ * and that Mail has more of since they were last read: whole now, or with
+ * other files beside them (lexbunker_mail_seen()). A message whose
+ * attachments Mail never downloads is read once, and then not again until
+ * Mail has something new of it. One that names an address the case never
+ * takes mail from is not completed.
+ *
+ * @param int                $case_id  The case.
+ * @param array<string, int> $held     The messages the case holds, as lexbunker_mail_keys() gives them.
+ * @param array              $messages The messages found, as lexbunker_mail_find() gives them.
+ * @return list<int> The messages to complete, by Mail's own number for each.
+ */
+function lexbunker_mail_to_complete( int $case_id, array $held, array $messages ): array {
+	global $wpdb;
+	if ( ! $held ) {
+		return array();
+	}
+	// The case's messages that lack an attachment, each with Mail's mark when it was last read, in one question.
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- asked once a batch, of the messages a case holds that lack an attachment, which only the meta table says.
+	$rows    = $wpdb->get_results( $wpdb->prepare( 'SELECT p.post_id AS id, COALESCE( s.meta_value, %s ) AS seen FROM %i p LEFT JOIN %i s ON s.post_id = p.post_id AND s.meta_key = %s WHERE p.meta_key = %s AND CAST( p.meta_value AS UNSIGNED ) > 0', '', $wpdb->postmeta, $wpdb->postmeta, '_lexbunker_mail_seen', '_lexbunker_partial' ), ARRAY_A );
+	$lacking = array_intersect_key( array_column( (array) $rows, 'seen', 'id' ), array_flip( $held ) );
+	$wanted  = array();
+	foreach ( $messages as $message ) {
+		$paper = '' !== $message['key'] ? ( $held[ $message['key'] ] ?? 0 ) : 0;
+		if ( isset( $lacking[ $paper ] ) && empty( $message['refused'] ) && 'absent' !== $message['on_disk'] ) {
+			$wanted[ (int) $message['id'] ] = (string) $lacking[ $paper ];
+		}
+	}
+	$now = lexbunker_mail_seen_now( array_keys( $wanted ) );
+	return array_values( array_filter( array_keys( $wanted ), static fn ( int $id ): bool => isset( $now[ $id ] ) && $now[ $id ] !== $wanted[ $id ] ) );
+}
+
+/**
+ * Reads again from Mail messages the case holds without some of their
+ * attachments, and gives each those Mail has downloaded since
+ * (lexbunker_mail_repair()). A message that names an address the case
+ * never takes mail from is left as it is, and noted as read.
+ *
+ * @param int                $case_id The case.
+ * @param int[]              $ids     The messages, by Mail's own number for each (lexbunker_mail_to_complete()).
+ * @param array<string, int> $held    The messages the case holds, as lexbunker_mail_keys() gives them.
+ * @return array{completed: list<int>, kept: int, failed: list<array{id: int, why: string}>}|WP_Error
+ *         `completed` is the papers of the messages given an attachment, `kept` how many were read and given none, and `failed` the messages that could not be read, each with why.
+ */
+function lexbunker_mail_complete( int $case_id, array $ids, array $held ) {
+	$done  = array(
+		'completed' => array(),
+		'kept'      => 0,
+		'failed'    => array(),
+	);
+	$never = $ids ? lexbunker_mail_never( $case_id ) : array();
+	foreach ( $ids as $id ) {
+		$got   = lexbunker_mail_message( (int) $id );
+		$key   = is_wp_error( $got ) ? '' : lexbunker_mime_key( $got['raw'], $got['key'] );
+		$paper = $held[ $key ] ?? 0;
+		if ( is_wp_error( $got ) && in_array( $got->get_error_code(), array( 'lexbunker_mail_shut', 'lexbunker_mail_none', 'lexbunker_mail_not_mac' ), true ) ) {
+			return $got;
+		}
+		if ( is_wp_error( $got ) || ! $paper ) {
+			$done['failed'][] = array(
+				'id'  => (int) $id,
+				'why' => is_wp_error( $got ) ? $got->get_error_message() : __( 'Mail gives the message another Message-ID than the one in this case.', 'lexbunker' ),
+			);
+			continue;
+		}
+		if ( lexbunker_mail_refused( lexbunker_mail_named( $got['raw'] ), $never ) ) {
+			update_post_meta( $paper, '_lexbunker_mail_seen', lexbunker_mail_seen( $got ) );
+			++$done['kept'];
+			continue;
+		}
+		if ( lexbunker_mail_repair( $paper, $case_id, $key, lexbunker_mime_read( $got['raw'] ), $got ) ) {
+			$done['completed'][] = $paper;
+		} else {
+			++$done['kept'];
+		}
+	}
+	return $done;
 }

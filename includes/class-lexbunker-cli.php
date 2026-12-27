@@ -739,7 +739,7 @@ class Lexbunker_CLI {
 	 * : Add these messages to the case: the ids the list gives, with commas between them.
 	 *
 	 * [--update]
-	 * : Go through every address kept for the case and add the messages it lacks, as Update in the Mail dialog does, in batches, then write each address's coverage record again. Prints a line for each address. Name the case when the site holds several; `--address` narrows it to one kept address, and `--mailbox` reads an exported mailbox instead of Apple Mail.
+	 * : Go through every address kept for the case and add the messages it lacks, as Update in the Mail dialog does, in batches, then write each address's coverage record again. A message the case holds without some of its attachments is given those Apple Mail has downloaded since, and counted as completed. Prints a line for each address. Name the case when the site holds several; `--address` narrows it to one kept address, and `--mailbox` reads an exported mailbox instead of Apple Mail.
 	 *
 	 * [--skip-automated]
 	 * : With `--update`: leave out messages a machine sent. Without it the case's own choice applies; `--no-skip-automated` adds them.
@@ -1059,25 +1059,27 @@ class Lexbunker_CLI {
 		$skip = \WP_CLI\Utils\get_flag_value( $assoc_args, 'skip-automated', null );
 		$rows = self::answer( lexbunker_mail_update_case( $case['id'], (string) ( $assoc_args['address'] ?? '' ), (string) ( $assoc_args['mailbox'] ?? '' ), null === $skip ? null : (bool) $skip ) );
 		$sum  = array(
-			'added'    => 0,
-			'left_out' => 0,
-			'refused'  => 0,
-			'failed'   => 0,
+			'added'     => 0,
+			'completed' => 0,
+			'left_out'  => 0,
+			'refused'   => 0,
+			'failed'    => 0,
 		);
 		foreach ( $rows as $row ) {
 			foreach ( $row['failed'] as $failed ) {
 				WP_CLI::warning( sprintf( 'Message %s was not added: %s', $failed['id'], $failed['why'] ) );
 			}
-			WP_CLI::line( sprintf( '%s: %d added, %d already in the case, %d left out, %d refused, %d failed.', $row['address'], $row['added'], $row['held'], $row['left_out'], $row['refused'], count( $row['failed'] ) ) );
+			WP_CLI::line( sprintf( '%s: %d added, %d completed with attachments Mail downloaded since, %d already in the case, %d left out, %d refused, %d failed.', $row['address'], $row['added'], $row['completed'], $row['held'], $row['left_out'], $row['refused'], count( $row['failed'] ) ) );
 			if ( $row['stalled'] ) {
 				WP_CLI::warning( sprintf( '%s was stopped: a batch added nothing and moved no further, so some of its messages are still missing.', $row['address'] ) );
 			}
-			$sum['added']    += $row['added'];
-			$sum['left_out'] += $row['left_out'];
-			$sum['refused']  += $row['refused'];
-			$sum['failed']   += count( $row['failed'] );
+			$sum['added']     += $row['added'];
+			$sum['completed'] += $row['completed'];
+			$sum['left_out']  += $row['left_out'];
+			$sum['refused']   += $row['refused'];
+			$sum['failed']    += count( $row['failed'] );
 		}
-		WP_CLI::success( sprintf( '%s: %d %s added, %d left out, %d refused, %d failed, from %d %s.', $case['name'], $sum['added'], 1 === $sum['added'] ? 'message' : 'messages', $sum['left_out'], $sum['refused'], $sum['failed'], count( $rows ), 1 === count( $rows ) ? 'address' : 'addresses' ) );
+		WP_CLI::success( sprintf( '%s: %d %s added, %d completed with attachments Mail downloaded since, %d left out, %d refused, %d failed, from %d %s.', $case['name'], $sum['added'], 1 === $sum['added'] ? 'message' : 'messages', $sum['completed'], $sum['left_out'], $sum['refused'], $sum['failed'], count( $rows ), 1 === count( $rows ) ? 'address' : 'addresses' ) );
 	}
 
 	/**

@@ -294,20 +294,25 @@ is left as it is.
 ### lexbunker_mail_repair()
 
 ```php
-function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array $read, array $got ): void
+function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array $read, array $got ): int
 ```
 
-Keeps, for a message the case already holds, the PDFs it was added
-without that Mail has since shown to be there: an attachment listed as
-not a PDF, or not downloaded, whose name Mail now has a PDF for.
-Messages added before a partial message's attachments were read from the
-file beside it are mended this way when they are added again.
+Keeps, for a message the case already holds, the attachments it was added
+without that Mail has since shown to be there: a PDF for an attachment
+listed as not a PDF, or not downloaded, of the same name; and, for one
+not downloaded that Mail now has as some other kind of file, its name
+without "not downloaded". Messages added before a partial message's
+attachments were read from the file beside it are mended this way when
+they are added again. For a message that lacks some, what Mail had of it
+is noted on its paper either way (lexbunker_mail_seen()), so an update
+does not read it again until that changes.
 
 - `int $paper_id`: The message's paper.
 - `int $case_id`: The case.
 - `string $key`: The message's key.
 - `array $read`: The message, as lexbunker_mime_read() gives it.
 - `array $got`: The message, as lexbunker_mail_message() gives it.
+- Returns `int`: How many of its attachments the message was given.
 
 ### lexbunker_mail_files()
 

@@ -390,34 +390,49 @@ function lexbunker_add_mail( int $case_id, array $ids, bool $skip_automated = fa
 }
 
 /**
- * Keeps, for a message the case already holds, the PDFs it was added
- * without that Mail has since shown to be there: an attachment listed as
- * not a PDF, or not downloaded, whose name Mail now has a PDF for.
- * Messages added before a partial message's attachments were read from the
- * file beside it are mended this way when they are added again.
+ * Keeps, for a message the case already holds, the attachments it was added
+ * without that Mail has since shown to be there: a PDF for an attachment
+ * listed as not a PDF, or not downloaded, of the same name; and, for one
+ * not downloaded that Mail now has as some other kind of file, its name
+ * without "not downloaded". Messages added before a partial message's
+ * attachments were read from the file beside it are mended this way when
+ * they are added again. For a message that lacks some, what Mail had of it
+ * is noted on its paper either way (lexbunker_mail_seen()), so an update
+ * does not read it again until that changes.
  *
  * @param int    $paper_id The message's paper.
  * @param int    $case_id  The case.
  * @param string $key      The message's key.
  * @param array  $read     The message, as lexbunker_mime_read() gives it.
  * @param array  $got      The message, as lexbunker_mail_message() gives it.
+ * @return int How many of its attachments the message was given.
  */
-function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array $read, array $got ): void {
+function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array $read, array $got ): int {
 	global $wpdb;
-	$stored = lexbunker_mail_envelope( $paper_id )['attachments'];
+	$mail   = lexbunker_mail_envelope( $paper_id );
+	$stored = $mail['attachments'];
 	$path   = (string) get_post_meta( $paper_id, '_lexbunker_path', true );
+	if ( $mail['absent'] ) {
+		update_post_meta( $paper_id, '_lexbunker_mail_seen', lexbunker_mail_seen( $got ) );
+	}
 	if ( ! $stored || '' === $path ) {
-		return;
+		return 0;
 	}
 	$kept   = dirname( $path );
 	$short  = substr( sha1( $key ), 0, 8 );
 	$mended = array();
 	foreach ( lexbunker_mail_files( $read, $got ) as $at => $file ) {
-		$had = $stored[ $at ] ?? null;
-		if ( ! $had || LEXBUNKER_ATTACHED_KEPT === $had['state'] || $had['name'] !== $file['name'] || LEXBUNKER_ATTACHED_KEPT !== lexbunker_mail_file_state( $file ) ) {
+		$had   = $stored[ $at ] ?? null;
+		$state = lexbunker_mail_file_state( $file );
+		if ( ! $had || LEXBUNKER_ATTACHED_KEPT === $had['state'] || $had['name'] !== $file['name'] ) {
 			continue;
 		}
-		$copy = lexbunker_mail_keep_pdf( $file, $kept, $short, $at );
+		if ( LEXBUNKER_ATTACHED_ABSENT === $had['state'] && LEXBUNKER_ATTACHED_LISTED === $state ) {
+			$stored[ $at ]['state'] = LEXBUNKER_ATTACHED_LISTED;
+			$mended[]               = $file['name'];
+			continue;
+		}
+		$copy = LEXBUNKER_ATTACHED_KEPT === $state ? lexbunker_mail_keep_pdf( $file, $kept, $short, $at ) : '';
 		if ( '' === $copy ) {
 			continue;
 		}
@@ -426,7 +441,7 @@ function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array 
 		$mended[]               = $file['name'];
 	}
 	if ( ! $mended ) {
-		return;
+		return 0;
 	}
 	$absent = count( array_filter( $stored, static fn ( array $one ): bool => LEXBUNKER_ATTACHED_ABSENT === $one['state'] ) );
 	update_post_meta( $paper_id, '_lexbunker_attachments', wp_slash( array_values( $stored ) ) );
@@ -437,6 +452,7 @@ function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array 
 	$body = str_replace( array_map( static fn ( string $name ): string => $name . ' (not downloaded in Mail)', $mended ), $mended, $body );
 	lexbunker_write_page( $paper_id, 1, array( 'body' => $body ) );
 	lexbunker_tally_paper( $paper_id );
+	return count( $mended );
 }
 
 /**
@@ -604,7 +620,7 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
 					'_lexbunker_message_id' => $key,
 					'_lexbunker_headers'    => lexbunker_mail_header_facts( $read['headers'], $subject ),
 					'_lexbunker_partial'    => $absent,
-				),
+				) + ( $absent ? array( '_lexbunker_mail_seen' => lexbunker_mail_seen( $got ) ) : array() ),
 			)
 		),
 		true

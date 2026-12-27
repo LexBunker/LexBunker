@@ -206,3 +206,42 @@ it has without them, each by name with its file's path.
 - `int $id`: The message's number in Mail's index, as lexbunker_mail_find() gives it.
 - Returns `array{id: int, raw: string, sent: int, key: string, partial: bool, names: list<string>, beside: array<string, string>}|WP_Error`
 
+### lexbunker_mail_beside()
+
+```php
+function lexbunker_mail_beside( string $folder ): array
+```
+
+The attachments Mail keeps beside a message, each by name with its
+file's path: the folder lexbunker_mail_file() names, walked to its files.
+
+- `string $folder`: The folder.
+- Returns `array<string, string>`
+
+### lexbunker_mail_seen()
+
+```php
+function lexbunker_mail_seen( array $got ): string
+```
+
+What Mail had of a message when it was read: whether the message was
+whole, and the name and size of each attachment beside it, as one short
+mark. A message kept without some of its attachments keeps the mark
+(`_lexbunker_mail_seen`), and an update reads it again only once Mail's
+mark for it is another.
+
+- `array $got`: The message, as lexbunker_mail_message() gives it; `partial` and `beside` are enough.
+- Returns `string`: '' for a message that did not come from Mail (an exported mailbox).
+
+### lexbunker_mail_seen_now()
+
+```php
+function lexbunker_mail_seen_now( array $ids ): array
+```
+
+Mail's mark for each of some messages as it stands, read from where each
+is kept on this Mac and never from the message itself (lexbunker_mail_seen()).
+
+- `int[] $ids`: The messages, by Mail's own number for each.
+- Returns `array<int, string>`: The mark of each Mail has on this Mac, by its number.
+

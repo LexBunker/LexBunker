@@ -422,15 +422,6 @@ function lexbunker_mail_message( int $id ) {
 	}
 	$named = $index->prepare( 'SELECT name FROM attachments WHERE message = ? ORDER BY ROWID' );
 	$named->execute( array( $id ) );
-	$beside = array();
-	if ( is_dir( $file['attachments'] ) ) {
-		$walk = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $file['attachments'], FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD );
-		foreach ( $walk as $kept ) {
-			if ( $kept->isFile() && '.' !== $kept->getFilename()[0] ) {
-				$beside += array( $kept->getFilename() => $kept->getPathname() );
-			}
-		}
-	}
 	return array(
 		'id'      => $id,
 		'raw'     => $raw,
@@ -438,6 +429,79 @@ function lexbunker_mail_message( int $id ) {
 		'key'     => lexbunker_mime_key( $raw, (string) $row['mid'] ),
 		'partial' => $file['partial'],
 		'names'   => array_values( array_filter( array_map( 'strval', $named->fetchAll( PDO::FETCH_COLUMN ) ) ) ), // phpcs:ignore WordPress.DB.RestrictedClasses.mysql__PDO -- Mail's index, as in lexbunker_mail_index().
-		'beside'  => $beside,
+		'beside'  => lexbunker_mail_beside( $file['attachments'] ),
 	);
+}
+
+/**
+ * The attachments Mail keeps beside a message, each by name with its
+ * file's path: the folder lexbunker_mail_file() names, walked to its files.
+ *
+ * @param string $folder The folder.
+ * @return array<string, string>
+ */
+function lexbunker_mail_beside( string $folder ): array {
+	$beside = array();
+	if ( is_dir( $folder ) ) {
+		$walk = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $folder, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD );
+		foreach ( $walk as $kept ) {
+			if ( $kept->isFile() && '.' !== $kept->getFilename()[0] ) {
+				$beside += array( $kept->getFilename() => $kept->getPathname() );
+			}
+		}
+	}
+	return $beside;
+}
+
+/**
+ * What Mail had of a message when it was read: whether the message was
+ * whole, and the name and size of each attachment beside it, as one short
+ * mark. A message kept without some of its attachments keeps the mark
+ * (`_lexbunker_mail_seen`), and an update reads it again only once Mail's
+ * mark for it is another.
+ *
+ * @param array $got The message, as lexbunker_mail_message() gives it; `partial` and `beside` are enough.
+ * @return string '' for a message that did not come from Mail (an exported mailbox).
+ */
+function lexbunker_mail_seen( array $got ): string {
+	if ( ! isset( $got['id'] ) ) {
+		return '';
+	}
+	$sizes = array();
+	foreach ( $got['beside'] as $name => $path ) {
+		$sizes[ strtolower( (string) $name ) ] = (int) filesize( $path );
+	}
+	ksort( $sizes );
+	return sha1( (string) wp_json_encode( array( (bool) $got['partial'], $sizes ) ) );
+}
+
+/**
+ * Mail's mark for each of some messages as it stands, read from where each
+ * is kept on this Mac and never from the message itself (lexbunker_mail_seen()).
+ *
+ * @param int[] $ids The messages, by Mail's own number for each.
+ * @return array<int, string> The mark of each Mail has on this Mac, by its number.
+ */
+function lexbunker_mail_seen_now( array $ids ): array {
+	$ids   = implode( ',', array_map( 'intval', $ids ) );
+	$index = '' === $ids ? null : lexbunker_mail_index();
+	if ( ! $index instanceof PDO ) { // phpcs:ignore WordPress.DB.RestrictedClasses.mysql__PDO -- Mail's index, as in lexbunker_mail_index().
+		return array();
+	}
+	$store = (string) lexbunker_mail_store();
+	$marks = array();
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the numbers are Mail's own row numbers, each made a number above.
+	foreach ( $index->query( "SELECT m.ROWID AS id, b.url AS url FROM messages m JOIN mailboxes b ON b.ROWID = m.mailbox WHERE m.ROWID IN ( {$ids} )" ) as $row ) {
+		$file = lexbunker_mail_file( $store, (string) $row['url'], (int) $row['id'] );
+		if ( $file ) {
+			$marks[ (int) $row['id'] ] = lexbunker_mail_seen(
+				array(
+					'id'      => (int) $row['id'],
+					'partial' => $file['partial'],
+					'beside'  => lexbunker_mail_beside( $file['attachments'] ),
+				)
+			);
+		}
+	}
+	return $marks;
 }

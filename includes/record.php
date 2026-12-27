@@ -467,7 +467,11 @@ function lexbunker_paper_meta(): array {
 		),
 		'_lexbunker_partial'     => array(
 			'type'        => 'integer',
-			'description' => 'Only on a mail message: how many of its attachments Mail had not downloaded when the message was added; 0 for a message that came whole.',
+			'description' => 'Only on a mail message: how many of its attachments Mail had not downloaded when the message was added, less those an update or adding it again has given it since; 0 for a message that came whole.',
+		),
+		'_lexbunker_mail_seen'   => array(
+			'type'        => 'string',
+			'description' => 'Only on a mail message that lacks an attachment: a mark of what Apple Mail had of it when it was last read (whether the message was whole, and the name and size of each file beside it), so an update reads it again only once Mail has something new of it.',
 		),
 		'_lexbunker_mail_of'     => array(
 			'type'        => 'integer',

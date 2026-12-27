@@ -19,13 +19,14 @@ $mail_update_case = is_wp_error( $mail_update_term ) ? 0 : (int) $mail_update_te
  * Presses Update for one address as the dialog does: a batch at a time until the route says there is no more.
  *
  * @param array $more What to add to the request: `mailbox` and `skip_automated`.
- * @return array{status: int, added: int, held: int, left_out: int}
+ * @return array{status: int, added: int, completed: int, held: int, left_out: int}
  */
 $mail_update_press = static function ( int $case_id, string $address, array $more = array() ) use ( $mail_ask ): array {
 	$sum    = array(
-		'status'   => 200,
-		'added'    => 0,
-		'held'     => 0,
+		'status'    => 200,
+		'added'     => 0,
+		'completed' => 0,
+		'held'      => 0,
 		'left_out' => 0,
 		'failed'   => 0,
 	);
@@ -38,6 +39,7 @@ $mail_update_press = static function ( int $case_id, string $address, array $mor
 		}
 		$data              = $answer->get_data();
 		$sum['added']     += $data['added'];
+		$sum['completed'] += $data['completed'];
 		$sum['held']      += $data['held'] + $data['kept'];
 		$sum['left_out']  += $data['left_out'];
 		$sum['failed']    += count( $data['failed'] );
@@ -283,6 +285,76 @@ $check(
 		} elseif ( count( lexbunker_mail_keys( $id ) ) < $first[0]['added'] || empty( lexbunker_mail_coverage_records( $id )[ GENERATED_MAIL_COUNSEL ]['reviewed_at'] ) ) {
 			$out = 'The case or its record after the update.';
 		}
+		if ( $id ) {
+			lexbunker_forget_case( $id );
+		}
+		return $out;
+	}
+);
+
+$check(
+	'mail-update-late-attachments',
+	'Mail',
+	'A message added before Mail downloaded its attachments is given them by the next update once Mail has them: its PDF as one more paper, a file that is not a PDF by name, and it is not read again while Mail has nothing new of it',
+	static function () use ( $mail_update_press, $mail_ask ) {
+		$beside = glob( (string) lexbunker_mail_store() . '/*/*/*/Data/1/Attachments/1004' )[0] ?? '';
+		$away   = $beside . '-away';
+		$photo  = "{$beside}/3/photo.jpg";
+		if ( '' === $beside || ! rename( $beside, $away ) ) {
+			return 'The made-up store has no attachments beside message 1004 to take away.';
+		}
+		$term = wp_insert_term( 'Mail late attachments case', LEXBUNKER_CASE );
+		$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
+		$out  = ( static function () use ( $id, $beside, $away, $photo, $mail_update_press, $mail_ask ) {
+			$mail_ask( 'POST', '/mail/keep', array( 'case' => $id, 'address' => GENERATED_MAIL_COUNSEL, 'roles' => array( 'from', 'to', 'cc' ) ) );
+			// What an update would read again, as it stands: Mail's numbers of the messages it would complete.
+			$wants   = static fn (): array => lexbunker_mail_to_complete( $id, lexbunker_mail_keys( $id ), lexbunker_mail_find( GENERATED_MAIL_COUNSEL, LEXBUNKER_MAIL_ROLES )['messages'] );
+			$papers  = static fn (): array => lexbunker_paper_ids( $id );
+			$states  = static function () use ( $id ): string {
+				$paper = lexbunker_mail_keys( $id )['m1004@poe-law.example'] ?? 0;
+				$mail  = lexbunker_mail_envelope( $paper );
+				$page  = (string) ( lexbunker_page( $paper, 1 )['body'] ?? '' );
+				return implode( ', ', array_map( static fn ( array $file ): string => "{$file['name']} {$file['state']}", $mail['attachments'] ) ) . "; {$mail['absent']} absent; " . ( preg_match( '/^Attachments: .*$/m', $page, $line ) ? $line[0] : 'no line of attachments' );
+			};
+			$first = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			$was   = $states();
+			if ( 200 !== $first['status'] || 'Exhibit A.pdf absent, photo.jpg absent; 2 absent; Attachments: Exhibit A.pdf (not downloaded in Mail), photo.jpg (not downloaded in Mail)' !== $was ) {
+				return 'Added before Mail had its attachments, 1004 reads: ' . $was . ' (' . wp_json_encode( $first ) . ').';
+			}
+			$count = count( $papers() );
+			$same  = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			if ( array() !== $wants() || 0 !== $same['completed'] || 0 !== $same['added'] ) {
+				return 'With nothing new in Mail, an update would read again ' . wp_json_encode( $wants() ) . ' and said ' . wp_json_encode( $same ) . '.';
+			}
+			rename( $away, $beside );
+			if ( array( 1004 ) !== $wants() ) {
+				return 'Once Mail had Exhibit A, an update would read again ' . wp_json_encode( $wants() ) . '.';
+			}
+			$given = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			$now   = $states();
+			if ( 1 !== $given['completed'] || 0 !== $given['added'] || $count + 1 !== count( $papers() ) || 'Exhibit A.pdf kept, photo.jpg absent; 1 absent; Attachments: Exhibit A.pdf, photo.jpg (not downloaded in Mail)' !== $now ) {
+				return 'Once Mail had Exhibit A, the update said ' . wp_json_encode( $given ) . ', the case went from ' . $count . ' papers to ' . count( $papers() ) . ', and 1004 reads: ' . $now . '.';
+			}
+			$held  = $papers();
+			$again = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			if ( array() !== $wants() || 0 !== $again['completed'] || $held !== $papers() ) {
+				return 'Updated again with nothing new, it would read again ' . wp_json_encode( $wants() ) . ' and said ' . wp_json_encode( $again ) . '.';
+			}
+			// A file that is not a PDF arrives: named as Mail has it, and no paper.
+			mkdir( dirname( $photo ) );
+			file_put_contents( $photo, 'JFIF made-up photograph' );
+			$photo_in = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			$last     = $states();
+			if ( 1 !== $photo_in['completed'] || $held !== $papers() || 'Exhibit A.pdf kept, photo.jpg listed; 0 absent; Attachments: Exhibit A.pdf, photo.jpg' !== $last ) {
+				return 'Once Mail had the photograph, the update said ' . wp_json_encode( $photo_in ) . ' and 1004 reads: ' . $last . '.';
+			}
+			$after = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			return array() === $wants() && 0 === $after['completed'] && $held === $papers() ? true : 'With every attachment in, an update would read again ' . wp_json_encode( $wants() ) . ' and said ' . wp_json_encode( $after ) . '.';
+		} )();
+		// The store is put back as it was for the checks after this one.
+		is_dir( $away ) && rename( $away, $beside );
+		is_file( $photo ) && unlink( $photo );
+		is_dir( dirname( $photo ) ) && rmdir( dirname( $photo ) );
 		if ( $id ) {
 			lexbunker_forget_case( $id );
 		}
