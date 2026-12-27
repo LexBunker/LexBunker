@@ -450,3 +450,37 @@ test( "While messages are being added no button of the Mail dialog begins other 
 	} )();
 	expect( said ).toBe( true );
 } );
+
+test( 'Update says, apart from the messages added, how many messages already in the case were given attachments Mail downloaded since', async ( { page, roe } ) => {
+	const said = await ( async () => {
+		await roe.open( 11 );
+		// Each answer to an update says one message already in the case was given its attachments, as the site says once Mail has downloaded them.
+		await page.evaluate( () => {
+			const ask = window.fetch;
+			window.fetch = async ( url, options ) => {
+				const answer = await ask( url, options );
+				if ( ! /\/mail\/update/.test( decodeURIComponent( String( url ) ) ) || ! answer.ok ) {
+					return answer;
+				}
+				const data = await answer.json();
+				return new Response( JSON.stringify( { ...data, completed: 1 } ), { status: answer.status, headers: answer.headers } );
+			};
+		} );
+		await page.click( '.lexbunker-mail-open' );
+		await page.waitForSelector( `${ mailDialog }[open]` );
+		await page.keyboard.type( 'Sam@Poe-Law.example' );
+		await page.keyboard.press( 'Enter' );
+		await page.waitForFunction( ( selector ) => /^6 messages/.test( document.querySelector( `${ selector } .lexbunker-mail-note` ).textContent ), mailDialog, { timeout: STEP_MS } );
+		await page.evaluate( ( selector ) => [ ...document.querySelectorAll( `${ selector } button` ) ].find( ( button ) => button.textContent === 'Update' && button.checkVisibility() ).click(), mailDialog );
+		const note = await page.waitForFunction( ( selector ) => {
+			const text = document.querySelector( `${ selector } .lexbunker-mail-note` ).textContent;
+			return /^Added \d+ new from 1 address\./.test( text ) && text;
+		}, mailDialog, { timeout: STEP_MS } ).then( ( handle ) => handle.jsonValue() );
+		if ( ! / Already in the case: \d+\. Attachments Mail downloaded since were added to 1 message already in the case\.$/.test( note ) ) {
+			return `After Update the line under the list says: ${ note }`;
+		}
+		await page.keyboard.press( 'Escape' );
+		return true;
+	} )();
+	expect( said ).toBe( true );
+} );

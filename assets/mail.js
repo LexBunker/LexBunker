@@ -355,6 +355,9 @@ add.addEventListener( 'click', async () => {
 } );
 
 /** One address's line of the result Update gives. */
+/** What an update says of the messages already in the case that were given attachments Mail downloaded since; nothing when there were none. */
+const completedSaid = ( completed ) => ( completed ? `Attachments Mail downloaded since were added to ${ plural( completed, 'message', 'messages' ) } already in the case.` : '' );
+
 const updatedRow = ( address, added ) => el( 'p', { className: 'lexbunker-updated', textContent: `${ address }: ${ plural( added, 'message', 'messages' ) } added` } );
 
 /**
@@ -376,7 +379,7 @@ const addFor = async ( caseId, one, mailbox, skip, onBatch ) => {
 };
 
 update.addEventListener( 'click', async () => {
-	const tally = { added: 0, held: 0, left: 0, barred: 0, failed: [], papers: [], perAddress: [] };
+	const tally = { added: 0, completed: 0, held: 0, left: 0, barred: 0, failed: [], papers: [], perAddress: [] };
 	// The kept addresses have an Update of their own, which waits for this one.
 	const mine = begin();
 	const mailbox = source.value.trim();
@@ -396,6 +399,7 @@ update.addEventListener( 'click', async () => {
 			let added = 0;
 			await addFor( mine.caseId, one, mailbox, skip, ( did ) => {
 				added += did.added;
+				tally.completed += did.completed;
 				tally.held += did.held + did.kept;
 				tally.left += did.left_out;
 				tally.barred += did.refused;
@@ -415,6 +419,7 @@ update.addEventListener( 'click', async () => {
 				tally.perAddress.length
 					? [
 						`Added ${ tally.added.toLocaleString() } new from ${ plural( tally.perAddress.length, 'address', 'addresses' ) }. Already in the case: ${ tally.held.toLocaleString() }.`,
+						completedSaid( tally.completed ),
 						tally.left ? `${ plural( tally.left, 'automated notice', 'automated notices' ) } left out.` : '',
 						tally.barred ? `${ plural( tally.barred, 'message', 'messages' ) } not added for naming an address this case never adds.` : '',
 						tally.failed.length ? `${ plural( tally.failed.length, 'message', 'messages' ) } could not be added: ${ tally.failed[ 0 ].why }` : '',
@@ -686,7 +691,8 @@ const readKept = () => ( keptChain = keptChain.then( readOnce, readOnce ) );
 
 /** What one address's update came to, as its row says it. */
 const updatedSaid = ( did ) => [
-	did.added ? `${ plural( did.added, 'message', 'messages' ) } added.` : 'Nothing new to add.',
+	did.added ? `${ plural( did.added, 'message', 'messages' ) } added.` : did.completed ? '' : 'Nothing new to add.',
+	completedSaid( did.completed ),
 	did.left ? `${ plural( did.left, 'automated notice', 'automated notices' ) } left out.` : '',
 	did.barred ? `${ plural( did.barred, 'message', 'messages' ) } not added for naming an address this case never adds.` : '',
 	did.failed.length ? `${ plural( did.failed.length, 'message', 'messages' ) } could not be added: ${ did.failed[ 0 ].why }` : '',
@@ -696,11 +702,11 @@ const updatedSaid = ( did ) => [
  * Adds the mail of one kept address and writes on its row how far it has got and what it came to.
  *
  * @param {string} one The address.
- * @return {Promise<Object>} What was done: `added`, `held`, `left`, `barred`, `failed` and, when the site refused, `refused`.
+ * @return {Promise<Object>} What was done: `added`, `completed`, `held`, `left`, `barred`, `failed` and, when the site refused, `refused`.
  */
 const updateRow = async ( one, mine ) => {
 	const row = keptRows.get( one );
-	const did = { added: 0, held: 0, left: 0, barred: 0, failed: [], papers: [], refused: '' };
+	const did = { added: 0, completed: 0, held: 0, left: 0, barred: 0, failed: [], papers: [], refused: '' };
 	const mailbox = source.value.trim();
 	const skip = keptQuiet.checked;
 	row.did.classList.remove( 'is-failed' );
@@ -711,6 +717,7 @@ const updateRow = async ( one, mine ) => {
 	try {
 		await addFor( mine.caseId, one, mailbox, skip, ( batch ) => {
 			did.added += batch.added;
+			did.completed += batch.completed;
 			did.held += batch.held + batch.kept;
 			did.left += batch.left_out;
 			did.barred += batch.refused;
@@ -737,7 +744,7 @@ const updateRow = async ( one, mine ) => {
 
 /** Updates the addresses given, one after another, with the view's buttons waiting, then reads the rows again; says each address's result and, for several, what they came to together. */
 const updateKeptRows = async ( addresses, before = '' ) => {
-	const sum = { added: 0, held: 0, left: 0, barred: 0, failed: [] };
+	const sum = { added: 0, completed: 0, held: 0, left: 0, barred: 0, failed: [] };
 	// The buttons wait while it runs, and a disabled button gives up the keyboard; it is given back to the one that had it.
 	const starter = document.activeElement;
 	// The case it is for, kept as it is now: closed and opened again, the dialog may be another case's.
@@ -761,6 +768,7 @@ const updateKeptRows = async ( addresses, before = '' ) => {
 			return;
 		}
 		sum.added += did.added;
+		sum.completed += did.completed;
 		sum.held += did.held;
 		sum.left += did.left;
 		sum.barred += did.barred;
@@ -776,6 +784,7 @@ const updateKeptRows = async ( addresses, before = '' ) => {
 		say(
 			[
 				`Added ${ sum.added.toLocaleString() } new from ${ plural( addresses.length, 'address', 'addresses' ) }. Already in the case: ${ sum.held.toLocaleString() }.`,
+				completedSaid( sum.completed ),
 				sum.left ? `${ plural( sum.left, 'automated notice', 'automated notices' ) } left out.` : '',
 				sum.barred ? `${ plural( sum.barred, 'message', 'messages' ) } not added for naming an address this case never adds.` : '',
 				sum.failed.length ? `${ plural( sum.failed.length, 'message', 'messages' ) } could not be added: ${ sum.failed[ 0 ].why }` : '',
