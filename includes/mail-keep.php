@@ -182,7 +182,7 @@ function lexbunker_mail_unkeep_address( int $case_id, string $typed ): void {
  * (which is not worth saying, so nothing is written either).
  *
  * @param int $case_id The case.
- * @return array{due: bool, addresses: list<string>, skip_automated: bool}
+ * @return array{due: bool, addresses: list<string>, skip_automated: bool, wait: int} `wait` is the seconds after which asking again can find it due: the page keeps no clock of its own.
  */
 function lexbunker_mail_auto_claim( int $case_id ): array {
 	$settings  = lexbunker_mail_keep_settings( $case_id );
@@ -191,8 +191,13 @@ function lexbunker_mail_auto_claim( int $case_id ): array {
 		'due'            => false,
 		'addresses'      => array(),
 		'skip_automated' => $settings['skip_automated'],
+		'wait'           => LEXBUNKER_MAIL_AUTO_MINUTES * MINUTE_IN_SECONDS,
 	);
 	$now       = time();
+	// Not yet: the rest of the interval since the last turn, when that is what holds it back.
+	if ( $now - $settings['auto_at'] < $none['wait'] ) {
+		$none['wait'] = max( 1, $settings['auto_at'] + $none['wait'] - $now );
+	}
 	if ( ! $settings['auto'] || ! $addresses || $now - $settings['auto_at'] < LEXBUNKER_MAIL_AUTO_MINUTES * MINUTE_IN_SECONDS || is_wp_error( lexbunker_mail_store() ) || ! lexbunker_mail_auto_turn( $case_id, $now ) ) {
 		return $none;
 	}
@@ -201,6 +206,7 @@ function lexbunker_mail_auto_claim( int $case_id ): array {
 		'due'            => true,
 		'addresses'      => $addresses,
 		'skip_automated' => $settings['skip_automated'],
+		'wait'           => LEXBUNKER_MAIL_AUTO_MINUTES * MINUTE_IN_SECONDS,
 	);
 }
 

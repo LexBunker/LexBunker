@@ -63,6 +63,8 @@ function lexbunker_render_front(): void {
 		'canWrite'  => lexbunker_can_write(),
 		// Who is offered Mail: the routes behind it ask again, and for more (lexbunker_can_mail() in includes/mail.php).
 		'canMail'   => current_user_can( 'manage_options' ),
+		// Whose browser storage holds what is new in a case (assets/mail-new.js).
+		'user'      => get_current_user_id(),
 		'admin'     => current_user_can( 'manage_options' ) ? admin_url() : '',
 		'signOut'   => wp_logout_url(),
 		'ocr'       => lexbunker_ocr_vendor_url(),

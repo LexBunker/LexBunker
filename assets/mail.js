@@ -951,6 +951,7 @@ const automatic = { turn: Promise.resolve(), running: false, caseId: 0 };
  * @param {Object}   current The open case.
  * @param {Function} onAdded Called with the papers made, once any were.
  * @param {Function} onDone  Called with how many messages were added, when more than none.
+ * @return {Promise<number|undefined>} The seconds the site says to wait before asking again; nothing when it could not be asked.
  */
 export const updateKept = ( current, onAdded, onDone ) => {
 	// The same case asked for again while its update runs (opened, then chosen) is that update, not a second one beside it.
@@ -975,12 +976,13 @@ export const updateKept = ( current, onAdded, onDone ) => {
  * @param {Object}   current The open case.
  * @param {Function} onAdded Called with the papers made, once any were.
  * @param {Function} onDone  Called with how many messages were added, when more than none.
+ * @return {Promise<number|undefined>} What updateKept() answers.
  */
 const runKept = async ( current, onAdded, onDone ) => {
 	try {
 		const turn = await call( '/mail/auto', { method: 'POST', body: JSON.stringify( { case: current.id } ) } );
 		if ( ! turn.due ) {
-			return;
+			return turn.wait;
 		}
 		const papers = [];
 		let added = 0;
@@ -996,6 +998,7 @@ const runKept = async ( current, onAdded, onDone ) => {
 		if ( added ) {
 			onDone( added );
 		}
+		return turn.wait;
 	} catch ( error ) {
 		// Nothing is said: the dialog says why when it is opened.
 	}
