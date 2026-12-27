@@ -700,7 +700,7 @@ class Lexbunker_CLI {
 	 * : Count the messages copied to the address.
 	 *
 	 * [--since=<day>]
-	 * : The first day to look in, yyyy-mm-dd. With `--keep`, the first day of the address's mail to keep: Update adds only messages sent on or after it, and counts only those. `--since=all` keeps all of its mail again; left out, the day already kept stays.
+	 * : The first day to look in, yyyy-mm-dd. With `--keep`, the first day of the address's mail to keep: Update adds only messages sent on or after it, and counts only those. `--since=all` keeps all of its mail again; left out, the day already kept stays. With `--update` it is refused unless `--keep` is given too.
 	 *
 	 * [--until=<day>]
 	 * : The last day to look in, yyyy-mm-dd.
@@ -840,6 +840,10 @@ class Lexbunker_CLI {
 			if ( empty( $assoc_args['update'] ) ) {
 				return;
 			}
+		}
+		// A day for --update alone would be taken for none, and add the address's mail of all time.
+		if ( ! empty( $assoc_args['update'] ) && isset( $assoc_args['since'] ) && ! isset( $assoc_args['keep'] ) ) {
+			WP_CLI::error( 'Update looks from the day each address is kept from. To change it, give --keep=<address> with --since.' );
 		}
 		if ( ! empty( $assoc_args['kept'] ) ) {
 			$this->mail_kept( $case, $assoc_args );

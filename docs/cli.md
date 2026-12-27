@@ -309,7 +309,7 @@ wp lexbunker mail [<case>] [--address=<address>] [--from] [--to] [--cc] [--since
 | `[--from]` | Count the messages from the address. |  |  |
 | `[--to]` | Count the messages to the address. |  |  |
 | `[--cc]` | Count the messages copied to the address. |  |  |
-| `[--since=<day>]` | The first day to look in, yyyy-mm-dd. With `--keep`, the first day of the address's mail to keep: Update adds only messages sent on or after it, and counts only those. `--since=all` keeps all of its mail again; left out, the day already kept stays. |  |  |
+| `[--since=<day>]` | The first day to look in, yyyy-mm-dd. With `--keep`, the first day of the address's mail to keep: Update adds only messages sent on or after it, and counts only those. `--since=all` keeps all of its mail again; left out, the day already kept stays. With `--update` it is refused unless `--keep` is given too. |  |  |
 | `[--until=<day>]` | The last day to look in, yyyy-mm-dd. |  |  |
 | `[--mailbox=<path>]` | Look in a mailbox exported from any mail program instead of in Apple Mail: a `.mbox` file, a `.eml` file, or a folder of them. |  |  |
 | `[--keyword=<words>]` | Only the messages whose subject or own words hold these words, in any case of letter. |  |  |

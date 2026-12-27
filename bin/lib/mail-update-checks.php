@@ -432,7 +432,7 @@ $check(
 $check(
 	'cli-mail-keep',
 	'Mail',
-	'`wp lexbunker mail --keep` keeps an address from a day with the roles given, `--update` beside it adds only that mail, `--kept` lists the address with its roles, day and counts, `--since=all` keeps all of its mail again with the roles it had, and a day not on the calendar is refused',
+	'`wp lexbunker mail --keep` keeps an address from a day with the roles given, `--update` beside it adds only that mail, `--kept` lists the address with its roles, day and counts, `--since=all` keeps all of its mail again with the roles it had, and a day not on the calendar, or a day given to `--update` alone, is refused',
 	static function () use ( $wp, $rows ) {
 		$term = wp_insert_term( 'Mail keep command case', LEXBUNKER_CASE );
 		$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
@@ -450,6 +450,10 @@ $check(
 			$kept = $rows( "mail {$id} --kept --format=json" );
 			if ( ! is_array( $kept ) || array( 'address', 'roles', 'since', 'in_case', 'mail_held', 'counted' ) !== array_keys( $kept[0] ?? array() ) || array( $counsel, 'from', '2031-03-12', 1, '2' ) !== array_slice( array_values( $kept[0] ), 0, 5 ) ) {
 				return is_array( $kept ) ? '`--kept` listed ' . wp_json_encode( $kept ) . '.' : $kept;
+			}
+			$alone = $wp( "mail {$id} --update --since=2030-01-01" );
+			if ( 0 === $alone->return_code || 1 !== count( lexbunker_mail_case_index( $id ) ) ) {
+				return 'A day given to --update alone printed "' . trim( $alone->stdout . $alone->stderr ) . '" and the case holds ' . count( lexbunker_mail_case_index( $id ) ) . ' messages.';
 			}
 			$whole = $wp( "mail {$id} --keep={$counsel} --since=all" );
 			$again = $rows( "mail {$id} --kept --format=json" );
