@@ -566,7 +566,12 @@ try {
 	{
 		await fresh();
 		let windows = 0;
-		browser.on( 'targetcreated', () => windows++ );
+		// Only a page is a window: the workers that read scanned pages are targets too, and come and go as they please.
+		browser.on( 'targetcreated', ( target ) => {
+			if ( target.type() === 'page' ) {
+				windows++;
+			}
+		} );
 		const before = await page.evaluate( () => `${ location.href } ${ document.activeElement.tagName }.${ document.activeElement.className }` );
 		await wait( 4000 );
 		const after = await page.evaluate( () => `${ location.href } ${ document.activeElement.tagName }.${ document.activeElement.className } ${ [ ...document.querySelectorAll( 'dialog' ) ].filter( ( d ) => d.open ).length }` );
