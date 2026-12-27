@@ -18,9 +18,10 @@ let made = 0;
  *
  * @param {HTMLElement} button The button.
  * @param {HTMLElement} menu   The menu, which starts hidden.
+ * @param {Function}    opened Told each time the menu opens, for an item that reads what it says afresh.
  * @return {Object} `close()`, which shuts the menu and, when the keyboard was in it, goes back to the button; and `isOpen()`.
  */
-export function menuButton( button, menu ) {
+export function menuButton( button, menu, opened = () => {} ) {
 	menu.id = menu.id || `lexbunker-menu-${ ++made }`;
 	button.setAttribute( 'aria-haspopup', 'menu' );
 	button.setAttribute( 'aria-controls', menu.id );
@@ -35,6 +36,7 @@ export function menuButton( button, menu ) {
 	};
 	const open = ( atLast = false ) => {
 		show( true );
+		opened();
 		const all = items();
 		all[ atLast ? all.length - 1 : 0 ]?.focus();
 	};

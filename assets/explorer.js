@@ -30,6 +30,7 @@ import { tipText, watchTips } from './tip.js';
 import { voice, speak, speakProgress } from './speak.js';
 import { agentMark, reads, watchReads } from './reads.js';
 import { question } from './ask.js';
+import { loginItem } from './login-item.js';
 import { KINDS, kindSaid, kindGiven, kindFilter, kindSetter } from './kinds.js';
 
 const root = document.getElementById( 'lexbunker' );
@@ -205,6 +206,11 @@ slashItem.addEventListener( 'click', () => {
 // Help is the first thing in the site's group, and is in no other place on the screen.
 const helpItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Help…' } );
 menu.append( connectItem, rule(), helpItem, slashItem );
+// Whether this site starts with the Mac, where it can (assets/login-item.js).
+const startItem = loginItem();
+if ( startItem ) {
+	menu.append( startItem.node );
+}
 if ( api.admin ) {
 	menu.append( el( 'a', { role: 'menuitem', href: api.admin, textContent: 'WordPress admin' } ) );
 }
@@ -217,7 +223,7 @@ const mailNew = el( 'span', { className: 'lexbunker-new-count', hidden: true } )
 const mailButton = el( 'button', { className: 'lexbunker-button lexbunker-mail-open', type: 'button', hidden: ! api.canMail }, [ 'Mail', mailNew ] );
 const more = el( 'div', { className: 'lexbunker-more-wrap' }, [ moreButton, menu ] );
 // The button says whether its menu is open, and stays pressed while it is.
-const moreMenu = menuButton( moreButton, menu );
+const moreMenu = menuButton( moreButton, menu, () => startItem?.refresh() );
 
 // A first visit: one line and one button where the list will be.
 const firstButton = el( 'button', { className: 'lexbunker-button is-primary is-large', type: 'button', textContent: 'Choose a folder…' } );

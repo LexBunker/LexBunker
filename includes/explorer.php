@@ -73,6 +73,8 @@ function lexbunker_render_front(): void {
 		'kinds'     => lexbunker_kind_labels(),
 		// Which LexBunker this is, for the foot of the More menu and of Help.
 		'version'   => lexbunker_version_line(),
+		// Whether this site starts with the Mac, for an administrator of a site where it can (includes/login-item.php); null where the More menu does not offer it.
+		'loginItem' => lexbunker_login_item_offered() ? lexbunker_login_item_status( lexbunker_login_item_facts() ) : null,
 	);
 	nocache_headers();
 	// phpcs:disable WordPress.WP.EnqueuedResources -- this document has no wp_head(): a theme's and other plugins' assets stay out of it.

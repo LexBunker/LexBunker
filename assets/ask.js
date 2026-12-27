@@ -3,7 +3,8 @@
  * back: a message out of a case, a correction off a page. One small dialog
  * of the page's own, never the browser's: its heading is the question, the
  * line under it says what goes and what stays, and its two buttons are
- * "Keep it" and the thing asked about, in its own words.
+ * "Keep it" and the thing asked about, in its own words. A question that
+ * takes nothing away names its first button for itself ("Not now").
  *
  * It opens with the keyboard on "Keep it", so Enter pressed twice by a slip
  * removes nothing, and Escape answers as "Keep it" does. When it closes the
@@ -56,6 +57,7 @@ question.addEventListener( 'close', () => ! question.open && settle( false ) );
  * @param {string} asked.title The question, as the dialog's heading.
  * @param {string} asked.about What goes and what stays.
  * @param {string} asked.go    The words on the button that goes ahead.
+ * @param {string} asked.keep  The words on the button that does not; "Keep it" when not given.
  * @return {Promise<boolean>} True when the person chose to go ahead; false for "Keep it" or Escape.
  */
 export const ask = ( asked ) => new Promise( ( told ) => {
@@ -64,6 +66,7 @@ export const ask = ( asked ) => new Promise( ( told ) => {
 	title.textContent = asked.title;
 	about.textContent = asked.about;
 	go.textContent = asked.go;
+	keep.textContent = asked.keep || 'Keep it';
 	answer = told;
 	question.showModal();
 } );
