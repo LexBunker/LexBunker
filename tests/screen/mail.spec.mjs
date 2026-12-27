@@ -109,7 +109,7 @@ test( "By keys alone: the Mail button opens a named dialog on the address, finds
 		}
 		await page.keyboard.press( 'Escape' );
 		await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, mailDialog );
-		await on( 'After Escape', 'Mail' );
+		await on( 'After Escape', /^Mail(, \d+ new messages?)?$/ );
 		await page.waitForFunction( () => document.querySelector( '.lexbunker-row.is-mail' ), undefined, { timeout: STEP_MS } );
 		if ( ( await countNow() ) !== '12 files, 1 message' ) {
 			return `With one message and its PDF added, the list counts "${ await countNow() }".`;
@@ -374,7 +374,7 @@ test( "By keys alone: \"Kept addresses\" is a view of its own in the Mail dialog
 		}
 		await page.keyboard.press( 'Escape' );
 		await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, mailDialog );
-		await on( 'After Escape', 'Mail' );
+		await on( 'After Escape', /^Mail(, \d+ new messages?)?$/ );
 		return true;
 	} )();
 	expect( said ).toBe( true );

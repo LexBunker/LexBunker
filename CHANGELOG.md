@@ -17,6 +17,7 @@
 - "Kept addresses" is no longer ringed when a click opens it; the keyboard still brings the ring. Help's text, which takes the keyboard as it opens, is ringed inside its own edge as the panes are. In "Add a case", a folder's ring stands as far from the list's right edge as from its left, where it stopped short of the right edge at the room kept for a scrollbar.
 - In a dialog, a button that cannot be pressed yet, such as "Copy", "Add messages" or "Tick all messages", is drawn plain with readable words and a dashed edge, where it was faded to half its strength.
 - In a narrow window the question "Clear all … lines?" has a line of its own over its buttons, where it was squeezed beside them and cut off.
+- A screen left open now picks up new mail for a case's kept addresses by itself: it asks again when the site says it is time (every ten minutes) and when the page is shown again, and asks nothing while it is hidden. What came is counted on the Mail button ("Mail, 3 new messages"), said once to a screen reader, and each such message is marked "New" in the list until it is opened; "Mark new mail as read" in the menu lets them all go. Messages a person added by hand are not marked, and what is new is kept in the browser, for each user and case.
 
 ## 0.4.0
 

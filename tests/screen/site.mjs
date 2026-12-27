@@ -107,6 +107,12 @@ export const test = base.extend( {
 						path: '/wordpress/wp-content/mu-plugins/screen-mail-store.php',
 						data: `<?php add_filter( 'lexbunker_mail_store', static fn () => WP_CONTENT_DIR . '/screen-mail' ); add_filter( 'lexbunker_mail_zone', static fn () => new DateTimeZone( 'America/New_York' ) );`,
 					},
+					// Mail that arrives while a page is open (tests/screen/arrive.php).
+					{
+						step: 'writeFile',
+						path: '/wordpress/wp-content/mu-plugins/screen-mail-arrives.php',
+						data: `<?php require WP_PLUGIN_DIR . '/lexbunker/tests/screen/arrive.php';`,
+					},
 					{
 						step: 'writeFile',
 						path: '/wordpress/wp-content/mu-plugins/screen-older-reader.php',
