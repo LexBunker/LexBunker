@@ -660,9 +660,9 @@ body {
 .lexbunker-words-box {
 	display: block;
 	width: 100%;
-	max-width: var(--lexbunker-words-measure);
 	height: 100%;
-	padding: var(--lexbunker-gap);
+	/* The box is as wide as the pane, so its scrollbar is at the pane's edge; room on the right keeps a line to the length chosen. */
+	padding: var(--lexbunker-gap) max(var(--lexbunker-gap), calc(100% - var(--lexbunker-words-measure) + var(--lexbunker-gap))) var(--lexbunker-gap) var(--lexbunker-gap);
 	border: 0;
 	background: none;
 	color: inherit;
