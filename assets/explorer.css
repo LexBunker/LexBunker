@@ -1438,17 +1438,20 @@ body {
 /* In the form and on a row, the roles and, under them, the first day of the address's mail kept: its word, then the day. */
 .lexbunker-kept-set {
 	display: grid;
-	justify-items: start;
+	grid-template-columns: minmax(0, 1fr);
 	min-width: 0;
 }
 
+/* In a narrow window with large text, the day goes under its word. */
 .lexbunker-kept-since {
 	display: flex;
-	gap: var(--lexbunker-gap);
+	flex-wrap: wrap;
+	gap: 0 var(--lexbunker-gap);
 	align-items: center;
 }
 
 .lexbunker-kept-since > .lexbunker-field {
+	max-width: 100%;
 	color: var(--lexbunker-ink);
 }
 

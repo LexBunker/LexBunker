@@ -935,15 +935,20 @@ const keptRow = ( one ) => {
 	return row;
 };
 
-/** Writes under the field why the site refused an address, and marks the field; '' clears both. */
-const keepRefuse = ( why ) => {
+/** Writes under the form why the site refused an address, or a day, and marks the field it is about; '' clears both fields. */
+const keepRefuse = ( why, field = keepField ) => {
 	keepRefused.textContent = why;
-	keepField.ariaInvalid = why ? 'true' : null;
+	[ keepField, keepSince ].forEach( ( one ) => {
+		const marked = !! why && one === field;
+		one.ariaInvalid = marked ? 'true' : null;
+		if ( marked ) {
+			one.setAttribute( 'aria-describedby', keepRefused.id );
+		} else {
+			one.removeAttribute( 'aria-describedby' );
+		}
+	} );
 	if ( why ) {
-		keepField.setAttribute( 'aria-describedby', keepRefused.id );
 		speak( why, true );
-	} else {
-		keepField.removeAttribute( 'aria-describedby' );
 	}
 };
 
@@ -976,7 +981,7 @@ keeping.addEventListener( 'submit', async ( event ) => {
 	}
 	const roles = keepBoxes.map( ( box ) => box.firstChild ).filter( ( box ) => box.checked ).map( ( box ) => box.value );
 	if ( keepSince.validity.badInput ) {
-		keepRefuse( 'Give the whole day under Since, or clear it to keep all of the mail.' );
+		keepRefuse( 'Give the whole day under Since, or clear it to keep all of the mail.', keepSince );
 		keepSince.focus( { preventScroll: true } );
 		return;
 	}
