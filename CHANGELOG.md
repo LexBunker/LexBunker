@@ -8,6 +8,7 @@
 - In the list, "not read" and the other flags stand in one line at the end of the title's column, where each followed its own title. A paper with no day shows a quiet dash in that column, which is not read out.
 - In a narrow window a paper's row is two lines, its title across the row and the day and pages under it in small type, where the title had about a third of the row.
 - A found passage stands a little under the line that says which paper and page it is from, where the two all but touched.
+- The line under the open paper is laid out by the reader's width. In a wide reader it is one row; in a narrower one what is said of the paper has the first row, and the kind, "Set", "Read again" and "Check the words" share the rows under it, each reaching both edges. "Set" is one of the line's buttons, ruled off as the others are, where it was a box of its own. A button of that line with the keyboard shows its whole ring.
 
 ## 0.4.0
 

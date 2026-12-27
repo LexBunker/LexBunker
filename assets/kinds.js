@@ -106,8 +106,8 @@ export function kindFilter( chosen ) {
  */
 export function kindSetter( set ) {
 	const select = el( 'select', { className: 'lexbunker-select', ariaLabel: 'What this paper is' } );
-	// A boxed button, as the bar's are: idle it is dimmed and still a button, where one that reads as words would look like an empty field.
-	const keep = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Set', disabled: true } );
+	// One of the line's buttons, as "Read again" is: idle it is dimmed and still a button.
+	const keep = el( 'button', { className: 'lexbunker-link lexbunker-segment', type: 'button', textContent: 'Set', disabled: true } );
 	const back = el( 'button', { className: 'lexbunker-link lexbunker-segment lexbunker-kind-back', type: 'button', textContent: 'Go back to the court’s', hidden: true } );
 	const node = el( 'span', { className: 'lexbunker-kind-of', hidden: true }, [ select, keep, back ] );
 	let open = 0;

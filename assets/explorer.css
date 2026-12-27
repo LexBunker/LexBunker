@@ -480,14 +480,14 @@ body {
 	width: 100%;
 }
 
-/* What the open paper is stands between what is said of it and its buttons: the choice, then the button that keeps it, each ruled off as the line's other buttons are and as tall as the line over the line's own padding. */
+/* What the open paper is stands between what is said of it and its buttons: the choice, then the button that keeps it, each ruled off as the line's other buttons are and as tall as the line over the line's own padding. "Set" is one of those buttons; idle it is dimmed as every idle button is. */
 .lexbunker-kind-of {
 	display: flex;
 	flex: 0 1 auto;
-	flex-wrap: wrap;
 	align-self: stretch;
 	min-width: 0;
 	margin: calc(-1 * var(--lexbunker-nudge)) 0;
+	border-left: 1px solid var(--lexbunker-line);
 }
 
 .lexbunker-kind-of[hidden] {
@@ -495,14 +495,7 @@ body {
 }
 
 .lexbunker-kind-of > .lexbunker-select {
-	flex: 1 1 auto;
-	border-left: 1px solid var(--lexbunker-line);
-}
-
-/* "Set" is a boxed button as the bar's are, in the line's small type, stood off the choice it keeps; idle it is dimmed as every idle button is. */
-.lexbunker-kind-of > .lexbunker-button {
-	align-self: center;
-	margin: 0 var(--lexbunker-gap);
+	flex: 0 1 auto;
 }
 
 /* While a choice is being kept the way back is idle too, and does not answer the pointer. */
@@ -532,7 +525,7 @@ body {
 	min-width: 0;
 }
 
-/* What is said of the open paper keeps a width it can be read in: where the line has not that much beside its buttons, the buttons go under it, at the line's end. */
+/* What is said of the open paper asks for a width it can be read in. */
 .lexbunker-opened {
 	flex-basis: var(--lexbunker-status-words-min);
 }
@@ -1082,6 +1075,83 @@ body {
 
 .lexbunker-read > .lexbunker-status {
 	grid-area: 2 / 1;
+	flex-wrap: nowrap;
+}
+
+/* The line under the reader is laid out by the reader's own width, not the window's: beside the list the reader is much the narrower. In a wide reader the line is one row, and what gives way is what is said of the paper, in as many lines as it needs, and then the choice of what the paper is, which is cut short. */
+.lexbunker-read {
+	container: lexbunker-read / inline-size;
+}
+
+.lexbunker-read .lexbunker-status-side {
+	flex: none;
+}
+
+/* The line's buttons reach its edges, so their ring is drawn inside them, where the line does not cut it off. */
+.lexbunker-read > .lexbunker-status .lexbunker-segment:focus-visible {
+	outline-offset: calc(-1 * var(--lexbunker-outline-width));
+}
+
+/* In a reader narrower than the line's parts side by side (56rem: what is said of the paper at its least width, the choice, "Set", the way back to the court's, "Read again" and "Check the words"), the line is rows that each reach both edges, ruled off above: what is said of the paper, then what the paper is and its buttons, which share a row where they fit and take one each where they do not. Each part begins a pixel before its place, so the rule at its start is seen between two parts and is cut off by the line's edge at the start of a row. */
+@container lexbunker-read (max-width: 56rem) {
+	.lexbunker-read > .lexbunker-status {
+		flex-wrap: wrap;
+		gap: 0;
+		padding: 0;
+	}
+
+	.lexbunker-opened {
+		flex-basis: 100%;
+		padding: var(--lexbunker-nudge) var(--lexbunker-gap);
+	}
+
+	.lexbunker-kind-of,
+	.lexbunker-read .lexbunker-status-side {
+		flex: 1 1 auto;
+		gap: 0;
+		margin: 0 0 0 -1px;
+		border-top: 1px solid var(--lexbunker-rule);
+	}
+
+	/* The choice takes the room a shared row has over. */
+	.lexbunker-kind-of {
+		flex-grow: 1000;
+		flex-wrap: wrap;
+	}
+
+	.lexbunker-kind-of > .lexbunker-select,
+	.lexbunker-read .lexbunker-read-again,
+	.lexbunker-read .lexbunker-status-side > * {
+		flex: 1 1 auto;
+	}
+
+	/* With the way back to the court's, what the paper is has a row to itself, and the way back goes under the choice where the row has not the room. It is ruled off as the line's parts are: its rule above lies on the row's own while it stands beside the choice. */
+	.lexbunker-kind-of:has(> .lexbunker-kind-back:not([hidden])) {
+		flex-basis: 100%;
+		overflow-x: clip;
+	}
+
+	.lexbunker-kind-of > .lexbunker-kind-back {
+		flex: 1 1 auto;
+		margin-left: -1px;
+		box-shadow: 0 -1px 0 var(--lexbunker-rule);
+	}
+
+	/* A button that goes under the others, where the row has not the room, is ruled off the same way. */
+	.lexbunker-read .lexbunker-status-side {
+		overflow-x: clip;
+	}
+
+	.lexbunker-read .lexbunker-status-side > .lexbunker-segment {
+		margin-left: -1px;
+		box-shadow: 0 -1px 0 var(--lexbunker-rule);
+	}
+
+	/* What is said while the paper is read again stands off the line's edge. */
+	.lexbunker-read .lexbunker-read-again-line > span:not(.lexbunker-sr-only) {
+		flex: none;
+		margin-left: var(--lexbunker-gap);
+	}
 }
 
 .lexbunker-message {
@@ -2027,17 +2097,6 @@ body {
 	.lexbunker-case {
 		flex: 1 1 calc(100% - var(--lexbunker-mark-size) - var(--lexbunker-gap));
 		max-width: none;
-	}
-
-	/* Under a narrow reader what the paper is has a row of its own, edge to edge, ruled off above. */
-	.lexbunker-kind-of {
-		flex: 1 1 100%;
-		margin: 0 calc(-1 * var(--lexbunker-gap));
-		border-top: 1px solid var(--lexbunker-rule);
-	}
-
-	.lexbunker-kind-of > .lexbunker-select {
-		border-left: 0;
 	}
 
 	.lexbunker-search-wrap {
