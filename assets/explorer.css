@@ -207,19 +207,20 @@ body {
 	font-size: var(--lexbunker-large);
 }
 
-/* A button that waits for something is drawn plain, a primary one too: its words stay as readable as the quiet text, and its broken edge says it cannot be pressed yet. */
+/* Faded, a button that waits for something. */
 .lexbunker-button:disabled,
-.lexbunker-button.is-primary:disabled {
+.lexbunker-link:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+/* In a dialog a waiting button is drawn plain, a primary one too: its words stay as readable as the quiet text, and its broken edge says it cannot be pressed yet. */
+.lexbunker-dialog .lexbunker-button:disabled {
+	opacity: 1;
 	border-style: dashed;
 	border-color: var(--lexbunker-line);
 	background: var(--lexbunker-surface);
 	color: var(--lexbunker-quiet);
-	cursor: default;
-}
-
-.lexbunker-link:disabled {
-	opacity: 0.5;
-	cursor: default;
 }
 
 /* One ring for everything that takes the keyboard: solid, stood off from the edge, never removed. Inside a pane or a list it is drawn within the edge, where the pane does not cut it off. */
@@ -2264,6 +2265,7 @@ body {
 		border-color: GrayText;
 		background: Canvas;
 		color: GrayText;
+		opacity: 1;
 	}
 
 	.lexbunker :focus-visible {
