@@ -254,8 +254,8 @@ answers with `added`, `completed` (messages the case held that were given
 attachments Mail downloaded since), `kept`, `left_out`, `refused` and
 `failed` counts, `held` (the messages of the address the case already
 held, told on the first batch only), `next` (where the following request
-starts), `more`, and `papers`: the rows of the messages added and
-completed. When the last batch is done the address's record is written
+starts), `more`, and `papers`: the rows of the messages added, then of
+those completed, so the first `added` rows are the new messages. When the last batch is done the address's record is written
 again.
 
 Permission: `lexbunker_can_mail()`. Who may look through Mail and choose from it: an administrator, signed in to this site in a browser, and nobody else.

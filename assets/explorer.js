@@ -1210,8 +1210,9 @@ const askKept = () => {
 	}
 	return updateKept(
 		current,
-		( papers ) => {
-			const fresh = papers.filter( ( paper ) => paper.mail ).map( ( paper ) => paper.id );
+		( papers, made ) => {
+			// Only messages the update added are new: one the case held and was given attachments since is not.
+			const fresh = papers.filter( ( paper ) => paper.mail && made.includes( paper.id ) ).map( ( paper ) => paper.id );
 			noteNew( current.id, fresh );
 			if ( fresh.length ) {
 				speak( `${ plural( fresh.length, 'new message', 'new messages' ) } added to this case` );

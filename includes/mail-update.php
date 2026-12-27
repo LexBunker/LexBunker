@@ -114,8 +114,8 @@ function lexbunker_route_mail_saved( WP_REST_Request $request ): array {
  * attachments Mail downloaded since), `kept`, `left_out`, `refused` and
  * `failed` counts, `held` (the messages of the address the case already
  * held, told on the first batch only), `next` (where the following request
- * starts), `more`, and `papers`: the rows of the messages added and
- * completed. When the last batch is done the address's record is written
+ * starts), `more`, and `papers`: the rows of the messages added, then of
+ * those completed, so the first `added` rows are the new messages. When the last batch is done the address's record is written
  * again.
  *
  * @param WP_REST_Request $request The request, with the `case`, `address`, `mailbox`, `skip_automated` and `offset`.

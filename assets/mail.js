@@ -994,15 +994,18 @@ const runKept = async ( current, onAdded, onDone ) => {
 			return turn.wait;
 		}
 		const papers = [];
+		// The messages added, as against those the case held and was given attachments since: a batch lists the added first (includes/mail-update.php).
+		const fresh = [];
 		let added = 0;
 		for ( const one of turn.addresses ) {
 			await addFor( current.id, one, '', turn.skip_automated, ( did ) => {
 				added += did.added;
 				papers.push( ...did.papers );
+				fresh.push( ...did.papers.slice( 0, did.added ).map( ( paper ) => paper.id ) );
 			} );
 		}
 		if ( papers.length ) {
-			onAdded( papers );
+			onAdded( papers, fresh );
 		}
 		if ( added ) {
 			onDone( added );
