@@ -295,7 +295,7 @@ $check(
 $check(
 	'mail-update-late-attachments',
 	'Mail',
-	'A message added before Mail downloaded its attachments is given them by the next update once Mail has them: its PDF as one more paper, a file that is not a PDF by name, and it is not read again while Mail has nothing new of it',
+	'A message added before Mail downloaded its attachments is given them by the next update once Mail has them: its PDF as one more paper and counted as completed, a file that is not a PDF by name and not counted, and it is not read again while Mail has nothing new of it',
 	static function () use ( $mail_update_press, $mail_ask ) {
 		$beside = glob( (string) lexbunker_mail_store() . '/*/*/*/Data/1/Attachments/1004' )[0] ?? '';
 		$away   = $beside . '-away';
@@ -340,12 +340,12 @@ $check(
 			if ( array() !== $wants() || 0 !== $again['completed'] || $held !== $papers() ) {
 				return 'Updated again with nothing new, it would read again ' . wp_json_encode( $wants() ) . ' and said ' . wp_json_encode( $again ) . '.';
 			}
-			// A file that is not a PDF arrives: named as Mail has it, and no paper.
+			// A file that is not a PDF arrives: named as Mail has it, with no paper, and not said to be added.
 			mkdir( dirname( $photo ) );
 			file_put_contents( $photo, 'JFIF made-up photograph' );
 			$photo_in = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
 			$last     = $states();
-			if ( 1 !== $photo_in['completed'] || $held !== $papers() || 'Exhibit A.pdf kept, photo.jpg listed; 0 absent; Attachments: Exhibit A.pdf, photo.jpg' !== $last ) {
+			if ( 0 !== $photo_in['completed'] || $held !== $papers() || 'Exhibit A.pdf kept, photo.jpg listed; 0 absent; Attachments: Exhibit A.pdf, photo.jpg' !== $last ) {
 				return 'Once Mail had the photograph, the update said ' . wp_json_encode( $photo_in ) . ' and 1004 reads: ' . $last . '.';
 			}
 			$after = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );

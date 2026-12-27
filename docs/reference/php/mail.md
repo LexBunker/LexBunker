@@ -304,15 +304,30 @@ not downloaded that Mail now has as some other kind of file, its name
 without "not downloaded". Messages added before a partial message's
 attachments were read from the file beside it are mended this way when
 they are added again. For a message that lacks some, what Mail had of it
-is noted on its paper either way (lexbunker_mail_seen()), so an update
-does not read it again until that changes.
+is noted on its paper last, once every PDF Mail has is kept
+(lexbunker_mail_seen()), so an update does not read it again until that
+changes, and one that ended early or could not write a copy tries again.
 
 - `int $paper_id`: The message's paper.
 - `int $case_id`: The case.
 - `string $key`: The message's key.
 - `array $read`: The message, as lexbunker_mime_read() gives it.
 - `array $got`: The message, as lexbunker_mail_message() gives it.
-- Returns `int`: How many of its attachments the message was given.
+- Returns `int`: How many PDFs the message was given.
+
+### lexbunker_mail_mended()
+
+```php
+function lexbunker_mail_mended( int $paper_id, array $stored, array $mended ): void
+```
+
+Writes what a message was given by lexbunker_mail_repair(): its list of
+attachments, how many it still lacks, and its page without "not
+downloaded" beside the names of those it was given.
+
+- `int $paper_id`: The message's paper.
+- `array $stored`: Its attachments, as they now stand.
+- `string[] $mended`: The names of those it was given.
 
 ### lexbunker_mail_files()
 

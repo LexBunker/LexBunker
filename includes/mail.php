@@ -397,30 +397,29 @@ function lexbunker_add_mail( int $case_id, array $ids, bool $skip_automated = fa
  * without "not downloaded". Messages added before a partial message's
  * attachments were read from the file beside it are mended this way when
  * they are added again. For a message that lacks some, what Mail had of it
- * is noted on its paper either way (lexbunker_mail_seen()), so an update
- * does not read it again until that changes.
+ * is noted on its paper last, once every PDF Mail has is kept
+ * (lexbunker_mail_seen()), so an update does not read it again until that
+ * changes, and one that ended early or could not write a copy tries again.
  *
  * @param int    $paper_id The message's paper.
  * @param int    $case_id  The case.
  * @param string $key      The message's key.
  * @param array  $read     The message, as lexbunker_mime_read() gives it.
  * @param array  $got      The message, as lexbunker_mail_message() gives it.
- * @return int How many of its attachments the message was given.
+ * @return int How many PDFs the message was given.
  */
 function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array $read, array $got ): int {
-	global $wpdb;
 	$mail   = lexbunker_mail_envelope( $paper_id );
 	$stored = $mail['attachments'];
 	$path   = (string) get_post_meta( $paper_id, '_lexbunker_path', true );
-	if ( $mail['absent'] ) {
-		update_post_meta( $paper_id, '_lexbunker_mail_seen', lexbunker_mail_seen( $got ) );
-	}
 	if ( ! $stored || '' === $path ) {
 		return 0;
 	}
 	$kept   = dirname( $path );
 	$short  = substr( sha1( $key ), 0, 8 );
 	$mended = array();
+	$pdfs   = 0;
+	$copied = true;
 	foreach ( lexbunker_mail_files( $read, $got ) as $at => $file ) {
 		$had   = $stored[ $at ] ?? null;
 		$state = lexbunker_mail_file_state( $file );
@@ -432,17 +431,36 @@ function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array 
 			$mended[]               = $file['name'];
 			continue;
 		}
-		$copy = LEXBUNKER_ATTACHED_KEPT === $state ? lexbunker_mail_keep_pdf( $file, $kept, $short, $at ) : '';
+		$copy   = LEXBUNKER_ATTACHED_KEPT === $state ? lexbunker_mail_keep_pdf( $file, $kept, $short, $at ) : '';
+		$copied = $copied && ( '' !== $copy || LEXBUNKER_ATTACHED_KEPT !== $state );
 		if ( '' === $copy ) {
 			continue;
 		}
 		$stored[ $at ]['paper'] = lexbunker_mail_pdf_paper( $copy, $case_id, $paper_id, $file['name'] );
 		$stored[ $at ]['state'] = LEXBUNKER_ATTACHED_KEPT;
 		$mended[]               = $file['name'];
+		++$pdfs;
 	}
-	if ( ! $mended ) {
-		return 0;
+	if ( $mended ) {
+		lexbunker_mail_mended( $paper_id, $stored, $mended );
 	}
+	if ( $mail['absent'] && $copied ) {
+		update_post_meta( $paper_id, '_lexbunker_mail_seen', lexbunker_mail_seen( $got ) );
+	}
+	return $pdfs;
+}
+
+/**
+ * Writes what a message was given by lexbunker_mail_repair(): its list of
+ * attachments, how many it still lacks, and its page without "not
+ * downloaded" beside the names of those it was given.
+ *
+ * @param int      $paper_id The message's paper.
+ * @param array    $stored   Its attachments, as they now stand.
+ * @param string[] $mended   The names of those it was given.
+ */
+function lexbunker_mail_mended( int $paper_id, array $stored, array $mended ): void {
+	global $wpdb;
 	$absent = count( array_filter( $stored, static fn ( array $one ): bool => LEXBUNKER_ATTACHED_ABSENT === $one['state'] ) );
 	update_post_meta( $paper_id, '_lexbunker_attachments', wp_slash( array_values( $stored ) ) );
 	update_post_meta( $paper_id, '_lexbunker_partial', $absent );
@@ -452,7 +470,6 @@ function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array 
 	$body = str_replace( array_map( static fn ( string $name ): string => $name . ' (not downloaded in Mail)', $mended ), $mended, $body );
 	lexbunker_write_page( $paper_id, 1, array( 'body' => $body ) );
 	lexbunker_tally_paper( $paper_id );
-	return count( $mended );
 }
 
 /**

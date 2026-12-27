@@ -315,13 +315,15 @@ function lexbunker_mail_to_complete( int $case_id, array $held, array $messages 
  * Reads again from Mail messages the case holds without some of their
  * attachments, and gives each those Mail has downloaded since
  * (lexbunker_mail_repair()). A message that names an address the case
- * never takes mail from is left as it is, and noted as read.
+ * never takes mail from is left as it is, and noted as read. Only a PDF
+ * kept makes a message completed: one given only the name of another kind
+ * of file is counted as read.
  *
  * @param int                $case_id The case.
  * @param int[]              $ids     The messages, by Mail's own number for each (lexbunker_mail_to_complete()).
  * @param array<string, int> $held    The messages the case holds, as lexbunker_mail_keys() gives them.
  * @return array{completed: list<int>, kept: int, failed: list<array{id: int, why: string}>}|WP_Error
- *         `completed` is the papers of the messages given an attachment, `kept` how many were read and given none, and `failed` the messages that could not be read, each with why.
+ *         `completed` is the papers of the messages given a PDF, `kept` how many were read and given none, and `failed` the messages that could not be read, each with why.
  */
 function lexbunker_mail_complete( int $case_id, array $ids, array $held ) {
 	$done  = array(
