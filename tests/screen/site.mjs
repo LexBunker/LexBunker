@@ -128,6 +128,12 @@ export const test = base.extend( {
 						path: '/wordpress/wp-content/mu-plugins/screen-one-file-a-read.php',
 						data: `<?php add_filter( 'lexbunker_import_box', static fn ( $box ) => isset( $_COOKIE['${ ONE_FILE_A_READ }'] ) ? 0 : $box );`,
 					},
+					// A made-up Mac for the login item's test (tests/screen/login-item.php).
+					{
+						step: 'writeFile',
+						path: '/wordpress/wp-content/mu-plugins/screen-login-item.php',
+						data: `<?php require WP_PLUGIN_DIR . '/lexbunker/tests/screen/login-item.php';`,
+					},
 					// The site's copies of a message stay on disk when it is removed here: this WordPress answers with several PHP workers, and one does not see that another deleted a file (bin/scorecard.mjs says more). That the copies go is checked in bin/scorecard.php.
 					{
 						step: 'writeFile',
