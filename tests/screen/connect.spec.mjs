@@ -70,7 +70,8 @@ test( `"Connect an agent…" makes the settings on one press, fits a ${ WINDOW.w
 		const before = await places( page, behind );
 		await openConnect( page );
 		const opened = await places( page, inside );
-		expect( await buttons( page ), 'the buttons before anything is pressed' ).toBe( 'Make the settings for your agent, Close' );
+		expect( await buttons( page ), 'the buttons before anything is pressed' ).toBe( 'Make the settings for your agent, Close, Copy' );
+		expect( await page.$eval( `${ dialog } .lexbunker-dialog-row .is-primary`, ( button ) => button.disabled ), 'whether "Copy" waits for settings to copy' ).toBe( true );
 		block = await makeSettings( page );
 		await picture( page, 'connect' );
 		const now = await page.evaluate( ( selector ) => {

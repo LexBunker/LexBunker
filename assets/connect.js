@@ -30,14 +30,12 @@ const site = api.connect;
 
 const make = el( 'button', { className: 'lexbunker-button is-primary is-large', type: 'button', textContent: 'Make the settings for your agent' } );
 const box = el( 'textarea', { className: 'lexbunker-settings-box', readOnly: true, wrap: 'off', spellcheck: false, ariaLabel: 'The settings for your agent', hidden: true } );
-const where = el( 'p', { className: 'lexbunker-where is-away' }, [
-	'Paste it into your agent app’s MCP settings file (the mcpServers section).',
-	el( 'br' ),
-	'Then restart the agent. The password is shown only this once.',
-] );
+// Said before the settings are made as well as after, so the dialog is one size and nothing in it moves; with nothing to make, it is not said.
+const where = el( 'p', { className: 'lexbunker-where', hidden: !! site.blocked, textContent: 'Paste the settings into your agent app’s MCP settings file (the mcpServers section), then restart the agent. The password in them is shown only this once.' } );
 // Always there, so "Copied" and a refusal come and go without moving the buttons beside them.
 const said = el( 'span', { className: 'lexbunker-said' } );
-const copy = el( 'button', { className: 'lexbunker-button is-primary is-away', type: 'button', textContent: 'Copy' } );
+// Always in its place after Close, and pressed only once there are settings to copy; with nothing to make, it is not there.
+const copy = el( 'button', { className: 'lexbunker-button is-primary', type: 'button', textContent: 'Copy', disabled: true, hidden: !! site.blocked } );
 const close = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Close', onclick: () => connect.close() } );
 const title = el( 'h2', { id: 'lexbunker-connect-title', textContent: 'Connect an agent' } );
 const about = el( 'p', { id: 'lexbunker-connect-about', textContent: 'An agent reads this site’s cases through these settings, over MCP (Model Context Protocol). It can only read.' } );
@@ -134,10 +132,9 @@ make.addEventListener( 'click', async () => {
 	make.hidden = true;
 	box.hidden = false;
 	box.scrollTop = 0;
-	where.classList.remove( 'is-away' );
-	copy.classList.remove( 'is-away' );
+	copy.disabled = false;
 	copy.focus( { preventScroll: true } );
-	speak( `The settings are made. ${ where.innerText }` );
+	speak( `The settings are made. ${ where.textContent }` );
 } );
 
 copy.addEventListener( 'click', async () => {
@@ -159,8 +156,7 @@ connect.addEventListener( 'close', () => {
 	make.hidden = false;
 	// A password still being made keeps the button waiting until it is.
 	make.disabled = making;
-	where.classList.add( 'is-away' );
-	copy.classList.add( 'is-away' );
+	copy.disabled = true;
 	say( '' );
 } );
 
