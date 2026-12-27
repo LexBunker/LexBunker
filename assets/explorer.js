@@ -20,7 +20,7 @@ import { readAgain } from './read-again.js';
 import { readFolder } from './folder.js';
 import { words, openWords, closeWords, finishWords, wordsOpen } from './words.js';
 import { connect, showConnect } from './connect.js';
-import { help, showHelp } from './help.js';
+import { help, showHelp, versionLine } from './help.js';
 import { watchMail } from './mail-watch.js';
 import { noteNew, isNew, clearNew, countNew } from './mail-new.js';
 import { mail, showMail, updateKept, message, showMessage, hideMessage } from './mail.js';
@@ -209,6 +209,8 @@ if ( api.admin ) {
 	menu.append( el( 'a', { role: 'menuitem', href: api.admin, textContent: 'WordPress admin' } ) );
 }
 menu.append( el( 'a', { role: 'menuitem', href: api.signOut, textContent: 'Sign out' } ) );
+// Under the items, which LexBunker this is: text, not an item, so the arrows and a screen reader's list of items pass it by.
+menu.append( versionLine() );
 // Mail is a place of its own, beside search and the menu, for whoever may add mail.
 /** How many messages the automatic update added that have not been opened; empty when none (refreshNew()). */
 const mailNew = el( 'span', { className: 'lexbunker-new-count', hidden: true } );

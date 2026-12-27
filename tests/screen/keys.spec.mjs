@@ -177,6 +177,67 @@ test( "The More menu is a menu button: Enter opens it on its first item, the arr
 	expect( said ).toBe( true );
 } );
 
+test( "Which LexBunker this is shows at the foot of the More menu and of Help as quiet text, not an item: the arrows and Tab pass it by, a screen reader does not list it among the items, and it does not widen the menu", async ( { page, keyed } ) => {
+	const { pressTo, tree } = keyed;
+	const said = await ( async () => {
+		const version = await page.evaluate( () => window.lexbunker.version );
+		if ( ! /^LexBunker \d+\.\d+\.\d+(?: \([0-9a-f]{7}\))?$/.test( version || '' ) ) {
+			return `The page was given "${ version }" as the version.`;
+		}
+		await pressTo( 'Tab', onSelector, MORE );
+		await page.keyboard.press( 'Enter' );
+		const line = await page.$eval( '.lexbunker-menu', ( menu ) => {
+			const last = menu.lastElementChild;
+			return { text: last.textContent, shown: !! last.getClientRects().length, plain: ! last.matches( '[role], [tabindex], a, button' ) && last.tabIndex < 0 };
+		} );
+		if ( line.text !== version || ! line.shown || ! line.plain ) {
+			return `The menu's last part says "${ line.text }", is ${ line.shown ? '' : 'not ' }shown and is ${ line.plain ? '' : 'not ' }plain text.`;
+		}
+		// Round the whole menu and once more, by the arrows and by Tab from each place: the keyboard never rests on the line.
+		const items = await page.$$eval( '.lexbunker-menu [role="menuitem"]', ( all ) => all.length );
+		for ( let step = 0; step <= items; step++ ) {
+			await page.keyboard.press( 'ArrowDown' );
+			if ( await page.evaluate( () => document.activeElement.matches( '.lexbunker-version' ) ) ) {
+				return 'The down arrow reached the version line.';
+			}
+		}
+		await page.keyboard.press( 'End' );
+		await page.keyboard.press( 'Tab' );
+		if ( await page.evaluate( () => document.activeElement.matches( '.lexbunker-version' ) || ! document.querySelector( '.lexbunker-menu' ).hidden ) ) {
+			return 'Tab from the last item went to the version line or left the menu open.';
+		}
+		await page.focus( MORE );
+		await page.keyboard.press( 'Enter' );
+		const itemNames = ( await tree( '.lexbunker-menu' ) ).filter( ( node ) => node.role === 'menuitem' ).map( ( node ) => node.name );
+		if ( itemNames.some( ( name ) => name.includes( 'LexBunker' ) ) ) {
+			return `A screen reader lists the version among the items: ${ itemNames.join( ', ' ) }.`;
+		}
+		const widths = await page.$eval( '.lexbunker-menu', ( menu ) => {
+			const shown = menu.getBoundingClientRect().width;
+			menu.lastElementChild.hidden = true;
+			const without = menu.getBoundingClientRect().width;
+			menu.lastElementChild.hidden = false;
+			return { shown, without };
+		} );
+		if ( widths.shown !== widths.without ) {
+			return `The version line widens the menu from ${ widths.without } to ${ widths.shown }.`;
+		}
+		await pressTo( 'ArrowDown', onText, 'Help…' );
+		await page.keyboard.press( 'Enter' );
+		await page.waitForSelector( '.lexbunker-help[open]' );
+		const foot = await page.$eval( '.lexbunker-help .lexbunker-dialog-row .lexbunker-version', ( node ) => ( { text: node.textContent, shown: !! node.getClientRects().length } ) );
+		if ( foot.text !== version || ! foot.shown ) {
+			return `Help's foot says "${ foot.text }" and is ${ foot.shown ? '' : 'not ' }shown.`;
+		}
+		// From the text Tab goes on to Close, past the line.
+		await page.keyboard.press( 'Tab' );
+		const next = await page.evaluate( () => document.activeElement.textContent );
+		await page.keyboard.press( 'Escape' );
+		return next === 'Close' ? true : `Tab from Help's text went to "${ next }", not Close.`;
+	} )();
+	expect( said ).toBe( true );
+} );
+
 test( "By keys alone: \"Connect an agent…\" opens a dialog named by its heading with the keyboard on its one button, moves nothing, and Escape returns to the menu button", async ( { page, keyed } ) => {
 	const { on, pressTo, dialogName, places } = keyed;
 	const said = await ( async () => {

@@ -14,6 +14,14 @@ goes on to Close, and Escape closes it.
 
 ## Exports
 
+### versionLine
+
+```js
+versionLine()
+```
+
+Which LexBunker this is (lexbunker_version_line() in includes/updates.php), in quiet words at the foot of the More menu and of Help, where someone asking for support looks: text to read, not a control.
+
 ### help
 
 ```js

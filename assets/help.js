@@ -24,6 +24,9 @@ const WAYS = [
 	[ 'Connect an agent', 'Open More and choose “Connect an agent…”. It makes the settings to paste into your agent’s app. Once an agent has read something, the bar says so at the LexBunker mark. Choose that to list everything the agent has read.' ],
 ].filter( Boolean );
 
+/** Which LexBunker this is (lexbunker_version_line() in includes/updates.php), in quiet words at the foot of the More menu and of Help, where someone asking for support looks: text to read, not a control. */
+export const versionLine = () => el( 'div', { className: 'lexbunker-version', textContent: api.version } );
+
 /** A list of names, each with what is said of it. */
 const named = ( pairs, className ) => el( 'dl', { className }, pairs.flatMap( ( [ name, said ] ) => [ el( 'dt', { textContent: name } ), el( 'dd', { textContent: said } ) ] ) );
 
@@ -46,7 +49,7 @@ export const help = el( 'dialog', { className: 'lexbunker-dialog lexbunker-help'
 	el( 'form', { method: 'dialog' }, [
 		title,
 		box,
-		el( 'div', { className: 'lexbunker-dialog-row' }, [ close ] ),
+		el( 'div', { className: 'lexbunker-dialog-row' }, [ versionLine(), close ] ),
 	] ),
 ] );
 help.setAttribute( 'aria-labelledby', title.id );

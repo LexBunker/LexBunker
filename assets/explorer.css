@@ -371,6 +371,27 @@ body {
 	background: var(--lexbunker-rule);
 }
 
+/* Which LexBunker this is, in quiet words under the menu's items and beside Help's Close. */
+.lexbunker-version {
+	color: var(--lexbunker-quiet);
+	font-size: var(--lexbunker-small);
+	font-variant-numeric: tabular-nums;
+}
+
+/* As wide as the items and no wider, so it never widens the menu; ruled off from them without being a separator. */
+.lexbunker-menu .lexbunker-version {
+	width: 0;
+	min-width: 100%;
+	margin-top: var(--lexbunker-nudge);
+	padding: var(--lexbunker-row-pad);
+	border-top: 1px solid var(--lexbunker-rule);
+	overflow-wrap: anywhere;
+}
+
+.lexbunker-dialog-row > .lexbunker-version {
+	margin-right: auto;
+}
+
 /* A first visit: one line, one button, where the list will be. */
 .lexbunker-first {
 	grid-row: 1 / -1;
