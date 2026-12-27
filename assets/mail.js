@@ -449,6 +449,7 @@ const dayOf = ( when ) => {
 };
 
 const keptTitle = el( 'h3', { className: 'lexbunker-kept-title', id: 'lexbunker-kept-title', tabIndex: -1, textContent: 'Kept addresses' } );
+keptTitle.addEventListener( 'blur', () => keptTitle.classList.remove( 'is-pointed' ) );
 // Read out with each "Stop keeping", which it is about.
 const keptStay = el( 'span', { id: 'lexbunker-kept-stay', textContent: 'When you stop keeping an address, the messages already added stay in this case.' } );
 const keptAbout = el( 'p', { id: 'lexbunker-kept-about' }, [ 'Update adds the mail of these addresses to this case without your ticking each message. If you have connected an agent, it can read every message added. ', keptStay ] );
@@ -885,13 +886,14 @@ const keepRefuse = ( why ) => {
 	}
 };
 
-// What the last search came to is about the messages, which the addresses now stand in place of. The heading takes the keyboard, so the view is read from its start.
-kept.addEventListener( 'click', async () => {
+// What the last search came to is about the messages, which the addresses now stand in place of. The heading takes the keyboard, so the view is read from its start; it is ringed only when the keyboard brought it there, since a click (detail 1 or more) is no keypress, and a heading is no control to press.
+kept.addEventListener( 'click', async ( event ) => {
 	say( '' );
 	keepRefuse( '' );
 	const mailbox = source.value.trim();
 	keptWhere.textContent = mailbox ? `Update looks in the mailbox file given under “In” where messages are found: ${ mailbox }` : '';
 	showView( true );
+	keptTitle.classList.toggle( 'is-pointed', event.detail > 0 );
 	keptTitle.focus( { preventScroll: true } );
 	neverSay( '' );
 	call( '/mail/never', {}, `case=${ open.caseId }` ).then( ( did ) => showNever( did.never ) ).catch( ( error ) => neverSay( error.message, true ) );

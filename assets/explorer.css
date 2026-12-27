@@ -89,6 +89,8 @@ body {
 	--lexbunker-focus-offset: 2px;
 	/* The room a focus ring takes outside its control. */
 	--lexbunker-ring-room: calc(var(--lexbunker-outline-width) + var(--lexbunker-focus-offset));
+	/* What is laid over a dialog's one-pixel rule while more of the dialog lies under it, so the two together are as thick as the focus ring. */
+	--lexbunker-rule-over-more: calc(var(--lexbunker-outline-width) - 1px);
 	--lexbunker-mark-size: 32px;
 	--lexbunker-mark-large: 56px;
 	/* An agent reading: the lit slots' red, how long one pass of them takes, and how much of the bar the line beside the mark may take. */
@@ -205,7 +207,16 @@ body {
 	font-size: var(--lexbunker-large);
 }
 
+/* A button that waits for something is drawn plain, a primary one too: its words stay as readable as the quiet text, and its broken edge says it cannot be pressed yet. */
 .lexbunker-button:disabled,
+.lexbunker-button.is-primary:disabled {
+	border-style: dashed;
+	border-color: var(--lexbunker-line);
+	background: var(--lexbunker-surface);
+	color: var(--lexbunker-quiet);
+	cursor: default;
+}
+
 .lexbunker-link:disabled {
 	opacity: 0.5;
 	cursor: default;
@@ -1284,9 +1295,10 @@ body {
 	scroll-padding: var(--lexbunker-ring-room);
 }
 
-/* The row under the box has no gap over it, since the box scrolls up to its rule; while more of the box lies under the row, the rule is the darker line that edges a pane. */
+/* The row under the box has no gap over it, since the box scrolls up to its rule; while more of the box lies under the row, the rule is the darker line that edges a pane, thickened upward over the box's last pixels so nothing under it moves. */
 .lexbunker-mail > .lexbunker-dialog-row.is-over-more {
 	border-top-color: var(--lexbunker-line);
+	box-shadow: 0 calc(var(--lexbunker-rule-over-more) * -1) 0 var(--lexbunker-line);
 }
 
 /* The heading names the case, and a long name is two lines of it at most, said whole in its tip. */
@@ -1347,6 +1359,11 @@ body {
 .lexbunker-dialog .lexbunker-never-title {
 	align-self: start;
 	font-size: var(--lexbunker-large);
+}
+
+/* The heading holds the keyboard only so the view is read from its start: opened by a click, where a browser may still count the focus as the keyboard's, it is not ringed. */
+.lexbunker-dialog .lexbunker-kept-title.is-pointed:focus-visible {
+	outline: none;
 }
 
 .lexbunker-dialog .lexbunker-kept-count,
@@ -2170,7 +2187,8 @@ body {
 	}
 }
 
-/* Inside a pane the ring cannot stand off from the edge without being cut off. */
+/* Inside a pane the ring cannot stand off from the edge without being cut off; Help's text is drawn the same way, its ring over its own edge. */
+.lexbunker-help-box:focus-visible,
 .lexbunker-list:focus-visible,
 .lexbunker-row:focus-visible,
 .lexbunker-folders:focus-visible,
@@ -2240,10 +2258,11 @@ body {
 		opacity: 1;
 	}
 
-	.lexbunker-button:disabled {
+	.lexbunker-button:disabled,
+	.lexbunker-button.is-primary:disabled {
 		border-color: GrayText;
+		background: Canvas;
 		color: GrayText;
-		opacity: 1;
 	}
 
 	.lexbunker :focus-visible {
