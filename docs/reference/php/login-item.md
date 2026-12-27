@@ -364,15 +364,18 @@ for: the user running it, as the server runs as the person who started it.
 ### lexbunker_login_item_files()
 
 ```php
-function lexbunker_login_item_files( string $agents, string $root ): array
+function lexbunker_login_item_files( string $agents, string $site ): array
 ```
 
-The login items in a folder that start a site from this folder: their
-files' paths. The command line is not the server, so it finds this site's
-item by the folder it serves (`-t`), not by a port it cannot know.
+The login items in a folder that serve this site: their files' paths.
+The command line is not the server, so it finds this site's item by the
+folder the item serves (`-t`), not by a port it cannot know. The server
+names that folder by its real path, and WordPress may be in a folder
+inside it, so an item serves the site when WordPress's real folder is
+that folder or inside it.
 
 - `string $agents`: The LaunchAgents folder.
-- `string $root`: The folder the site is served from.
+- `string $site`: WordPress's folder (ABSPATH).
 - Returns `list<string>`
 
 ### lexbunker_can_set_login_item()
