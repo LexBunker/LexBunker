@@ -83,7 +83,7 @@ const port = process.env.SCORECARD_PORT || '9471';
 const site = `http://127.0.0.1:${ port }`;
 
 /** The tools an agent is given, by name, sorted; each only reads (the annotation is checked by the release's own asks). */
-const TOOL_NAMES = [ 'case-status', 'cite', 'document', 'email-coverage', 'email-thread', 'emails', 'orders', 'search', 'timeline' ].map( ( name ) => `lexbunker-${ name }` );
+const TOOL_NAMES = [ 'case-status', 'cite', 'document', 'email-coverage', 'email-thread', 'emails', 'orders', 'search', 'timeline', 'trial' ].map( ( name ) => `lexbunker-${ name }` );
 /** The user's window, which the accessibility scripts' sign-in page is given too. */
 const WINDOW = { width: 1000, height: 560 };
 /** How long WordPress may take to boot and run its checks. */
