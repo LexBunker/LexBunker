@@ -178,18 +178,26 @@ function lexbunker_type_begun( string $type ): array {
 /**
  * The kind a court's type gives, or '' for a type the table does not hold:
  * the kind of the longest type in LEXBUNKER_KINDS that begins it, unless
- * one of that kind's marks is in it.
+ * one of that kind's marks is in it. The answer rests on the type and the
+ * fixed table alone, so each type is worked out once a request: a case's
+ * papers come under far fewer types than there are papers.
  *
  * @param string $type The type, as the court's list or the download's name gives it.
  */
 function lexbunker_type_kind( string $type ): string {
+	static $known = array();
+	if ( isset( $known[ $type ] ) ) {
+		return $known[ $type ];
+	}
 	$plain          = lexbunker_type_plain( $type );
 	list( $found, ) = lexbunker_type_begun( $plain );
 	foreach ( LEXBUNKER_KINDS[ $found ]['marks'] ?? array() as $mark => $kind ) {
 		if ( str_contains( $plain, $mark ) ) {
-			return $kind;
+			$found = $kind;
+			break;
 		}
 	}
+	$known[ $type ] = $found;
 	return $found;
 }
 
