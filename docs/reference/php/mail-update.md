@@ -106,9 +106,9 @@ function lexbunker_mail_to_complete( int $case_id, array $held, array $messages 
 The messages found that the case holds without some of their attachments
 and that Mail has more of since they were last read: whole now, or with
 other files beside them (lexbunker_mail_seen()). A message whose
-attachments Mail never downloads is read once, and then not again until
-Mail has something new of it. One that names an address the case never
-takes mail from is not completed.
+attachments Mail never downloads, or that could not be completed, is read
+once, and then not again until Mail has something new of it. One that
+names an address the case never takes mail from is not completed.
 
 - `int $case_id`: The case.
 - `array<string, int> $held`: The messages the case holds, as lexbunker_mail_keys() gives them.
@@ -118,7 +118,7 @@ takes mail from is not completed.
 ### lexbunker_mail_complete()
 
 ```php
-function lexbunker_mail_complete( int $case_id, array $ids, array $held )
+function lexbunker_mail_complete( int $case_id, array $papers, array $held )
 ```
 
 Reads again from Mail messages the case holds without some of their
@@ -126,10 +126,13 @@ attachments, and gives each those Mail has downloaded since
 (lexbunker_mail_repair()). A message that names an address the case
 never takes mail from is left as it is, and noted as read. Only a PDF
 kept makes a message completed: one given only the name of another kind
-of file is counted as read.
+of file is counted as read. One that could not be read, or that Mail
+gives another Message-ID, is counted as failed and noted with what Mail
+has of it now, so the failure is told once and the message is tried
+again only when Mail has something new of it.
 
 - `int $case_id`: The case.
-- `int[] $ids`: The messages, by Mail's own number for each (lexbunker_mail_to_complete()).
+- `array<int, int> $papers`: The messages, by Mail's own number for each (lexbunker_mail_to_complete()), each with the case's paper for it.
 - `array<string, int> $held`: The messages the case holds, as lexbunker_mail_keys() gives them.
 - Returns `array{completed: list<int>, kept: int, failed: list<array{id: int, why: string}>}|WP_Error`: `completed` is the papers of the messages given a PDF, `kept` how many were read and given none, and `failed` the messages that could not be read, each with why.
 

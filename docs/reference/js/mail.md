@@ -39,7 +39,7 @@ mailbox that cannot be read, or any failure, ends it quietly.
 
 - `{Object} current`: The open case.
 - `{Function} onAdded`: Called with the papers made, once any were.
-- `{Function} onDone`: Called with how many messages were added, when more than none.
+- `{Function} onDone`: Called with how many messages were added and how many the case held were given attachments, when either is more than none.
 - Returns `{Promise<number|undefined>}`: The seconds the site says to wait before asking again; nothing when it could not be asked.
 
 ### showMail

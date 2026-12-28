@@ -325,6 +325,17 @@ Keeps the address given by `--keep`, with its roles and first day, and says so.
 - `array $assoc_args`: The `keep`, `from`, `to`, `cc` and `since` given; `since` is `all` for all of its mail.
 - Returns `string`: The address as kept.
 
+### Lexbunker_CLI::mail_unkeep()
+
+```php
+private function mail_unkeep( array $case, string $typed ): void
+```
+
+Stops keeping the address given by `--unkeep`, and says so; an address not kept is refused.
+
+- `array $case`: The case.
+- `string $typed`: The address, as typed.
+
 ### Lexbunker_CLI::mail_kept()
 
 ```php
