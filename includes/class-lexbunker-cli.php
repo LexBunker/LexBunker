@@ -1503,6 +1503,7 @@ class Lexbunker_CLI {
 	 * never cited as if it were held.
 	 *
 	 * @param array $row The paper, as lexbunker_order_row() gives it.
+	 * @return string
 	 */
 	private static function paper_line( array $row ): string {
 		if ( ! $row['in_folder'] ) {

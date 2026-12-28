@@ -471,6 +471,7 @@ title and day. A paper the folder lacks is named as the list names it,
 never cited as if it were held.
 
 - `array $row`: The paper, as lexbunker_order_row() gives it.
+- Returns `string`
 
 ### Lexbunker_CLI::status_card()
 

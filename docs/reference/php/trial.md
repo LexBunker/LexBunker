@@ -104,6 +104,7 @@ function lexbunker_trial_kind( string $kind ): bool
 Whether a kind puts a paper in the Trial set.
 
 - `string $kind`: The kind, '' for none.
+- Returns `bool`
 
 ### lexbunker_set_paper_trial()
 

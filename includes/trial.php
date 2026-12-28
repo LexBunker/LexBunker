@@ -76,6 +76,7 @@ function lexbunker_trial_of( string $court, array $paper, string $said ): array 
  * Whether a kind puts a paper in the Trial set.
  *
  * @param string $kind The kind, '' for none.
+ * @return bool
  */
 function lexbunker_trial_kind( string $kind ): bool {
 	return '' !== $kind && in_array( $kind, array_merge( ...array_values( LEXBUNKER_TRIAL_GROUPS ) ), true );

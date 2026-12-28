@@ -11,6 +11,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`ask`](js/ask.md#ask) | assets/ask.js | Asks, and waits for the answer. |
 | [`ask`](js/rest.md#ask) | assets/rest.js | What an address on this site answers, asked as the person signed in, or an error that carries the sentence the site gave. |
 | [`call`](js/rest.md#call) | assets/rest.js | The answer of one of this plugin's routes. |
+| [`chosenName`](js/kinds.md#chosenname) | assets/kinds.js | What the list's choice is called: a kind's name, or the Trial set's. |
 | [`clearNew`](js/mail-new.md#clearnew) | assets/mail-new.js | Lets go of messages: opened, or all of the case's. |
 | [`closeEngine`](js/ocr-words.md#closeengine) | assets/ocr-words.js | Stops the worker and frees the engine. |
 | [`closePdf`](js/ocr-page.md#closepdf) | assets/ocr-page.js | Lets go of the open PDF and the memory it holds. |
@@ -21,8 +22,9 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`finishWords`](js/words.md#finishwords) | assets/words.js | Closes the pane as the reader asks to: once the words are kept. |
 | [`help`](js/help.md#help) | assets/help.js | The dialog itself, for the explorer to place. |
 | [`hideMessage`](js/mail.md#hidemessage) | assets/mail.js | Puts the message view away. |
+| [`inTrial`](js/trial.md#intrial) | assets/trial.js | Whether a paper is in the Trial set. |
 | [`isNew`](js/mail-new.md#isnew) | assets/mail-new.js | Whether a message is still new. |
-| [`kindFilter`](js/kinds.md#kindfilter) | assets/kinds.js | The control over the list: every paper, or the papers of one kind. |
+| [`kindFilter`](js/kinds.md#kindfilter) | assets/kinds.js | The control over the list: every paper, the papers of the Trial set, or the papers of one kind. |
 | [`kindGiven`](js/kinds.md#kindgiven) | assets/kinds.js | The kind a person gave a paper, as a word for its row, or nothing: the title already says what the court called it. |
 | [`KINDS`](js/kinds.md#kinds) | assets/kinds.js | Each kind's name as a person reads it, in the site's order. |
 | [`kindSaid`](js/kinds.md#kindsaid) | assets/kinds.js | A paper's kind and where it came from, in words: "Order, from the court’s list". |
@@ -45,6 +47,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_can_see_reads()`](php/reads.md#lexbunker_can_see_reads) | includes/reads.php | Who may see what an agent has read: someone who may read the cases, signed in to this site in a browser. |
 | [`lexbunker_can_set_kind()`](php/kind.md#lexbunker_can_set_kind) | includes/kind.php | Who may say what a paper is: someone who may change the record (lexbunker_can_write()), in person, which is signed in to this site in a browser on a request the screen signed. |
 | [`lexbunker_can_set_login_item()`](php/login-item.md#lexbunker_can_set_login_item) | includes/login-item.php | Who may read or change the login item: an administrator, in person, which is signed in to this site in a browser on a request the screen signed, on a site where one can work. |
+| [`lexbunker_can_set_trial()`](php/trial.md#lexbunker_can_set_trial) | includes/trial.php | Who may add a paper to the Trial set or take one out: a person, as for setting a paper's kind (lexbunker_in_person()). |
 | [`lexbunker_can_write()`](php/tools.md#lexbunker_can_write) | includes/tools.php | Who may change the words the record keeps for a page, by keeping what OCR read in their browser, correcting it or putting it back: someone signed in who can edit what others wrote, since a paper belongs to the site and not to whoever is reading it. |
 | [`LEXBUNKER_CASE`](php/record.md#lexbunker_case) | includes/record.php | The taxonomy whose terms are the cases; a paper is in the case whose folder holds its PDF. |
 | [`lexbunker_case_defendant()`](php/import.md#lexbunker_case_defendant) | includes/import.php | The defendant as a case's NYSCEF names spell it, which says where the party ends and the type begins in each name. |
@@ -82,6 +85,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`Lexbunker_CLI::ocr()`](php/class-lexbunker-cli.md#lexbunker_cliocr) | includes/class-lexbunker-cli.php | Reads, on this computer, the scanned pages nothing has read yet. |
 | [`Lexbunker_CLI::orders()`](php/class-lexbunker-cli.md#lexbunker_cliorders) | includes/class-lexbunker-cli.php | Lists the court's orders, oldest first, with the notices of entry tied to each. |
 | [`Lexbunker_CLI::orders_card()`](php/class-lexbunker-cli.md#lexbunker_cliorders_card) | includes/class-lexbunker-cli.php | The orders tool's answer as lines to read: each order, its notices indented under it and their service under them, then the notices that could not be tied, then what an order with none rests on. |
+| [`Lexbunker_CLI::paper_line()`](php/class-lexbunker-cli.md#lexbunker_clipaper_line) | includes/class-lexbunker-cli.php | A paper of the orders or trial tool's answer as a line: its citation, title and day. |
 | [`Lexbunker_CLI::papers()`](php/class-lexbunker-cli.md#lexbunker_clipapers) | includes/class-lexbunker-cli.php | Lists a case's papers in the court's order. |
 | [`Lexbunker_CLI::reads()`](php/class-lexbunker-cli.md#lexbunker_clireads) | includes/class-lexbunker-cli.php | Lists what an agent has read over MCP, newest first. |
 | [`Lexbunker_CLI::reread()`](php/class-lexbunker-cli.md#lexbunker_clireread) | includes/class-lexbunker-cli.php | Reads again the papers that an older version of the reader read. |
@@ -89,6 +93,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`Lexbunker_CLI::status()`](php/class-lexbunker-cli.md#lexbunker_clistatus) | includes/class-lexbunker-cli.php | Says where a case stands. |
 | [`Lexbunker_CLI::status_card()`](php/class-lexbunker-cli.md#lexbunker_clistatus_card) | includes/class-lexbunker-cli.php | The case-status tool's answer as a few lines to read, numbers first. |
 | [`Lexbunker_CLI::timeline()`](php/class-lexbunker-cli.md#lexbunker_clitimeline) | includes/class-lexbunker-cli.php | Lists what was filed and what was heard between two days, oldest first. |
+| [`Lexbunker_CLI::trial()`](php/class-lexbunker-cli.md#lexbunker_clitrial) | includes/class-lexbunker-cli.php | Lists the Trial set: the papers a trial commonly rests on, and why each is in. |
 | [`lexbunker_commit()`](php/updates.md#lexbunker_commit) | includes/updates.php | The short commit a git checkout of the plugin is at, read from the files git keeps in the plugin's own .git: no git command is run, and no folder above the plugin is looked at, so a release kept inside a site's own repository does not take that repository's commit. |
 | [`LEXBUNKER_COMMIT_SHORT`](php/updates.md#lexbunker_commit_short) | includes/updates.php | How many characters of a commit name it on screen, as `git rev-parse --short` does. |
 | [`lexbunker_connect()`](php/connect.md#lexbunker_connect) | includes/connect.php | The facts the dialog starts with. |
@@ -158,6 +163,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_import_folder()`](php/import.md#lexbunker_import_folder) | includes/import.php | Reads a folder into its case in one go, making the case the first time. |
 | [`lexbunker_import_paper()`](php/import.md#lexbunker_import_paper) | includes/import.php | Reads one PDF into the record, new or again. |
 | [`lexbunker_import_paper_begun()`](php/import.md#lexbunker_import_paper_begun) | includes/import.php | Reads one PDF as lexbunker_import_paper() does, noting on the case that the file is begun and, once it is read, that it is done. |
+| [`lexbunker_in_person()`](php/kind.md#lexbunker_in_person) | includes/kind.php | Whether a request that writes to a paper's record comes from a person: someone who may change the record (lexbunker_can_write()), signed in to this site in a browser, on a request the screen signed. |
 | [`lexbunker_install()`](php/record.md#lexbunker_install) | includes/record.php | Makes the pages table, or brings it to its present shape, and records the schema version. |
 | [`lexbunker_is_mail_file()`](php/mail.md#lexbunker_is_mail_file) | includes/mail.php | Whether a file is one the site keeps for a message: the message itself or a PDF that was attached to it. |
 | [`lexbunker_is_nyscef_list()`](php/nyscef.md#lexbunker_is_nyscef_list) | includes/nyscef.php | Whether a PDF's first page is NYSCEF's Document List, by its heading. |
@@ -179,6 +185,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`LEXBUNKER_KIND_MAIL`](php/record.md#lexbunker_kind_mail) | includes/record.php | A paper's kind when it is a mail message a person added to the case (includes/mail.php). |
 | [`LEXBUNKER_KIND_NONE`](php/kind.md#lexbunker_kind_none) | includes/kind.php | What a person's choice is kept as when they say a paper is none of the kinds. |
 | [`LEXBUNKER_KIND_SET_KEY`](php/kind.md#lexbunker_kind_set_key) | includes/kind.php | The meta key a person's choice of kind is kept under. |
+| [`LEXBUNKER_KIND_SOURCE_SAYS`](php/kind.md#lexbunker_kind_source_says) | includes/kind.php | Each source of a kind as it is said after the kind, in a tool's answer or at the command line. |
 | [`LEXBUNKER_KIND_SOURCES`](php/kind.md#lexbunker_kind_sources) | includes/kind.php | Where a kind came from: a person's choice, the court's Document List, the name of the court's download, or the paper's pages (a transcript's alone). |
 | [`LEXBUNKER_KIND_TRANSCRIPT`](php/record.md#lexbunker_kind_transcript) | includes/record.php | A paper's kind when its pages are a court reporter's transcript (includes/transcript.php). |
 | [`LEXBUNKER_KINDS`](php/kind.md#lexbunker_kinds) | includes/kind.php | The kinds, and the NYSCEF document types each is read from. |
@@ -189,6 +196,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_letters()`](php/read.md#lexbunker_letters) | includes/read.php | How many letters a text holds. |
 | [`lexbunker_list_folder()`](php/import.md#lexbunker_list_folder) | includes/import.php | Lists a folder as its case, making the case the first time: every PDF in it gets a paper, told by its file's name alone, and each one that is new or has changed is marked as waiting to be read. |
 | [`lexbunker_list_paper()`](php/import.md#lexbunker_list_paper) | includes/import.php | Makes the paper of a file from the file's name alone, before the file is opened: titled by its name, with no pages yet and unread as a whole. |
+| [`lexbunker_list_runs()`](php/orders.md#lexbunker_list_runs) | includes/orders.php | How far the court's Document List runs: the highest document number it names, and the latest day it gives a filing, '' when it gives none. |
 | [`lexbunker_load_mcp_adapter()`](php/tools.md#lexbunker_load_mcp_adapter) | includes/tools.php | Starts the MCP Adapter this plugin ships with. |
 | [`lexbunker_login_item_booted()`](php/login-item.md#lexbunker_login_item_booted) | includes/login-item.php | When this Mac last started, from `sysctl -n kern.boottime`, which prints `{ sec = 1767000000, usec = 0 } Sat Jan 2 …`; 0 when it does not say. |
 | [`lexbunker_login_item_command()`](php/login-item.md#lexbunker_login_item_command) | includes/login-item.php | What the login item runs, as one line a person can read, or paste into Terminal: an argument with a space or a mark the shell reads is quoted. |
@@ -367,6 +375,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`LEXBUNKER_NAME_TYPE_MIN`](php/kind.md#lexbunker_name_type_min) | includes/kind.php | The fewest characters a cut-off type in a name must have, read plainly, to be taken for the beginning of a type in the table. |
 | [`lexbunker_named_day()`](php/transcript.md#lexbunker_named_day) | includes/transcript.php | The day a file's name gives (yyyy-mm-dd), or '' when it gives none or more than one: "2031-03-10.pdf", "2031_03_10 hearing.pdf", "3-10-2031.pdf", "03.10.2031.pdf" or "March 10, 2031.pdf". |
 | [`lexbunker_named_number()`](php/read.md#lexbunker_named_number) | includes/read.php | The document number a file's name states when the name is that and nothing else (LEXBUNKER_NUMBER_NAME); null for any other name, one that says more ("Doc 34 order.pdf") included. |
+| [`lexbunker_net_worth_status()`](php/trial.md#lexbunker_net_worth_status) | includes/trial.php | The standing of each statement of net worth, by document number, filer by filer: the latest by filing day, the ones it supersedes, and those that cannot be compared. |
 | [`lexbunker_notice_order()`](php/orders.md#lexbunker_notice_order) | includes/orders.php | The document number of the one order a notice of entry is tied to, or null: the notice must have a day and a motion number, and of the orders under that motion exactly one was filed on or before the notice. |
 | [`lexbunker_number()`](php/read.md#lexbunker_number) | includes/read.php | A document number as the record keeps it: a whole number, or for an attachment to a federal docket entry the entry's number and its own, as the court writes them: "5-1". |
 | [`lexbunker_number_from()`](php/read.md#lexbunker_number_from) | includes/read.php | A document number as a person asks for it or the record holds it, in the form the record keeps (lexbunker_number()); null for anything that is not a document number. |
@@ -525,6 +534,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_register_routes()`](php/explorer.md#lexbunker_register_routes) | includes/explorer.php | Registers the routes the file explorer lists, searches, shows a PDF and adds a case with. |
 | [`lexbunker_register_tool_category()`](php/tools.md#lexbunker_register_tool_category) | includes/tools.php | Registers the category the abilities are filed under. |
 | [`lexbunker_register_tools()`](php/tools.md#lexbunker_register_tools) | includes/tools.php | Registers the tools as WordPress abilities. |
+| [`lexbunker_register_trial_routes()`](php/trial.md#lexbunker_register_trial_routes) | includes/trial.php | Registers the route the screen adds a paper to the Trial set by, or takes one out. |
 | [`lexbunker_register_words_routes()`](php/words.md#lexbunker_register_words_routes) | includes/words.php | Registers the three routes the words pane uses: a paper's correctable pages, a correction, and its putting back. |
 | [`lexbunker_remove_mail()`](php/mail.md#lexbunker_remove_mail) | includes/mail.php | Takes a message out of a case: its paper, its page, the papers of the PDFs that came with it, and the copies the site kept. |
 | [`lexbunker_render_front()`](php/explorer.md#lexbunker_render_front) | includes/explorer.php | Serves the explorer as the front page, as a document of its own: no theme, no admin bar, nothing of WordPress on screen. |
@@ -557,6 +567,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_route_reads()`](php/reads.md#lexbunker_route_reads) | includes/reads.php | Answers the screen: `last`, the newest line or null; `ago`, the seconds since it by this site's own clock, or null; `kept`, how many lines there are; and `rows`, the newest of them, as many as were asked for. |
 | [`lexbunker_route_save_words()`](php/words.md#lexbunker_route_save_words) | includes/words.php | Keeps a person's correction of one page, and answers with the page as it now is and its paper as the list shows it. |
 | [`lexbunker_route_set_kind()`](php/kind.md#lexbunker_route_set_kind) | includes/kind.php | Keeps what a person at the screen says a paper is (lexbunker_set_paper_kind()), and answers with the paper as it now is. |
+| [`lexbunker_route_set_trial()`](php/trial.md#lexbunker_route_set_trial) | includes/trial.php | Keeps what a person at the screen says of a paper's place in the Trial set (lexbunker_set_paper_trial()), and answers with the paper as it now is. |
 | [`lexbunker_route_unread()`](php/ocr.md#lexbunker_route_unread) | includes/ocr.php | The pages of a case nothing has read yet, for the browser to read with OCR: `pages`, each with its `paper` and `page`. |
 | [`lexbunker_route_words()`](php/words.md#lexbunker_route_words) | includes/words.php | The pages of a paper that can be corrected, each with its words and how they were read: its scanned pages. |
 | [`lexbunker_safe_name()`](php/mail-export.md#lexbunker_safe_name) | includes/mail-export.php | A name a sender gave a file, made safe to write: no folder before it, no letter a file system refuses, no dot at its start. |
@@ -601,6 +612,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_service_after()`](php/orders.md#lexbunker_service_after) | includes/orders.php | The papers of service the court's list puts under a notice's motion number and received on or after the notice's day, as rows. |
 | [`lexbunker_set_mail_mine()`](php/mailbox.md#lexbunker_set_mail_mine) | includes/mailbox.php | Keeps the person's own addresses for a case, in place of any kept before. |
 | [`lexbunker_set_paper_kind()`](php/kind.md#lexbunker_set_paper_kind) | includes/kind.php | Keeps what a person says a paper is, or drops what they said. |
+| [`lexbunker_set_paper_trial()`](php/trial.md#lexbunker_set_paper_trial) | includes/trial.php | Keeps what a person says of a paper's place in the Trial set. |
 | [`lexbunker_settled_pages()`](php/import.md#lexbunker_settled_pages) | includes/import.php | The stamped pages of a paper OCR was shown and could add nothing to, by number: each is kept as its text layer, and is not read again while the file is the same. |
 | [`lexbunker_shared_defendant()`](php/read.md#lexbunker_shared_defendant) | includes/read.php | The defendant as a folder's NYSCEF names spell it, underscores kept: the words every name shares after "_v_", since the party is on every file and the type differs. |
 | [`LEXBUNKER_SHARED_NAMES_MIN`](php/read.md#lexbunker_shared_names_min) | includes/read.php | How many of NYSCEF's names a folder needs before what they share can be read as the defendant. |
@@ -626,6 +638,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_tool_row()`](php/tools.md#lexbunker_tool_row) | includes/tools.php | A paper as a tool answer lists it: its `cite` (the file's name for a paper with no number), `number`, `title`, `filed` date, the `motion` it is under or null, and how many `pages` it has. |
 | [`lexbunker_tool_search()`](php/tools.md#lexbunker_tool_search) | includes/tools.php | The papers and pages of a case that hold what was asked for, best first (includes/search.php): words in double quotes are an exact phrase, and words outside them are each found anywhere on the page, a page that holds them as one phrase ranked first, then one that holds them close together, then one that holds them anywhere. |
 | [`lexbunker_tool_timeline()`](php/tools.md#lexbunker_tool_timeline) | includes/tools.php | What happened in a case between two days, oldest first: its filings, each a numbered paper on the day it was filed; its hearings, each a transcript on the day its cover says it was held; and its mail, each message a person added on the day it was sent. |
+| [`lexbunker_tool_trial()`](php/trial.md#lexbunker_tool_trial) | includes/trial.php | The Trial set of a case. |
 | [`lexbunker_tools()`](php/tools.md#lexbunker_tools) | includes/tools.php | The tools, by ability name: what each is called and is for, what it takes, and the function that answers it. |
 | [`lexbunker_transcript_cite()`](php/transcript.md#lexbunker_transcript_cite) | includes/transcript.php | How a transcript is cited to its own page and lines: "Tr. 12:7-15", or "Tr. 12:7" for one line. |
 | [`lexbunker_transcript_cover()`](php/transcript.md#lexbunker_transcript_cover) | includes/transcript.php | The three things a reporter's cover says, and which of them a first page says, each as a reporter sets it and not as a sentence might mention it: |
@@ -639,6 +652,18 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_transcript_margin()`](php/transcript.md#lexbunker_transcript_margin-1) | includes/transcript.php | How many of the numbers 1 to LEXBUNKER_TRANSCRIPT_LINES begin a line of a page's text, alone or before the line's words. |
 | [`lexbunker_transcript_named_hearing()`](php/transcript.md#lexbunker_transcript_named_hearing) | includes/transcript.php | The day a transcript's file is named for (lexbunker_named_day()), taken as the day of its hearing only where its pages cannot say: its first page writes no day at all, no later page is a cover of its own (several transcripts bound as one), and it is not a deposition, which is no hearing. |
 | [`lexbunker_transcript_page()`](php/transcript.md#lexbunker_transcript_page) | includes/transcript.php | A transcript's page read by line: the number the reporter printed on the page, and the words of each numbered line; or null when the page's text does not keep its lines in order. |
+| [`lexbunker_trial_entries()`](php/trial.md#lexbunker_trial_entries) | includes/trial.php | Each paper that could be in the Trial set, oldest first: every document number once, as the orders tool reads them (lexbunker_order_entries()), then the folder's papers with no number. |
+| [`LEXBUNKER_TRIAL_FEDERAL`](php/trial.md#lexbunker_trial_federal) | includes/trial.php | What the tool and the command line say a federal case has. |
+| [`LEXBUNKER_TRIAL_GROUPS`](php/trial.md#lexbunker_trial_groups) | includes/trial.php | The kinds that put a paper in the Trial set, by the part of the set each is listed in. |
+| [`LEXBUNKER_TRIAL_IN`](php/trial.md#lexbunker_trial_in) | includes/trial.php | What a person says to add a paper to the Trial set. |
+| [`lexbunker_trial_kind()`](php/trial.md#lexbunker_trial_kind) | includes/trial.php | Whether a kind puts a paper in the Trial set. |
+| [`LEXBUNKER_TRIAL_LIMIT`](php/trial.md#lexbunker_trial_limit) | includes/trial.php | Papers each part of the tool's answer lists at most, as many as the orders tool's. |
+| [`lexbunker_trial_looked_in()`](php/trial.md#lexbunker_trial_looked_in) | includes/trial.php | What the Trial set rests on: how far the court's Document List runs and what may lie past it, or that there is no list to rest on. |
+| [`lexbunker_trial_of()`](php/trial.md#lexbunker_trial_of) | includes/trial.php | Whether a paper is in the Trial set, and why: null for a paper that has no place in it (a mail message, a PDF that came with one, or any paper of a federal case); otherwise in or not, with `person` when a person said so and `kind` when its kind puts it in. |
+| [`LEXBUNKER_TRIAL_OUT`](php/trial.md#lexbunker_trial_out) | includes/trial.php | What a person says to take a paper out of the Trial set. |
+| [`LEXBUNKER_TRIAL_SAYS`](php/trial.md#lexbunker_trial_says) | includes/trial.php | What the Trial set is and is not, said with every answer. |
+| [`LEXBUNKER_TRIAL_SET_KEY`](php/trial.md#lexbunker_trial_set_key) | includes/trial.php | The meta key a person's word on a paper's place in the Trial set is kept under: LEXBUNKER_TRIAL_IN or LEXBUNKER_TRIAL_OUT. |
+| [`lexbunker_trial_tools()`](php/trial.md#lexbunker_trial_tools) | includes/trial.php | The tool, by ability name, for lexbunker_tools() to offer with the rest. |
 | [`lexbunker_type_begins()`](php/kind.md#lexbunker_type_begins) | includes/kind.php | Whether a court's type begins with one of the given types, as whole words read plainly (lexbunker_type_plain()): "NOTICE OF ENTRY" begins "NOTICE OF ENTRY (AMENDED)" and not "NOTICE OF ENTRYWAY". |
 | [`lexbunker_type_begun()`](php/kind.md#lexbunker_type_begun) | includes/kind.php | The kind a court's type begins as, before its marks are looked for, and the type of the table that says so: the longest type in LEXBUNKER_KINDS that begins it as whole words. |
 | [`lexbunker_type_could_go_on()`](php/kind.md#lexbunker_type_could_go_on) | includes/kind.php | Whether words after a type of the table could make it another kind, or no kind, as the table itself has it: the type's kind has marks, or a longer type of another kind begins with it as whole words. |
@@ -688,12 +713,18 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`showHelp`](js/help.md#showhelp) | assets/help.js | Opens the dialog over the explorer at the start of its text, with the keyboard on the text so the keys that scroll move through it. |
 | [`showMail`](js/mail.md#showmail) | assets/mail.js | Opens the dialog for a case, with the keyboard in the address and the address and choices the case was last searched with, when the site kept them. |
 | [`showMessage`](js/mail.md#showmessage) | assets/mail.js | Shows a message of the open case in the reader. |
+| [`shownBy`](js/kinds.md#shownby) | assets/kinds.js | Whether a paper is among those the list's choice keeps: of a kind, or in the Trial set. |
 | [`showReads`](js/reads.md#showreads) | assets/reads.js | Opens the list over the explorer, filled, with the keyboard on Close. |
 | [`speak`](js/speak.md#speak) | assets/speak.js | Says a message: when the screen reader is next free, or at once. |
 | [`speakProgress`](js/speak.md#speakprogress) | assets/speak.js | Says a line of progress, unless one of its kind was said a moment ago: a reading that counts every page on screen is spoken only every so often. |
 | [`TERMS`](js/terms.md#terms) | assets/terms.js | Each word as the screen writes it, then what it means here. |
 | [`textControl`](js/text-control.md#textcontrol) | assets/text-control.js | Makes the control for a box of words. |
 | [`tipText`](js/tip.md#tiptext) | assets/tip.js | Gives a thing a tip, or takes it away with empty text. |
+| [`TRIAL_SET`](js/trial.md#trial_set) | assets/trial.js | The list's choice for the Trial set. |
+| [`TRIAL_SET_NAME`](js/trial.md#trial_set_name) | assets/trial.js | The Trial set's name, as the list's choice and its count say it. |
+| [`trialGiven`](js/trial.md#trialgiven) | assets/trial.js | A short mark for the row of a paper a person added, or nothing: a paper in by its kind already says its kind. |
+| [`trialSaid`](js/trial.md#trialsaid) | assets/trial.js | Where a paper stands in the Trial set, in words, or nothing for a paper that is not in it and was not taken out. |
+| [`trialSetter`](js/trial.md#trialsetter) | assets/trial.js | The button beside the open paper's kind: "Add to Trial set" for a paper that is not in, "Take out of Trial set" for one that is. |
 | [`updateKept`](js/mail.md#updatekept) | assets/mail.js | Adds, without being asked, the mail of the kept addresses, when the site says it is time (includes/mail-keep.php). |
 | [`versionLine`](js/help.md#versionline) | assets/help.js | Which LexBunker this is (lexbunker_version_line() in includes/updates.php), in quiet words at the foot of the More menu and of Help, where someone asking for support looks: text to read, not a control. |
 | [`voice`](js/speak.md#voice) | assets/speak.js | Makes a place messages are said from, for the explorer to put in the page and in each dialog. |
