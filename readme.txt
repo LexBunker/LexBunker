@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.5.2
+Stable tag: 0.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -93,6 +93,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.6.0 =
+The agent's password now opens only its tools, a tenth tool lists the Trial set, the screen's text and colours can be changed, and a case can be removed.
+
 = 0.5.2 =
 Search and the list of papers are faster, a later mailbox export fills in missing attachments, and the login item's log no longer grows without end.
 
@@ -133,6 +136,18 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.6.0 =
+* Security: the application password "Connect an agent…" makes now reaches the MCP tools and nothing else; every other REST route refuses it, and XML-RPC refuses to sign it in.
+* New: a tenth tool, `lexbunker-trial`, and `wp lexbunker trial <case>` list the Trial set, and "Add to Trial set" or "Take out of Trial set" beside a paper's kind changes it.
+* New: "Text and colours…" in the More menu sets the screen's colours, text size and line length, kept in the browser.
+* New: "Remove this case…" in the More menu takes a case off the site, leaving its PDFs, folder and Apple Mail where they are.
+* New: "Turn off live updates" in the More menu holds the screen's self-updating lines still.
+* Each pane of the screen opens with a heading, and the list's is on screen.
+* A correction set aside by a new reading of its page can be put back.
+* Errors say what to do, in plain words.
+* "Connect an agent…" asks before ending settings made before.
+* The slots beside the mark sweep for two passes, then stay still.
 
 = 0.5.2 =
 * Search, the list of papers and the tools that list them are faster, with the same answers.

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - The application password "Connect an agent…" makes now reaches the MCP tools and nothing else. On every other REST route, the plugin's own included, the site refuses it with a 403 and "This password is for your agent's tools only.", and XML-RPC refuses to sign it in. Before, WordPress let it reach everything its user could, which is usually an administrator's whole site. It is known by a mark WordPress keeps on it when it is made. Settings made before this change keep working for MCP: their password has no mark, so it is known by its name and limited the same way. An application password made for anything else is left as it was.
 - The accessibility page has a VoiceOver test, step by step with what should be heard, and says that Chrome's accessibility tree was read state by state while no screen reader has been run yet.
