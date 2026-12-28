@@ -112,6 +112,17 @@ const PARTS = {
 		crops: { 'kinds-filter': '.lexbunker-filter', 'kinds-paper': '.lexbunker-read > .lexbunker-status' },
 		after: ( page ) => page.select( '.lexbunker-filter select', '' ),
 	},
+	// The list kept to the Trial set, with a paper of it open: under the paper, its kind and the button that takes it out.
+	trial: {
+		go: async ( page ) => {
+			await page.select( '.lexbunker-filter select', ':trial' );
+			await wait( SETTLE_MS );
+			await page.click( '.lexbunker-row' );
+			await wait( SETTLE_MS );
+		},
+		crops: { 'trial-filter': '.lexbunker-filter', 'trial-paper': '.lexbunker-read > .lexbunker-status' },
+		after: ( page ) => page.select( '.lexbunker-filter select', '' ),
+	},
 	// The kind with the longest name, open: what the control under the paper must fit in a narrow window.
 	'kinds-long': {
 		go: async ( page ) => {
