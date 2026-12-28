@@ -43,6 +43,12 @@ const LEXBUNKER_ENVIRONMENTS = array( 'local', 'development', 'staging', 'produc
 /** The highest port number there is. */
 const LEXBUNKER_PORT_MOST = 65535;
 
+/** How large the login item's log may grow before it is cut (lexbunker_login_item_trim_log()). */
+const LEXBUNKER_LOGIN_LOG_MOST = 256 * KB_IN_BYTES;
+
+/** How much of the end of the login item's log is kept when it is cut. */
+const LEXBUNKER_LOGIN_LOG_KEPT = 64 * KB_IN_BYTES;
+
 add_action( 'rest_api_init', 'lexbunker_register_login_item_routes' );
 
 /**
@@ -201,6 +207,38 @@ function lexbunker_login_item_path( array $facts ): string {
  */
 function lexbunker_login_item_log( array $facts ): string {
 	return $facts['logs'] . '/site-' . $facts['port'] . '.log';
+}
+
+/**
+ * Keeps the login item's log short. macOS adds to it whatever the server
+ * prints and never cuts it, so once it is larger than
+ * LEXBUNKER_LOGIN_LOG_MOST it is cut to its last LEXBUNKER_LOGIN_LOG_KEPT
+ * bytes, from the start of a line, and the newest lines, a failed start
+ * among them, stay. It is cut in place, never moved or written anew, since
+ * the server started at login holds it open and adds at its end. A log
+ * under the limit is left as it is.
+ *
+ * @param string $log The log (lexbunker_login_item_log()).
+ */
+function lexbunker_login_item_trim_log( string $log ): void {
+	clearstatcache( true, $log );
+	if ( ! is_file( $log ) || (int) filesize( $log ) <= LEXBUNKER_LOGIN_LOG_MOST ) {
+		return;
+	}
+	// phpcs:disable WordPress.WP.AlternativeFunctions -- the login item's own log on this Mac, cut in place because a running server holds it open.
+	$open = fopen( $log, 'r+b' );
+	if ( ! $open ) {
+		return;
+	}
+	fseek( $open, -LEXBUNKER_LOGIN_LOG_KEPT, SEEK_END );
+	$tail  = (string) stream_get_contents( $open );
+	$break = strpos( $tail, "\n" );
+	$tail  = false === $break ? $tail : substr( $tail, $break + 1 );
+	ftruncate( $open, 0 );
+	rewind( $open );
+	fwrite( $open, $tail );
+	fclose( $open );
+	// phpcs:enable WordPress.WP.AlternativeFunctions
 }
 
 /**
@@ -390,12 +428,15 @@ function lexbunker_login_item_print( int $uid, string $label ): array {
 /**
  * Whether this site's login item is set up, and everything the screen says
  * of it: where its file is, what it runs, where it writes, and, when the
- * file is out of date, what the file runs now.
+ * file is out of date, what the file runs now. Its log is kept short first
+ * (lexbunker_login_item_trim_log()), so each time the screen or the command
+ * line reads the status, and each time the item is written.
  *
  * @param array $facts As lexbunker_login_item_found() gives them.
  * @return array{state: string, running: bool, path: string, command: string, log: string, was: string, moved: bool}
  */
 function lexbunker_login_item_status( array $facts ): array {
+	lexbunker_login_item_trim_log( lexbunker_login_item_log( $facts ) );
 	$path  = lexbunker_login_item_path( $facts );
 	$label = lexbunker_login_item_label( $facts['port'] );
 	$file  = is_file( $path ) ? (string) file_get_contents( $path ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a small file on this Mac.

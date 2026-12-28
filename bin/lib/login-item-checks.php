@@ -463,3 +463,41 @@ $check(
 		)[0];
 	}
 );
+
+$check(
+	'login-item-log',
+	'Start with the Mac',
+	'The login item\'s log is kept short: a small log is left byte for byte, and one grown past its limit is cut in place to its newest lines, from the start of a line, so the record of a failed start stays',
+	static function () use ( $login_seen, $login_with ) {
+		return $login_with(
+			$login_seen,
+			array(
+				'code' => LEXBUNKER_LAUNCHCTL_UNKNOWN,
+				'out'  => '',
+			),
+			static function ( array $facts ): string|bool {
+				// phpcs:disable WordPress.WP.AlternativeFunctions -- the checks' own made-up log.
+				$log = lexbunker_login_item_log( $facts );
+				wp_mkdir_p( $facts['logs'] );
+				$small = "[Mon Mar  3 10:00:00 2031] PHP Development Server (http://localhost:8080) started\n";
+				file_put_contents( $log, $small );
+				$inode = fileinode( $log );
+				lexbunker_login_item_status( $facts );
+				if ( file_get_contents( $log ) !== $small ) {
+					return 'A small log was changed: ' . wp_json_encode( file_get_contents( $log ) ) . '.';
+				}
+				$failed = "[Tue Mar  4 09:00:00 2031] Failed to listen on localhost:8080 (reason: Address already in use)\n";
+				$line   = "[Mon Mar  3 10:00:01 2031] [::1]:50000 Accepted\n";
+				file_put_contents( $log, str_repeat( $line, (int) ceil( LEXBUNKER_LOGIN_LOG_MOST / strlen( $line ) ) + 1 ) . $failed );
+				lexbunker_login_item_status( $facts );
+				clearstatcache();
+				$now = (string) file_get_contents( $log );
+				// phpcs:enable WordPress.WP.AlternativeFunctions
+				if ( strlen( $now ) > LEXBUNKER_LOGIN_LOG_KEPT || ! str_ends_with( $now, $failed ) || ! str_starts_with( $now, '[' ) || fileinode( $log ) !== $inode ) {
+					return 'A long log was left at ' . strlen( $now ) . ' bytes, beginning ' . wp_json_encode( substr( $now, 0, 40 ) ) . ', ending ' . wp_json_encode( substr( $now, -100 ) ) . ( fileinode( $log ) !== $inode ? ', and was written anew' : '' ) . '.';
+				}
+				return true;
+			}
+		)[0];
+	}
+);
