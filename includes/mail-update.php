@@ -149,10 +149,10 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
 	$address = strtolower( trim( $address ) );
 	$record  = lexbunker_mail_coverage_records( $case_id )[ $address ] ?? null;
 	if ( ! get_term( $case_id, LEXBUNKER_CASE ) instanceof WP_Term ) {
-		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	if ( null === $record ) {
-		return new WP_Error( 'lexbunker_mail_unsaved', __( 'That address is not kept for this case, so Update does not look for it.', 'lexbunker' ), array( 'status' => 400 ) );
+		return new WP_Error( 'lexbunker_mail_unsaved', __( 'That address is not kept for this case, so Update does not look for it. Add it under Kept addresses first.', 'lexbunker' ), array( 'status' => 400 ) );
 	}
 	$roles   = $record['roles'] ? $record['roles'] : LEXBUNKER_MAIL_ROLES;
 	$mailbox = trim( $mailbox );
@@ -258,7 +258,7 @@ function lexbunker_mail_update_case( int $case_id, string $only = '', string $ma
 	$kept   = array_column( lexbunker_mail_kept_addresses( $case_id ), 'address' );
 	$wanted = '' === $only ? $kept : array_values( array_intersect( $kept, array( $only ) ) );
 	if ( ! $wanted ) {
-		return new WP_Error( 'lexbunker_mail_unsaved', '' === $only ? __( 'No address is kept for this case, so there is nothing to update.', 'lexbunker' ) : __( 'That address is not kept for this case, so Update does not look for it.', 'lexbunker' ), array( 'status' => 400 ) );
+		return new WP_Error( 'lexbunker_mail_unsaved', '' === $only ? __( 'No address is kept for this case, so there is nothing to update. Add one under Kept addresses first.', 'lexbunker' ) : __( 'That address is not kept for this case, so Update does not look for it. Add it under Kept addresses first.', 'lexbunker' ), array( 'status' => 400 ) );
 	}
 	$out = array();
 	foreach ( $wanted as $address ) {
@@ -492,7 +492,7 @@ function lexbunker_mailbox_complete( int $case_id, string $path, array $papers )
 	foreach ( array_keys( $wanted ) as $id ) {
 		$done['failed'][] = array(
 			'id'  => (string) $id,
-			'why' => __( 'That message is not in the mailbox file or folder given.', 'lexbunker' ),
+			'why' => __( 'That message is not in the mailbox file or folder given. Check that it is the one the message came from.', 'lexbunker' ),
 		);
 	}
 	return $done;

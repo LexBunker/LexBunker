@@ -193,7 +193,7 @@ function lexbunker_unread_pages( int $case_id ): array {
 function lexbunker_route_paper_unread( WP_REST_Request $request ) {
 	$paper_id = (int) $request['id'];
 	if ( LEXBUNKER_PAPER !== get_post_type( $paper_id ) ) {
-		return new WP_Error( 'lexbunker_no_paper', __( 'That paper is not in the record.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_paper', __( 'That paper is no longer in the record. Reload the page to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	return array( 'pages' => lexbunker_paper_pages_to_read( $paper_id ) );
 }
@@ -263,13 +263,13 @@ function lexbunker_fill_page( int $paper_id, int $page, string $words ) {
 	global $wpdb;
 	$had = LEXBUNKER_PAPER === get_post_type( $paper_id ) ? lexbunker_page( $paper_id, $page ) : null;
 	if ( ! $had ) {
-		return new WP_Error( 'lexbunker_no_page', __( 'That page is not in the record.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_page', __( 'That page is no longer in the record. Reload the page to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	if ( LEXBUNKER_READ_OCR !== $had['source'] && ! lexbunker_page_waits( $paper_id, $page, (string) $had['source'], (string) $had['body'] ) ) {
 		return new WP_Error( 'lexbunker_page_has_text', __( 'That page has its own text or a correction, so OCR does not replace it.', 'lexbunker' ), array( 'status' => 409 ) );
 	}
 	if ( strlen( $words ) > LEXBUNKER_OCR_PAGE_BYTES ) {
-		return new WP_Error( 'lexbunker_page_too_long', __( 'That is more text than one page holds.', 'lexbunker' ), array( 'status' => 413 ) );
+		return new WP_Error( 'lexbunker_page_too_long', __( 'That is more text than one page holds. Cut it down to this page’s words.', 'lexbunker' ), array( 'status' => 413 ) );
 	}
 	$words = lexbunker_plain_text( $words );
 	// A page still waiting holds its text layer, the court's stamp or a header; one OCR read before holds the stamp's lines among its words.

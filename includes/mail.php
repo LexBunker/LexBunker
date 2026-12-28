@@ -359,7 +359,7 @@ function lexbunker_mail_pdf_paper( string $copy, int $case_id, int $paper_id, st
  */
 function lexbunker_add_mail( int $case_id, array $ids, bool $skip_automated = false, array $except = array() ) {
 	if ( ! get_term( $case_id, LEXBUNKER_CASE ) instanceof WP_Term ) {
-		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$tally = array(
 		'added'    => array(),
@@ -606,7 +606,7 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
 		return new WP_Error( 'lexbunker_mail_begun', __( 'The message is being added by another request, or one that ended early began it a moment ago. Add it again in a few minutes.', 'lexbunker' ), array( 'status' => 409 ) );
 	}
 	if ( lexbunker_mail_refused( lexbunker_mail_named( $got['raw'] ), array_merge( lexbunker_mail_never( $case_id ), $except ) ) ) {
-		return new WP_Error( 'lexbunker_mail_refused', __( 'The message names an address this case never takes mail from, so it was not added.', 'lexbunker' ), array( 'status' => 403 ) );
+		return new WP_Error( 'lexbunker_mail_refused', __( 'The message names an address this case never takes mail from, so it was not added. To add it, take that address off Addresses to leave out.', 'lexbunker' ), array( 'status' => 403 ) );
 	}
 	$folder = lexbunker_mail_folder( true );
 	$short  = substr( sha1( $key ), 0, 8 );
@@ -619,7 +619,7 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
 	$path    = "{$kept}/Email " . $sent->format( 'Y-m-d Hi' ) . " {$short}.eml";
 	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- the message as it was sent, written once to the site's own folder.
 	if ( false === file_put_contents( $path, $got['raw'] ) ) {
-		return new WP_Error( 'lexbunker_mail_no_room', __( 'The site could not write the message to its uploads folder.', 'lexbunker' ), array( 'status' => 500 ) );
+		return new WP_Error( 'lexbunker_mail_no_room', __( 'The site could not write the message to its uploads folder. Check that WordPress may write there, then add it again.', 'lexbunker' ), array( 'status' => 500 ) );
 	}
 
 	$files       = lexbunker_mail_files( $read, $got );
@@ -717,7 +717,7 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
  */
 function lexbunker_remove_mail( int $paper_id ) {
 	if ( LEXBUNKER_PAPER !== get_post_type( $paper_id ) || LEXBUNKER_KIND_MAIL !== (string) get_post_meta( $paper_id, '_lexbunker_kind', true ) ) {
-		return new WP_Error( 'lexbunker_no_mail', __( 'That is not a message in a case.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_mail', __( 'That message is no longer in a case. Reload the page to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$removed = array();
 	$with    = array_filter( array_map( 'intval', array_column( lexbunker_mail_envelope( $paper_id )['attachments'], 'paper' ) ) );
@@ -900,7 +900,7 @@ function lexbunker_register_mail_routes(): void {
 function lexbunker_route_mail_find( WP_REST_Request $request ) {
 	$case = lexbunker_find_case( (string) $request['case'] );
 	if ( ! $case ) {
-		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$roles   = array_keys(
 		array_filter(
@@ -987,7 +987,7 @@ function lexbunker_route_mail_add( WP_REST_Request $request ) {
 function lexbunker_route_mail_message( WP_REST_Request $request ) {
 	$id = (int) $request['id'];
 	if ( LEXBUNKER_PAPER !== get_post_type( $id ) || LEXBUNKER_KIND_MAIL !== (string) get_post_meta( $id, '_lexbunker_kind', true ) ) {
-		return new WP_Error( 'lexbunker_no_mail', __( 'That is not a message in a case.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_mail', __( 'That message is no longer in a case. Reload the page to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$mail    = lexbunker_mail_envelope( $id );
 	$subject = (string) get_post( $id )->post_title;

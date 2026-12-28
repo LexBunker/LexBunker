@@ -496,18 +496,18 @@ function lexbunker_login_item_on( array $facts ) {
 	$cant  = static fn ( string $why ): WP_Error => new WP_Error( 'lexbunker_login_item_unwritten', $why, array( 'status' => 500 ) );
 	if ( ! wp_mkdir_p( $facts['agents'] ) || ! wp_mkdir_p( $facts['logs'] ) ) {
 		/* translators: %s: a folder. */
-		return $cant( sprintf( __( 'LexBunker could not make the folder %s.', 'lexbunker' ), is_dir( $facts['agents'] ) ? $facts['logs'] : $facts['agents'] ) );
+		return $cant( sprintf( __( 'LexBunker could not make the folder %s. Check that WordPress may write there, then try again.', 'lexbunker' ), is_dir( $facts['agents'] ) ? $facts['logs'] : $facts['agents'] ) );
 	}
 	$draft = $path . '.new';
 	// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- the login item, written whole and then put in place, so macOS never reads half of it.
 	if ( false === file_put_contents( $draft, lexbunker_login_item_plist( $facts ) ) ) {
 		/* translators: %s: a file. */
-		return $cant( sprintf( __( 'LexBunker could not write %s.', 'lexbunker' ), $path ) );
+		return $cant( sprintf( __( 'LexBunker could not write %s. Check that WordPress may write there, then try again.', 'lexbunker' ), $path ) );
 	}
 	if ( 0 !== lexbunker_login_item_run( array( LEXBUNKER_PLUTIL, '-lint', '-s', $draft ) )['code'] || ! rename( $draft, $path ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- in one folder, in one step.
 		wp_delete_file( $draft );
 		/* translators: %s: a file. */
-		return $cant( sprintf( __( 'LexBunker could not write %s.', 'lexbunker' ), $path ) );
+		return $cant( sprintf( __( 'LexBunker could not write %s. Check that WordPress may write there, then try again.', 'lexbunker' ), $path ) );
 	}
 	lexbunker_login_item_run( array( LEXBUNKER_LAUNCHCTL, 'enable', "gui/{$facts['uid']}/{$label}" ) );
 	return lexbunker_login_item_status( $facts );

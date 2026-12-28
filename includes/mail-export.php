@@ -211,7 +211,7 @@ function lexbunker_mail_extract( int $case_id, string $folder, array $who = arra
 	unset( $row );
 	// Written alone, the attachments leave the messages an earlier export wrote where they are, and still listed.
 	if ( $listed && ! lexbunker_manifest_write( $folder, $rows, array( LEXBUNKER_EXPORT_PDF, LEXBUNKER_EXPORT_EML, LEXBUNKER_EXPORT_COMBINED ) ) ) {
-		return new WP_Error( 'lexbunker_export_no_room', __( 'The list of what was written could not be written to the folder.', 'lexbunker' ), array( 'status' => 500 ) );
+		return new WP_Error( 'lexbunker_export_no_room', __( 'The list of what was written could not be written to the folder. Check that WordPress may write in it, then write again.', 'lexbunker' ), array( 'status' => 500 ) );
 	}
 	$errors = count( array_filter( $rows, static fn ( array $row ): bool => '' !== $row['error'] ) );
 	return array(
@@ -467,7 +467,7 @@ function lexbunker_mail_export( int $case_id, string $folder = '', array $who = 
 	}
 	unset( $row );
 	if ( ! lexbunker_manifest_write( $folder, $rows ) ) {
-		return new WP_Error( 'lexbunker_export_no_room', __( 'The list of what was written could not be written to the folder.', 'lexbunker' ), array( 'status' => 500 ) );
+		return new WP_Error( 'lexbunker_export_no_room', __( 'The list of what was written could not be written to the folder. Check that WordPress may write in it, then write again.', 'lexbunker' ), array( 'status' => 500 ) );
 	}
 	$errors = count( array_filter( $rows, static fn ( array $row ): bool => '' !== $row['error'] ) );
 	return array(

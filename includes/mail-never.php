@@ -91,7 +91,7 @@ function lexbunker_mail_never( int $case_id ): array {
  */
 function lexbunker_change_mail_never( int $case_id, string $add = '', string $remove = '' ) {
 	if ( ! get_term( $case_id, LEXBUNKER_CASE ) instanceof WP_Term ) {
-		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$adding   = '' === trim( $add ) ? array() : lexbunker_mail_who( $add );
 	$removing = '' === trim( $remove ) ? array() : lexbunker_mail_who( $remove );
@@ -192,7 +192,7 @@ function lexbunker_route_mail_never( WP_REST_Request $request ) {
 		return $list;
 	}
 	if ( ! get_term( $case_id, LEXBUNKER_CASE ) instanceof WP_Term ) {
-		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	return array(
 		'never' => $list,

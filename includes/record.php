@@ -1006,7 +1006,7 @@ function lexbunker_cite( string $court, int|string $number, int $page = 0 ): str
 function lexbunker_forget_case( int $case_id ) {
 	$case = get_term( $case_id, LEXBUNKER_CASE );
 	if ( ! $case instanceof WP_Term ) {
-		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$gone = array(
 		'name'   => $case->name,

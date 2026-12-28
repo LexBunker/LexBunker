@@ -120,7 +120,7 @@ function lexbunker_route_put_back_words( WP_REST_Request $request ) {
 function lexbunker_words( int $paper_id ) {
 	global $wpdb;
 	if ( LEXBUNKER_PAPER !== get_post_type( $paper_id ) ) {
-		return new WP_Error( 'lexbunker_no_paper', __( 'That paper is not in the record.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_paper', __( 'That paper is no longer in the record. Reload the page to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; asked once, when the words pane opens.
 	$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT page, source, body FROM %i WHERE paper_id = %d AND source <> %s ORDER BY page', lexbunker_pages_table(), $paper_id, LEXBUNKER_READ_TEXT ), ARRAY_A );
@@ -153,7 +153,7 @@ function lexbunker_correctable_page( int $paper_id, int $page ) {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; read once, just before the page is changed.
 	$row = LEXBUNKER_PAPER === get_post_type( $paper_id ) ? $wpdb->get_row( $wpdb->prepare( 'SELECT page, source, body, original FROM %i WHERE paper_id = %d AND page = %d', lexbunker_pages_table(), $paper_id, $page ), ARRAY_A ) : null;
 	if ( ! $row ) {
-		return new WP_Error( 'lexbunker_no_page', __( 'That page is not in the record.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_page', __( 'That page is no longer in the record. Reload the page to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	if ( LEXBUNKER_READ_TEXT === $row['source'] ) {
 		return new WP_Error( 'lexbunker_page_has_text', __( 'That page has the court’s own text, which is not corrected here.', 'lexbunker' ), array( 'status' => 409 ) );
@@ -179,7 +179,7 @@ function lexbunker_save_words( int $paper_id, int $page, string $words ) {
 		return $had;
 	}
 	if ( strlen( $words ) > LEXBUNKER_OCR_PAGE_BYTES ) {
-		return new WP_Error( 'lexbunker_page_too_long', __( 'That is more text than one page holds.', 'lexbunker' ), array( 'status' => 413 ) );
+		return new WP_Error( 'lexbunker_page_too_long', __( 'That is more text than one page holds. Cut it down to this page’s words.', 'lexbunker' ), array( 'status' => 413 ) );
 	}
 	$words  = lexbunker_plain_text( $words );
 	$edited = LEXBUNKER_READ_EDITED === $had['source'];

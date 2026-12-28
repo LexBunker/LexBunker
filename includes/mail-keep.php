@@ -233,7 +233,7 @@ function lexbunker_mail_auto_claim( int $case_id ): array {
 function lexbunker_route_mail_keep( WP_REST_Request $request ) {
 	$case_id = (int) $request['case'];
 	if ( ! get_term( $case_id, LEXBUNKER_CASE ) instanceof WP_Term ) {
-		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$address = lexbunker_mail_keep_address( $case_id, (string) $request['address'], array_map( 'strval', (array) $request['roles'] ), null === $request['since'] ? null : (string) $request['since'] );
 	if ( is_wp_error( $address ) ) {

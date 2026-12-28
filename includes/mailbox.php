@@ -128,7 +128,7 @@ function lexbunker_mailbox_files( string $path ) {
 	$home = (string) getenv( 'HOME' );
 	$path = rtrim( '' !== $home && str_starts_with( $path, '~/' ) ? $home . substr( $path, 1 ) : $path, '/' );
 	if ( '' === $path || ! is_readable( $path ) ) {
-		return new WP_Error( 'lexbunker_mailbox_none', __( 'There is no mailbox file or folder at that path that this site can read.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_mailbox_none', __( 'There is no mailbox file or folder at that path that this site can read. Check the path, then try again.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	if ( is_file( $path ) ) {
 		return array( $path );
@@ -435,7 +435,7 @@ function lexbunker_mailbox_find( string $path, array $who, array $roles, string 
  */
 function lexbunker_add_mailbox( int $case_id, string $path, array $ids, bool $skip_automated = false, array $except = array() ) {
 	if ( ! get_term( $case_id, LEXBUNKER_CASE ) instanceof WP_Term ) {
-		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$files = lexbunker_mailbox_files( $path );
 	if ( is_wp_error( $files ) ) {
@@ -494,7 +494,7 @@ function lexbunker_add_mailbox( int $case_id, string $path, array $ids, bool $sk
 	foreach ( array_keys( $wanted ) as $id ) {
 		$tally['failed'][] = array(
 			'id'  => (string) $id,
-			'why' => __( 'That message is not in the mailbox file or folder given.', 'lexbunker' ),
+			'why' => __( 'That message is not in the mailbox file or folder given. Check that it is the one the message came from.', 'lexbunker' ),
 		);
 	}
 	return $tally;

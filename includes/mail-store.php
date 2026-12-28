@@ -417,14 +417,14 @@ function lexbunker_mail_message( int $id ) {
 	$row  = $asked->fetch();
 	$file = $row ? lexbunker_mail_file( (string) lexbunker_mail_store(), (string) $row['url'], $id ) : null;
 	if ( ! $row ) {
-		return new WP_Error( 'lexbunker_mail_gone', __( 'That message is no longer in Mail.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_mail_gone', __( 'That message is no longer in Mail. Find the messages again to see what Mail holds now.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	if ( ! $file ) {
 		return new WP_Error( 'lexbunker_mail_absent', __( 'Mail has not downloaded that message to this Mac. Open it in Mail, then find it again.', 'lexbunker' ), array( 'status' => 409 ) );
 	}
 	$raw = lexbunker_emlx_message( (string) file_get_contents( $file['path'] ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a file on this computer, read whole because a message is parsed whole.
 	if ( '' === $raw ) {
-		return new WP_Error( 'lexbunker_mail_unread', __( 'That message’s file in Mail could not be read.', 'lexbunker' ), array( 'status' => 500 ) );
+		return new WP_Error( 'lexbunker_mail_unread', __( 'That message’s file in Mail could not be read. Open the message in Mail, then find it again.', 'lexbunker' ), array( 'status' => 500 ) );
 	}
 	$named = $index->prepare( 'SELECT name FROM attachments WHERE message = ? ORDER BY ROWID' );
 	$named->execute( array( $id ) );

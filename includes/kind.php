@@ -407,7 +407,7 @@ function lexbunker_kind_filter_says(): string {
  */
 function lexbunker_set_paper_kind( int $paper_id, string $kind ) {
 	if ( LEXBUNKER_PAPER !== get_post_type( $paper_id ) ) {
-		return new WP_Error( 'lexbunker_no_paper', __( 'That paper is not in the record.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_paper', __( 'That paper is no longer in the record. Reload the page to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	if ( LEXBUNKER_KIND_MAIL === (string) get_post_meta( $paper_id, '_lexbunker_kind', true ) || (int) get_post_meta( $paper_id, '_lexbunker_mail_of', true ) ) {
 		return new WP_Error( 'lexbunker_kind_not_for_mail', __( 'A mail message, or a PDF that came with one, has no kind.', 'lexbunker' ), array( 'status' => 400 ) );

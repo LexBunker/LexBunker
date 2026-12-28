@@ -307,7 +307,7 @@ function lexbunker_route_read( WP_REST_Request $request ) {
 function lexbunker_route_papers( WP_REST_Request $request ) {
 	$case = lexbunker_find_case( (string) $request['case'] );
 	if ( ! $case ) {
-		return new WP_Error( 'lexbunker_no_case', __( 'That case is not on this site.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$words = trim( (string) $request['q'] );
 	$kinds = lexbunker_kinds_asked( (string) $request['paper_kind'] );
@@ -344,7 +344,7 @@ function lexbunker_route_file( WP_REST_Request $request ) {
 	$id   = (int) $request['id'];
 	$path = LEXBUNKER_PAPER === get_post_type( $id ) ? (string) get_post_meta( $id, '_lexbunker_path', true ) : '';
 	if ( '' === $path || 'pdf' !== strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) || ! is_readable( $path ) ) {
-		return new WP_Error( 'lexbunker_no_file', __( 'The file is no longer where it was when the case was read.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_file', __( 'This PDF is no longer where it was when the case was read. Put it back in the case’s folder, or choose “Read this folder again”.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$size = (int) filesize( $path );
 	// The browser keeps its copy and asks again only whether the file changed, so a paper opened twice is sent once.
@@ -451,7 +451,7 @@ function lexbunker_route_folders( WP_REST_Request $request ) {
 	}
 	$path = realpath( $in );
 	if ( ! $path || ! is_dir( $path ) || ! is_readable( $path ) ) {
-		return new WP_Error( 'lexbunker_no_folder', __( 'That folder cannot be opened.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_folder', __( 'WordPress may not open that folder. Choose another one.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$folders = array();
 	foreach ( lexbunker_folder_names( $path ) as $name ) {
