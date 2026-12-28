@@ -1,13 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
-- The accessibility check tests the list kept to one kind in the first case that has kinds, where it failed on a site whose first case is federal.
 - Once an agent has read something, the line about it beside the mark is as wide as what it says while nothing is being read, in every window wide enough to show it, so the case's name has the rest of the bar where some of it lay empty. "Your agent last read less than a minute ago" now reads "Your agent last read just now". The line still keeps one width whatever it says, so the bar does not move as its words change.
 - A message whose attachments Mail has downloaded since but which could not be given them is said as "could not be added" by the update that tried it, and is not tried or said again until Mail has something new of that message.
 - An automatic update that only gave messages the case already held their attachments says so in the status bar, such as "Mail: attachments added to 2 messages", where it said nothing.
 - `wp lexbunker mail <case> --unkeep=<address>` stops keeping an address, as "Stop keeping" in the Mail dialog does. The messages already added stay in the case.
 - The `wp lexbunker mail --update` example in the command's help shows the count of messages completed with attachments Mail downloaded since, as the command prints it.
+- The accessibility check tests the list kept to one kind in the first case that has kinds, where it failed on a site whose first case is federal.
 
 ## 0.5.0
 

@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.5.0
+Stable tag: 0.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -93,6 +93,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.5.1 =
+The case's name has more room once an agent has read, an attachment that cannot be added is said once, and an update that only adds attachments says so.
+
 = 0.5.0 =
 A screen left open picks up new mail and marks it new, attachments Mail downloads later are added, a kept address can start from a day, a Mac can start the site at login, and the screen and its dialogs are finished.
 
@@ -127,6 +130,12 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.5.1 =
+* The case's name in the bar has more room once an agent has read something.
+* An attachment that cannot be added is said once, and tried again only when Mail has something new of its message.
+* An automatic update that only adds attachments says so in the status bar.
+* New: `wp lexbunker mail <case> --unkeep=<address>` stops keeping an address.
 
 = 0.5.0 =
 * New: a screen left open picks up new mail for the kept addresses, counts it on the Mail button and marks each message new until it is opened.
