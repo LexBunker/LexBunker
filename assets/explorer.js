@@ -28,7 +28,7 @@ import { menuButton } from './menu.js';
 import { moved } from './rove.js';
 import { tipText, watchTips } from './tip.js';
 import { voice, speak, speakProgress } from './speak.js';
-import { agentMark, reads, watchReads } from './reads.js';
+import { agentMark, reads, watchReads, setLive } from './reads.js';
 import { question } from './ask.js';
 import { loginItem } from './login-item.js';
 import { kindSaid, kindGiven, kindFilter, kindSetter, shownBy, chosenName } from './kinds.js';
@@ -51,6 +51,8 @@ const LAST_CASE_KEY = 'lexbunker-case';
 const LAST_FOLDER_KEY = 'lexbunker-folder';
 /** Kept as `off` when the reader has turned the "/" key for search off (WCAG 2.1.4). */
 const SLASH_KEY = 'lexbunker-slash';
+/** Kept as `off` when the reader has turned off live updates: the line beside the mark and the count of what is being read then hold still (WCAG 2.2.2). */
+const LIVE_KEY = 'lexbunker-live-reads';
 /** How a date is said aloud: "May 20, 2024". */
 const SPOKEN_DATE = { year: 'numeric', month: 'long', day: 'numeric' };
 /** The frame's title while no paper is in it. */
@@ -137,8 +139,16 @@ const showTip = () => {
 		speak( long );
 	}
 };
-/** Writes the line that says what is being read, says it aloud every so often, and lets the tip back when it empties. */
-const showProgress = ( text ) => {
+/**
+ * Writes the line that says what is being read, says it aloud every so often, and lets the tip back when it empties.
+ * With live updates turned off the count is left out, so the line changes only as a reading begins and ends.
+ *
+ * @param {string} what What is being read, or '' when nothing is.
+ * @param {number} at   How many are read so far.
+ * @param {number} of   How many there are to read; 0 for a count not known yet.
+ */
+const showProgress = ( what, at = 0, of = 0 ) => {
+	const text = ! what ? '' : of && liveOn() ? `${ what }, ${ at.toLocaleString() } of ${ of.toLocaleString() }` : `${ what }…`;
 	reading.textContent = text;
 	speakProgress( text );
 	showTip();
@@ -206,9 +216,22 @@ slashItem.addEventListener( 'click', () => {
 	showSlash();
 	speak( slashOn() ? 'The / key now goes to search.' : 'The / key no longer goes to search.' );
 } );
+// The line beside the mark and the count under the list change on their own, so they can be held still (WCAG 2.2.2). The site's own group: it is about the screen, not the agent.
+const liveItem = el( 'button', { type: 'button', role: 'menuitem' } );
+const liveOn = () => kept( LIVE_KEY ) !== 'off';
+const showLive = () => {
+	liveItem.textContent = liveOn() ? 'Turn off live updates' : 'Turn on live updates';
+};
+showLive();
+liveItem.addEventListener( 'click', () => {
+	keep( LIVE_KEY, liveOn() ? 'off' : 'on' );
+	showLive();
+	setLive( liveOn() );
+	speak( liveOn() ? 'Live updates are on. The line beside the mark says what your agent reads, and the line under the list counts what is being read.' : 'Live updates are off. The line beside the mark and the line under the list hold still; the list of what your agent has read is still beside the mark.' );
+} );
 // Help is the first thing in the site's group, and is in no other place on the screen.
 const helpItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Help…' } );
-menu.append( connectItem, rule(), helpItem, slashItem );
+menu.append( connectItem, rule(), helpItem, slashItem, liveItem );
 // Whether this site starts with the Mac, where it can (assets/login-item.js).
 const startItem = loginItem();
 if ( startItem ) {
@@ -870,7 +893,7 @@ let asking = false;
 const showReading = ( progress ) => {
 	const was = state.reading;
 	state.reading = progress ? progress.paper : 0;
-	showProgress( progress ? `Reading scanned pages, ${ progress.at.toLocaleString() } of ${ progress.of.toLocaleString() }` : '' );
+	showProgress( progress ? 'Reading scanned pages' : '', progress?.at, progress?.of );
 	if ( was && ! progress && ! asking ) {
 		speak( SCANS_READ );
 	}
@@ -967,7 +990,7 @@ const showBatch = async ( batch ) => {
 	if ( batch.case !== state.caseId ) {
 		return;
 	}
-	showProgress( batch.left ? `${ rereading ? READING_AGAIN : 'Reading the folder' }, ${ ( batch.total - batch.left ).toLocaleString() } of ${ batch.total.toLocaleString() }` : '' );
+	showProgress( batch.left ? ( rereading ? READING_AGAIN : 'Reading the folder' ) : '', batch.total - batch.left, batch.total );
 	if ( ! batch.left ) {
 		speak( rereading ? PAPERS_READ_AGAIN : FOLDER_READ );
 	}
@@ -1013,7 +1036,7 @@ const readCase = () => {
 		rereading = waiting.every( ( paper ) => paper.again );
 		// Another case's scanned pages are not read under this case's list.
 		startScans( 0 );
-		showProgress( rereading ? `${ READING_AGAIN }…` : 'Reading the folder…' );
+		showProgress( rereading ? READING_AGAIN : 'Reading the folder' );
 		readCaseFolder( state.caseId );
 	} else {
 		readCaseScans();
@@ -1322,4 +1345,4 @@ window.addEventListener( 'resize', () => {
 
 loadCases( 0 ).catch( listFailed );
 
-watchReads( openRead, () => state.caseId );
+watchReads( openRead, () => state.caseId, liveOn() );

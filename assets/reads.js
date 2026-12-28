@@ -12,9 +12,16 @@
  * The slots' sweep is the one movement the screen has. It is the stylesheet's
  * (explorer.css); here the mark is only told when it is being read and
  * when it is not, and the sweep ends at the end of a pass, with every slot
- * dark, so it never stops half-lit. The screen says "your agent" and names no
- * maker of one: whichever agent the person connected is the one reading. Someone who asked their computer for
+ * dark, so it never stops half-lit. It makes two passes, under five seconds,
+ * and an agent that reads on past them has its slots lit and still. The
+ * screen says "your agent" and names no maker of one: whichever agent the
+ * person connected is the one reading. Someone who asked their computer for
  * less movement sees the slots lit and still.
+ *
+ * The line changes on its own, so the person can turn that off (setLive(),
+ * from the explorer's menu): the site is then not asked, the mark stays
+ * dark, and the line says only "What your agent has read", the way to the
+ * list, which is filled fresh each time it is opened.
  */
 import { api, call } from './rest.js';
 import { el } from './dom.js';
@@ -138,7 +145,7 @@ const doing = ( read ) => ( read.tool === 'document' ? `${ WHO } is reading ${ r
 const darken = () => {
 	clearTimeout( settle );
 	settle = 0;
-	slots.parentNode?.parentNode?.classList.remove( 'is-reading' );
+	slots.parentNode?.parentNode?.classList.remove( 'is-reading', 'is-still' );
 };
 
 slots.addEventListener( 'animationiteration', ( event ) => {
@@ -147,12 +154,36 @@ slots.addEventListener( 'animationiteration', ( event ) => {
 		darken();
 	}
 } );
+// The last pass is made: an agent still reading keeps its slots lit and still, and one that has stopped lets them go dark.
+slots.addEventListener( 'animationend', ( event ) => {
+	if ( event.target !== slots.lastElementChild ) {
+		return;
+	}
+	if ( reading ) {
+		slots.parentNode?.parentNode?.classList.add( 'is-still' );
+	} else {
+		darken();
+	}
+} );
+
+/** What the line says while it is not kept up to date: the way to the list, and nothing that could go stale. */
+const NOT_LIVE = 'What your agent has read';
+/** Whether the line and the mark are kept up to date as the agent reads. */
+let live = true;
 
 /** Lights the mark or lets it go dark, and writes the line beside it, from the newest line the site told of. */
 const show = ( seconds ) => {
 	const holder = slots.parentNode?.parentNode;
-	const now = last !== null && seconds !== null && seconds <= READING_S;
+	const now = live && last !== null && seconds !== null && seconds <= READING_S;
 	if ( ! holder ) {
+		return;
+	}
+	if ( ! live ) {
+		reading = false;
+		darken();
+		line.hidden = false;
+		line.textContent = NOT_LIVE;
+		tipText( line, NOT_LIVE, true );
 		return;
 	}
 	if ( now && ! reading ) {
@@ -162,7 +193,7 @@ const show = ( seconds ) => {
 		// Said once as the agent starts, not for every page it then reads.
 		speak( `${ WHO } is reading.` );
 	} else if ( ! now && reading ) {
-		if ( lessMotion() ) {
+		if ( lessMotion() || holder.classList.contains( 'is-still' ) ) {
 			darken();
 		} else {
 			settle = setTimeout( darken, SETTLE_MS );
@@ -184,13 +215,17 @@ const pause = () => ( Date.now() - stirred < IDLE_AFTER_MS ? ASK_MS : ASK_IDLE_M
 /** Asks the site for the newest line, shows it, and asks again after a pause. A page that cannot be seen does not ask. */
 const askAgain = async () => {
 	clearTimeout( timer );
-	if ( document.hidden ) {
+	if ( document.hidden || ! live ) {
 		return;
 	}
 	try {
 		const told = await call( '/reads' );
 		if ( told.last && ( ! last || told.last.id !== last.id ) ) {
 			stirred = Date.now();
+		}
+		// Turned off while the site was being asked: what it told is not shown.
+		if ( ! live ) {
+			return;
 		}
 		last = told.last;
 		show( told.ago );
@@ -305,12 +340,29 @@ export const showReads = async () => {
 line.addEventListener( 'click', showReads );
 
 /**
+ * Keeps the line and the mark up to date as the agent reads, or stops.
+ *
+ * @param {boolean} on Whether they are kept up to date.
+ */
+export const setLive = ( on ) => {
+	live = on;
+	if ( on ) {
+		line.hidden = last === null;
+		askAgain();
+	} else {
+		clearTimeout( timer );
+		show( null );
+	}
+};
+
+/**
  * Starts watching for what an agent reads.
  *
  * @param {Function} open    What opens a line that is one page of one paper, given the line.
  * @param {Function} current What says which case is open, by its id.
+ * @param {boolean}  on      Whether the line and the mark are kept up to date (setLive()).
  */
-export const watchReads = ( open, current ) => {
+export const watchReads = ( open, current, on = true ) => {
 	openRead = open;
 	openCase = current;
 	const stir = () => {
@@ -323,5 +375,5 @@ export const watchReads = ( open, current ) => {
 		stir();
 		askAgain();
 	} );
-	askAgain();
+	setLive( on );
 };

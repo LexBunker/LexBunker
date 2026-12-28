@@ -96,6 +96,8 @@ body {
 	/* An agent reading: the lit slots' red, how long one pass of them takes, and the width of the line beside the mark, which holds the longest thing it says while nothing is being read ("Your agent last read 48 minutes ago"). */
 	--lexbunker-agent: #9a2f29;
 	--lexbunker-sweep: 1.8s;
+	/* How many passes the sweep makes before the slots hold lit and still: two passes are under the five seconds after which movement must be able to stop (WCAG 2.2.2). */
+	--lexbunker-sweep-passes: 2;
 	--lexbunker-agent-line: 28ch;
 	--lexbunker-glyph-size: 14px;
 	/* The tip's room: the window's edge it keeps off, and the widest it grows. */
@@ -1975,9 +1977,9 @@ body {
 	opacity: 0;
 }
 
-/* The one movement on the screen: a pass lights the slots left to right, holds them, and lets them go dark together, so a pass ends as it began and the sweep can stop there. It eases out hard, as a lamp comes on. */
+/* The one movement on the screen: a pass lights the slots left to right, holds them, and lets them go dark together, so a pass ends as it began and the sweep can stop there. It eases out hard, as a lamp comes on. It makes a few passes and no more: an agent still reading then has its slots lit and still (assets/reads.js). */
 .lexbunker-agent.is-reading .lexbunker-slot {
-	animation: var(--lexbunker-sweep) cubic-bezier(0.16, 1, 0.3, 1) infinite;
+	animation: var(--lexbunker-sweep) cubic-bezier(0.16, 1, 0.3, 1) var(--lexbunker-sweep-passes);
 }
 
 .lexbunker-agent.is-reading .lexbunker-slot.is-1 {
@@ -2008,6 +2010,12 @@ body {
 	0%, 24% { opacity: 0; }
 	36%, 62% { opacity: 1; }
 	80%, 100% { opacity: 0; }
+}
+
+/* The sweep's passes are made: the slots stay lit and still while the agent reads on. */
+.lexbunker-agent.is-reading.is-still .lexbunker-slot {
+	animation: none;
+	opacity: 1;
 }
 
 /* Asked for less movement: the slots are lit and still while the agent reads, so what is happening still shows. */
