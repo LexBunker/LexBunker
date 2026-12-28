@@ -2488,9 +2488,21 @@ body {
 		outline-color: Highlight;
 	}
 
+	/* The chosen row in the system's highlight, every word in it in the highlight's own text colour and a found word changed over, drawn as set here: the browser's plate behind text would be the page's ground, under words in the highlight's text colour. */
 	.lexbunker-row.is-chosen {
 		background: Highlight;
+		box-shadow: inset var(--lexbunker-mark-width) 0 0 HighlightText;
 		color: HighlightText;
+		forced-color-adjust: none;
+	}
+
+	.lexbunker-row.is-chosen * {
+		color: inherit;
+	}
+
+	.lexbunker-row.is-chosen mark {
+		background: HighlightText;
+		color: Highlight;
 	}
 
 	.lexbunker-mark {
