@@ -21,6 +21,7 @@ import { readFolder, stopReading } from './folder.js';
 import { words, openWords, closeWords, finishWords, wordsOpen } from './words.js';
 import { connect, showConnect } from './connect.js';
 import { help, showHelp, versionLine } from './help.js';
+import { readOn, showText, textDialog } from './text-control.js';
 import { watchMail } from './mail-watch.js';
 import { noteNew, isNew, clearNew, countNew } from './mail-new.js';
 import { mail, showMail, updateKept, message, showMessage, hideMessage } from './mail.js';
@@ -236,7 +237,9 @@ liveItem.addEventListener( 'click', () => {
 } );
 // Help is the first thing in the site's group, and is in no other place on the screen.
 const helpItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Help…' } );
-menu.append( connectItem, rule(), helpItem, slashItem, liveItem );
+// How the text is shown, from anywhere on the screen: the words pane's Text button offers the same choice beside the words.
+const textItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Text and colours…' } );
+menu.append( connectItem, rule(), helpItem, textItem, slashItem, liveItem );
 // Whether this site starts with the Mac, where it can (assets/login-item.js).
 const startItem = loginItem();
 if ( startItem ) {
@@ -410,13 +413,14 @@ root.append(
 	mail,
 	reads,
 	help,
+	textDialog,
 	question
 );
 
 watchTips( root );
 
 /** A dialog is open: the keys are its own, not the list's. */
-const dialogOpen = () => chooser.open || connect.open || mail.open || reads.open || help.open || question.open;
+const dialogOpen = () => chooser.open || connect.open || mail.open || reads.open || help.open || textDialog.open || question.open;
 
 /* ---- Drawing ---- */
 
@@ -1270,6 +1274,7 @@ firstButton.addEventListener( 'click', showChooser );
 
 connectItem.addEventListener( 'click', showConnect );
 helpItem.addEventListener( 'click', showHelp );
+textItem.addEventListener( 'click', showText );
 
 // The messages added, and the PDFs that came with them, take their places in the list of the case they were added to.
 mailButton.addEventListener( 'click', () => {
@@ -1414,15 +1419,17 @@ rereadItem.addEventListener( 'click', async () => {
 	}
 } );
 
-// A narrow window gives a paper's row two lines (explorer.css): when the window's width changes the height of a row, the list is laid out again at it, with the chosen row in view.
-window.addEventListener( 'resize', () => {
+// A narrow window gives a paper's row two lines (explorer.css), and the reader's text size makes every row taller or shorter: when either changes the height of a row, the list is laid out again at it, with the chosen row in view.
+const relayRows = () => {
 	if ( state.rows.length && tokenPx( state.query ? HIT_HEIGHT : ROW_HEIGHT ) !== rowsTall ) {
 		drawRows();
 		if ( state.chosen >= 0 ) {
 			rows.reveal( state.chosen );
 		}
 	}
-} );
+};
+window.addEventListener( 'resize', relayRows );
+readOn( root, relayRows );
 
 loadCases( 0 ).catch( listFailed );
 

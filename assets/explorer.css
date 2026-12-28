@@ -41,9 +41,11 @@ body {
 	--lexbunker-status-words-min: 16rem;
 	--lexbunker-step-size: var(--lexbunker-target);
 	--lexbunker-words-leading: 1.6;
-	/* The words pane's text size and line length: the reader's choice sets them on the pane (assets/text-control.js). */
-	--lexbunker-words-scale: 1;
-	--lexbunker-words-measure: 72ch;
+	/* The size of the text that is read (the words, the found passages, the list's rows, a message and Help) and the length of its running lines: the reader's choice sets them on .lexbunker (assets/text-control.js). */
+	--lexbunker-reading-scale: 1;
+	--lexbunker-reading-measure: 72ch;
+	/* The room between two paragraphs, three quarters of a line: a paragraph's first line is then 1.75 lines below the last line of the one before, more than the 1.5 times the line spacing WCAG 1.4.8 asks. */
+	--lexbunker-paragraph-gap: 0.75lh;
 	--lexbunker-text-value-width: 14ch;
 	--lexbunker-unread-width: 8ch;
 	--lexbunker-text: 0.875rem;
@@ -122,13 +124,6 @@ body {
 	--lexbunker-on-accent: #fff;
 	--lexbunker-flag: #6b4700;
 	--lexbunker-mark: #fff2b3;
-	/* The colours a reader may choose for the words (assets/text-control.js), each ground with its ink at 7:1 or more (bin/contrast.mjs). They are the reader's choice, so they stay the same in the dark theme. */
-	--lexbunker-cream: #f7f0dc;
-	--lexbunker-on-cream: #2b2418;
-	--lexbunker-dusk: #1e1e1e;
-	--lexbunker-on-dusk: #e8e4dc;
-	--lexbunker-black: #000;
-	--lexbunker-on-black: #ffeb3b;
 
 	display: grid;
 	/* One column that may be narrower than its widest child wants, so the bar shrinks instead of pushing the page wide. */
@@ -164,6 +159,86 @@ body {
 		--lexbunker-agent: #f0948d;
 		--lexbunker-shadow: 0 4px 16px rgb(0 0 0 / 50%);
 	}
+}
+
+/*
+ * A reader's own colours (Text and colours…, assets/text-control.js), for the
+ * whole screen in either theme. Each sets every colour the two themes set, so
+ * nothing of the theme shows through: text on each ground it is set on at 7:1
+ * or more, and edges and the focus ring at 3:1 or more (bin/contrast.mjs reads
+ * each block as a theme of its own). The court's PDF is drawn by the
+ * browser's own viewer and keeps its colours.
+ */
+/* Dark on cream. */
+.lexbunker[data-colours="cream"] {
+	--lexbunker-page: #ece2c6;
+	--lexbunker-surface: #f7f0dc;
+	--lexbunker-ink: #2b2418;
+	--lexbunker-quiet: #4a3e29;
+	--lexbunker-line: #7a6d55;
+	--lexbunker-rule: #ddd0ad;
+	--lexbunker-chosen: #e4d5ac;
+	--lexbunker-hover: #efe5c8;
+	--lexbunker-pressed: #e0d1a6;
+	--lexbunker-accent: #0a4a7d;
+	--lexbunker-accent-strong: #073656;
+	--lexbunker-veil: rgb(43 36 24 / 35%);
+	--lexbunker-on-accent: #f7f0dc;
+	--lexbunker-flag: #553700;
+	--lexbunker-mark: #f2cf6b;
+	--lexbunker-agent: #8f2a24;
+	--lexbunker-shadow: 0 4px 16px rgb(43 36 24 / 16%);
+	color-scheme: light;
+}
+
+/* Light on dark. */
+.lexbunker[data-colours="dusk"] {
+	--lexbunker-page: #161616;
+	--lexbunker-surface: #1e1e1e;
+	--lexbunker-ink: #e8e4dc;
+	--lexbunker-quiet: #d2cdc4;
+	--lexbunker-line: #8f8a82;
+	--lexbunker-rule: #383838;
+	--lexbunker-chosen: #3b3731;
+	--lexbunker-hover: #2a2a2a;
+	--lexbunker-pressed: #45413a;
+	--lexbunker-accent: #e9c98d;
+	--lexbunker-accent-strong: #f4dfb6;
+	--lexbunker-veil: rgb(0 0 0 / 55%);
+	--lexbunker-on-accent: #1e1e1e;
+	--lexbunker-flag: #f2c94c;
+	--lexbunker-mark: #574400;
+	--lexbunker-agent: #f0948d;
+	--lexbunker-shadow: 0 4px 16px rgb(0 0 0 / 50%);
+	color-scheme: dark;
+}
+
+/* Yellow on black. */
+.lexbunker[data-colours="black"] {
+	--lexbunker-page: #000;
+	--lexbunker-surface: #000;
+	--lexbunker-ink: #ffeb3b;
+	--lexbunker-quiet: #ffeb3b;
+	--lexbunker-line: #ffeb3b;
+	--lexbunker-rule: #4d4700;
+	--lexbunker-chosen: #3d3800;
+	--lexbunker-hover: #1f1c00;
+	--lexbunker-pressed: #4d4700;
+	--lexbunker-accent: #ffeb3b;
+	--lexbunker-accent-strong: #fff59d;
+	--lexbunker-veil: rgb(0 0 0 / 70%);
+	--lexbunker-on-accent: #000;
+	--lexbunker-flag: #ffeb3b;
+	--lexbunker-mark: #0b3d91;
+	--lexbunker-agent: #ff9e80;
+	--lexbunker-shadow: none;
+	color-scheme: dark;
+}
+
+/* A selection in a reader's colours is the ink and the ground changed over, which stands out as the text does. */
+.lexbunker[data-colours] ::selection {
+	background: var(--lexbunker-ink);
+	color: var(--lexbunker-surface);
 }
 
 .lexbunker *,
@@ -571,6 +646,8 @@ body {
 .lexbunker-list {
 	overflow-y: auto;
 	scrollbar-gutter: stable;
+	/* The rows' text at the reader's size. Their heights are in em, so they grow with it, and the list measures them in itself (tokenPx() in explorer.js). */
+	font-size: calc(1em * var(--lexbunker-reading-scale));
 }
 
 /* As tall as every row together, which gives the scrollbar its true length; the rows in the page sit inside it, moved down to their place. */
@@ -650,6 +727,13 @@ body {
 	gap: var(--lexbunker-gap);
 	padding: var(--lexbunker-gap);
 	border-bottom: 1px solid var(--lexbunker-rule);
+}
+
+/* The same choices in "Text and colours…", between what the dialog says and Close. */
+.lexbunker-text-choices {
+	display: grid;
+	gap: var(--lexbunker-gap);
+	margin-bottom: var(--lexbunker-gap);
 }
 
 .lexbunker-words > .lexbunker-words-box {
@@ -747,47 +831,16 @@ body {
 	width: 100%;
 	height: 100%;
 	/* The box is as wide as the pane, so its scrollbar is at the pane's edge; room on the right keeps a line to the length chosen. */
-	padding: var(--lexbunker-gap) max(var(--lexbunker-gap), calc(100% - var(--lexbunker-words-measure) + var(--lexbunker-gap))) var(--lexbunker-gap) var(--lexbunker-gap);
+	padding: var(--lexbunker-gap) max(var(--lexbunker-gap), calc(100% - var(--lexbunker-reading-measure) + var(--lexbunker-gap))) var(--lexbunker-gap) var(--lexbunker-gap);
 	border: 0;
 	background: none;
 	color: inherit;
 	font: inherit;
-	font-size: calc(1em * var(--lexbunker-words-scale));
+	font-size: calc(1em * var(--lexbunker-reading-scale));
 	line-height: var(--lexbunker-words-leading);
 	resize: none;
 	overflow-y: auto;
 	scrollbar-gutter: stable;
-}
-
-/* The colours a reader chose for the words: the box takes the ground and the ink, and its ring and a selection in it are drawn in the ink, which stands out from the ground as the text does. */
-.lexbunker-words[data-colours="cream"] {
-	--lexbunker-words-ground: var(--lexbunker-cream);
-	--lexbunker-words-ink: var(--lexbunker-on-cream);
-	--lexbunker-words-scheme: light;
-}
-
-.lexbunker-words[data-colours="dusk"] {
-	--lexbunker-words-ground: var(--lexbunker-dusk);
-	--lexbunker-words-ink: var(--lexbunker-on-dusk);
-	--lexbunker-words-scheme: dark;
-}
-
-.lexbunker-words[data-colours="black"] {
-	--lexbunker-words-ground: var(--lexbunker-black);
-	--lexbunker-words-ink: var(--lexbunker-on-black);
-	--lexbunker-words-scheme: dark;
-}
-
-.lexbunker-words[data-colours] > .lexbunker-words-box {
-	--lexbunker-accent: var(--lexbunker-words-ink);
-	background: var(--lexbunker-words-ground);
-	color: var(--lexbunker-words-ink);
-	color-scheme: var(--lexbunker-words-scheme);
-}
-
-.lexbunker-words[data-colours] > .lexbunker-words-box::selection {
-	background: var(--lexbunker-words-ink);
-	color: var(--lexbunker-words-ground);
 }
 
 /* The box is the whole pane, so its ring is drawn inside it. */
@@ -953,9 +1006,11 @@ body {
 	color: var(--lexbunker-quiet);
 }
 
-/* As many lines of the passage as the row has room for, and no more. */
+/* As many lines of the passage as the row has room for, and no more, leaded and as long as running text is. */
 .lexbunker-passage {
 	display: -webkit-box;
+	max-width: var(--lexbunker-reading-measure);
+	line-height: var(--lexbunker-prose-leading);
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: var(--lexbunker-passage-lines);
 	line-clamp: var(--lexbunker-passage-lines);
@@ -1327,11 +1382,12 @@ body {
 	font-size: var(--lexbunker-heading);
 }
 
-/* The message's words as it wrote them, lines kept, in the page's own type and no wider than a line reads well. */
+/* The message's words as it wrote them, lines kept, in the page's own type at the reader's size and line length. */
 .lexbunker-message-text {
-	max-width: 80ch;
+	max-width: var(--lexbunker-reading-measure);
 	margin: 0;
 	font: inherit;
+	font-size: calc(1em * var(--lexbunker-reading-scale));
 	line-height: var(--lexbunker-words-leading);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
@@ -2171,6 +2227,7 @@ body {
 	border-radius: var(--lexbunker-radius);
 	overflow-y: auto;
 	scrollbar-gutter: stable;
+	font-size: calc(1em * var(--lexbunker-reading-scale));
 	line-height: var(--lexbunker-prose-leading);
 	/* A long word in a narrow window at large text breaks where it must, as a dialog's heading does. */
 	overflow-wrap: anywhere;
@@ -2178,7 +2235,13 @@ body {
 
 .lexbunker-help-box h3 {
 	margin: calc(2 * var(--lexbunker-gap)) 0 var(--lexbunker-nudge);
-	font-size: var(--lexbunker-large);
+	font-size: calc(var(--lexbunker-large) * var(--lexbunker-reading-scale));
+}
+
+/* Each paragraph at the reader's line length, set off from the next as WCAG 1.4.8 asks. */
+.lexbunker-help-box p {
+	max-width: var(--lexbunker-reading-measure);
+	margin: 0 0 var(--lexbunker-paragraph-gap);
 }
 
 .lexbunker-help-box h3:first-child {
@@ -2189,14 +2252,14 @@ body {
 	margin: 0;
 }
 
-/* A word, then what it means under it, at the measure of the dialog's other text. */
+/* A word, then what it means under it, at the measure of the dialog's other text: each pair is a paragraph, apart from the next as the paragraphs are. */
 .lexbunker-help-list dt {
-	margin-top: var(--lexbunker-gap);
+	margin-top: var(--lexbunker-paragraph-gap);
 	font-weight: 600;
 }
 
 .lexbunker-help-list dd {
-	max-width: var(--lexbunker-measure);
+	max-width: var(--lexbunker-reading-measure);
 	margin: 0;
 }
 

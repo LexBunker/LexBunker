@@ -36,6 +36,8 @@ const SETTLE_MS = 400;
 /** Longer than the pause before a tip shows. */
 const TIP_WAIT = 700;
 const NARROW = { width: 320, height: 568 };
+/** The most presses of "Larger text" there can be, from the first size to the last. */
+const MAX_TEXT_STEPS = 8;
 /** The most Tab presses a walk may take before the screen is called a trap: far more than the screen has controls. */
 const MAX_TABS = 80;
 /** Presses of Tab inside an open dialog to prove focus stays in it. */
@@ -485,11 +487,78 @@ try {
 	}
 	await fresh();
 
+	// --- a reader's colours (Text and colours…), over the list, the found passages, Help and a message, judged as drawn (1.4.6 and 1.4.8) ---
+	{
+		const ground = () => page.$eval( '.lexbunker-browse', ( pane ) => getComputedStyle( pane ).backgroundColor );
+		const theme = await ground();
+		const choose = async ( at ) => {
+			await openItem( 'Text and colours…' );
+			await page.select( '#lexbunker-text-colours-dialog', String( at ) );
+			await press( 'Escape' );
+			await wait( SETTLE_MS );
+		};
+		const searchFor = async ( words ) => {
+			await page.evaluate( ( typed ) => {
+				const box = document.querySelector( '.lexbunker-search' );
+				box.value = typed;
+				box.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+			}, words );
+			await wait( SETTLE_MS * 3 );
+		};
+		const names = await page.$$eval( '#lexbunker-text-colours-dialog option', ( options ) => options.map( ( option ) => option.textContent ) );
+		const faults = [];
+		const unchanged = [];
+		for ( const [ at, name ] of names.entries() ) {
+			if ( ! at ) {
+				continue;
+			}
+			await choose( at );
+			if ( ( await ground() ) === theme ) {
+				unchanged.push( name );
+			}
+			const found = [ [ 'the list', await axeFinds( page ) ] ];
+			await searchFor( 'court' );
+			await page.evaluate( () => document.querySelector( '.lexbunker-hit' )?.click() );
+			await wait( SETTLE_MS );
+			found.push( [ 'pages found, one chosen', await axeFinds( page ) ] );
+			await searchFor( '' );
+			await openItem( 'Help…' );
+			found.push( [ 'Help', await axeFinds( page ) ] );
+			await press( 'Escape' );
+			await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-row.is-mail' ) ][ 0 ]?.click() );
+			await wait( SETTLE_MS );
+			if ( await page.$( '.lexbunker-message:not([hidden])' ) ) {
+				found.push( [ 'a message', await axeFinds( page ) ] );
+			}
+			faults.push( ...found.filter( ( [ , got ] ) => got ).map( ( [ where, got ] ) => `${ name }, ${ where }: ${ got }` ) );
+		}
+		await choose( 0 );
+		report( `axe: the list, pages found, Help and a message in each of the ${ names.length - 1 } reader's colours`, names.length < 2 ? 'Text and colours… offers no colours' : faults.join( '; ' ) );
+		report( "1.4.8: the list takes each of the reader's colours", unchanged.length ? `the list kept the theme's ground in ${ unchanged.join( ', ' ) }` : '' );
+	}
+
+	// --- 1.4.8: Help's paragraphs are set apart by half a line or more, so a paragraph's first line is 1.5 lines or more below the last line of the one before ---
+	await openItem( 'Help…' );
+	{
+		const close = await page.evaluate( () => {
+			const blocks = [ ...document.querySelectorAll( '.lexbunker-help-box p, .lexbunker-help-box dt' ) ];
+			return blocks.slice( 1 ).map( ( block, at ) => {
+				const before = blocks[ at ].tagName === 'DT' ? blocks[ at ].nextElementSibling : blocks[ at ];
+				const apart = block.getBoundingClientRect().top - before.getBoundingClientRect().bottom;
+				const line = parseFloat( getComputedStyle( block ).lineHeight );
+				return apart >= 0 && apart < line / 2 - 0.5 ? `"${ block.textContent.slice( 0, 20 ) }" is ${ Math.round( apart ) }px under the paragraph before, of a ${ Math.round( line ) }px line` : '';
+			} ).filter( Boolean );
+		} );
+		report( "1.4.8: Help's paragraphs are half a line or more apart", close.slice( 0, 3 ).join( '; ' ) );
+	}
+	await press( 'Escape' );
+
 	// --- each dialog by keyboard: opens with focus inside, keeps it there, closes with Escape and gives focus back ---
 	for ( const [ label, words ] of [
 		[ 'the folder chooser', 'Add a case' ],
 		[ 'the Connect dialog', 'Connect an agent' ],
 		[ 'the Help dialog', 'Help…' ],
+		[ 'the Text and colours dialog', 'Text and colours…' ],
 	] ) {
 		await openItem( words );
 		const opened = await dialogOpen();
@@ -581,7 +650,7 @@ try {
 		await page.click( '.lexbunker-text-panel button[aria-label="Larger text"]' );
 		await page.click( '.lexbunker-text-panel button[aria-label="Shorter lines"]' );
 		await page.select( '#lexbunker-text-colours', '1' );
-		const size = () => page.$eval( '.lexbunker-words', ( pane ) => `${ pane.style.getPropertyValue( '--lexbunker-words-scale' ) } ${ pane.style.getPropertyValue( '--lexbunker-words-measure' ) } ${ pane.dataset.colours || '' }` );
+		const size = () => page.$eval( '#lexbunker', ( root ) => `${ root.style.getPropertyValue( '--lexbunker-reading-scale' ) } ${ root.style.getPropertyValue( '--lexbunker-reading-measure' ) } ${ root.dataset.colours || '' }` );
 		const chosen = await size();
 		await page.setViewport( NARROW );
 		await wait( SETTLE_MS );
@@ -590,6 +659,14 @@ try {
 			return box.left >= 0 && box.right <= document.documentElement.clientWidth;
 		} );
 		report( 'text: the Text control stays inside the window at 320px', edge ? '' : 'it runs past the window' );
+		// At the largest size the rows, the words and the bar still fit the window: nothing scrolls sideways.
+		for ( let step = 0; step < MAX_TEXT_STEPS && ! ( await page.$eval( '.lexbunker-text-panel button[aria-label="Larger text"]', ( button ) => button.disabled ) ); step++ ) {
+			await page.click( '.lexbunker-text-panel button[aria-label="Larger text"]' );
+		}
+		await wait( SETTLE_MS );
+		const sideways = await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth );
+		report( 'text: at the largest text size nothing scrolls sideways at 320px', sideways <= 1 ? '' : `the page is ${ sideways }px too wide` );
+		await page.click( '.lexbunker-text-panel button[aria-label="Smaller text"]' );
 		await page.setViewport( VIEWPORT );
 		await fresh();
 		await openWords();

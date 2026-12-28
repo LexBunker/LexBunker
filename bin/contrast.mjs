@@ -2,8 +2,10 @@
 /**
  * The stylesheet's colour tokens against WCAG 2.2 Level AAA: text on its
  * ground at 7:1 (WCAG 1.4.6), and the edges of controls, the focus ring and
- * the accent as a user-interface part at 3:1 (WCAG 1.4.11). Run on its own it
- * prints every pair; bin/scorecard.mjs calls contrastFailures().
+ * the accent as a user-interface part at 3:1 (WCAG 1.4.11), in the light and
+ * the dark theme and in each of the colours a reader may choose (Text and
+ * colours…, WCAG 1.4.8). Run on its own it prints every pair;
+ * bin/scorecard.mjs calls contrastFailures().
  */
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -21,10 +23,6 @@ export const TEXT_PAIRS = {
 	flag: [ 'surface', 'hover', 'chosen' ],
 	accent: [ 'surface', 'page' ],
 	'on-accent': [ 'accent', 'accent-strong' ],
-	// The colours a reader may choose for the words pane; the box's ring is drawn in the ink, so it passes as the text does.
-	'on-cream': [ 'cream' ],
-	'on-dusk': [ 'dusk' ],
-	'on-black': [ 'black' ],
 };
 
 /**
@@ -56,12 +54,22 @@ export const ratio = ( a, b ) => {
 	return ( lighter + 0.05 ) / ( darker + 0.05 );
 };
 
-/** The light and the dark theme's hex tokens, read from the stylesheet. */
+/** A reader's colours: the rule that sets each, named in its selector. */
+const PALETTE = /\.lexbunker\[data-colours="([\w-]+)"\]\s*\{([^}]*)\}/g;
+
+/**
+ * The hex tokens of the light and the dark theme, and of each of a reader's
+ * colours, read from the stylesheet. A reader's colours are whole themes, so
+ * each is read on its own, over nothing: a colour a pair needs that a palette
+ * does not set is named by check().
+ */
 export const themes = ( sheet = readFileSync( sheetPath, 'utf8' ) ) => {
 	const dark = sheet.indexOf( '@media (prefers-color-scheme: dark)' );
+	const darkEnd = sheet.indexOf( '\n}\n', dark );
 	const tokens = ( css ) => Object.fromEntries( [ ...css.matchAll( /--lexbunker-([\w-]+):\s*(#[0-9a-f]{3,6})\s*;/gi ) ].map( ( [ , name, colour ] ) => [ name, colour ] ) );
 	const light = tokens( sheet.slice( 0, dark ) );
-	return { light, dark: { ...light, ...tokens( sheet.slice( dark, sheet.indexOf( '\n}\n', dark ) ) ) } };
+	const palettes = Object.fromEntries( [ ...sheet.slice( darkEnd ).matchAll( PALETTE ) ].map( ( [ , name, body ] ) => [ name, tokens( body ) ] ) );
+	return { light, dark: { ...light, ...tokens( sheet.slice( dark, darkEnd ) ) }, ...palettes };
 };
 
 /**

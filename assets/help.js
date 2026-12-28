@@ -17,6 +17,7 @@ import { TERMS } from './terms.js';
 const WAYS = [
 	[ 'Read a paper', 'Choose it in the list. The up and down arrow keys move through the list, and the paper you choose opens to read.' ],
 	[ 'Find words', 'Type them in the search box. Every page that uses them is listed with its citation. Choose one to open the paper at that page. The / key goes to the search box, and More can turn that key off.' ],
+	[ 'Change how text is shown', 'Open More and choose “Text and colours…”. It makes the text larger and its lines shorter, and can show the screen dark on cream, light on dark or yellow on black. The choice is kept in this browser. The PDFs keep their own colours.' ],
 	api.canWrite && [ 'Check a scanned page', 'Open a paper that was read by OCR and choose “Check the words” under it. The words OCR read are shown beside each page, to correct where they are wrong.' ],
 	api.canImport && [ 'Add a case', 'Open More and choose “Add a case…”, then open the folder that holds the case’s PDFs. The files stay where they are.' ],
 	api.canImport && [ 'Add new papers', 'Save the new PDFs into the case’s folder, then open More and choose “Read this folder again”.' ],

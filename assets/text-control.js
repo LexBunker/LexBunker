@@ -1,29 +1,36 @@
 /**
- * The words pane's reading control: how large the words are, how wide a
- * line runs and the colours they are shown in, for a reader who needs more
- * than the browser's own settings give (WCAG 1.4.8). The choice is kept in
- * the browser and applies to the pane only; the court's PDF is shown by the
- * browser's own viewer.
+ * How the text is shown, for a reader who needs more than the browser's own
+ * settings give (WCAG 1.4.8): how large the text that is read is, how long
+ * its running lines are, and the colours of the whole screen. The choice is
+ * kept in the browser and set on the screen's root, where assets/explorer.css
+ * takes it up in the words, the list's rows and found passages, a message and
+ * Help. The court's PDF is shown by the browser's own viewer, which keeps its
+ * colours.
+ *
+ * One choice, offered in two places: the words pane's Text button opens it in
+ * the pane, beside the words it changes, and "Text and colours…" in the More
+ * menu opens it as a dialog from anywhere on the screen.
  */
 import { el } from './dom.js';
 import { speak } from './speak.js';
 
-/** The sizes of the words, as a multiple of the page's text. The first is the one a reader starts with. */
+/** The sizes of the text, as a multiple of the page's text. The first is the one a reader starts with. */
 const SIZES = [ 1, 1.25, 1.5, 2, 2.5 ];
-/** The widths of a line of the words, in characters, none past the 80 that WCAG 1.4.8 allows. The first is the one a reader starts with. */
+/** The lengths of a running line, in characters, none past the 80 that WCAG 1.4.8 allows. The first is the one a reader starts with. */
 const WIDTHS = [ 72, 60, 48, 36 ];
-/** The colours the words may be shown in: a name the stylesheet knows (assets/explorer.css, each pair at 7:1 or more), and what the choice is called. The first is the screen's own. */
+/** The colours the screen may be shown in: a name the stylesheet knows (assets/explorer.css, every pair checked by bin/contrast.mjs), and what the choice is called. The first is the theme's own. */
 const COLOURS = [
 	[ '', 'Default' ],
 	[ 'cream', 'Dark on cream' ],
 	[ 'dusk', 'Light on dark' ],
 	[ 'black', 'Yellow on black' ],
 ];
+// The keys are those the words pane kept the choice under, so a choice made there before is kept.
 const SIZE_KEY = 'lexbunker-words-size';
 const COLOUR_KEY = 'lexbunker-words-colours';
 const WIDTH_KEY = 'lexbunker-words-width';
-const SCALE_VAR = '--lexbunker-words-scale';
-const MEASURE_VAR = '--lexbunker-words-measure';
+const SCALE_VAR = '--lexbunker-reading-scale';
+const MEASURE_VAR = '--lexbunker-reading-measure';
 
 const recall = ( key, count ) => {
 	try {
@@ -39,22 +46,74 @@ const remember = ( key, at ) => {
 	} catch ( e ) {}
 };
 
+/** The choice, one for the whole screen. */
+const chosen = {
+	size: recall( SIZE_KEY, SIZES.length ),
+	width: recall( WIDTH_KEY, WIDTHS.length ),
+	colours: recall( COLOUR_KEY, COLOURS.length ),
+};
+const sizeSaid = () => `${ Math.round( SIZES[ chosen.size ] * 100 ) }%`;
+const widthSaid = () => `${ WIDTHS[ chosen.width ] } characters`;
+
+/** Where the choice is set (readOn()), and what is told when it changes. */
+let root = null;
+let told = () => {};
+/** Each control's way of showing the choice as it now is. */
+const views = new Set();
+
+/** Sets the choice on the screen, shows it in every control, and tells the screen. */
+const paint = () => {
+	if ( root ) {
+		root.style.setProperty( SCALE_VAR, String( SIZES[ chosen.size ] ) );
+		root.style.setProperty( MEASURE_VAR, `${ WIDTHS[ chosen.width ] }ch` );
+		if ( COLOURS[ chosen.colours ][ 0 ] ) {
+			root.dataset.colours = COLOURS[ chosen.colours ][ 0 ];
+		} else {
+			delete root.dataset.colours;
+		}
+	}
+	views.forEach( ( show ) => show() );
+	told();
+};
+
 /**
- * Makes the control for a box of words.
+ * Sets the choice on the screen's root, now and on every change.
  *
- * @param {HTMLElement} pane The pane the words are in; the choices are set on it.
- * @return {{button: HTMLElement, panel: HTMLElement}} The button that opens the control, for the pane's head, and the control, for the pane.
+ * @param {HTMLElement} node    The screen's root.
+ * @param {Function}    changed Called after each change, once it is drawn: the list measures its rows again.
  */
-export function textControl( pane ) {
-	let size = recall( SIZE_KEY, SIZES.length );
-	let width = recall( WIDTH_KEY, WIDTHS.length );
-	let colours = recall( COLOUR_KEY, COLOURS.length );
-	const button = el( 'button', { className: 'lexbunker-button lexbunker-text-open', type: 'button', textContent: 'Text', ariaExpanded: 'false' } );
-	button.setAttribute( 'aria-controls', 'lexbunker-text-panel' );
+export function readOn( node, changed ) {
+	root = node;
+	told = changed;
+	paint();
+}
+
+/** Moves a choice a step, up being larger text or longer lines. Sizes grow along their list and widths shrink along theirs. */
+const change = ( which, by ) => {
+	if ( which === 'size' ) {
+		chosen.size = Math.min( SIZES.length - 1, Math.max( 0, chosen.size + by ) );
+		remember( SIZE_KEY, chosen.size );
+	} else {
+		chosen.width = Math.min( WIDTHS.length - 1, Math.max( 0, chosen.width - by ) );
+		remember( WIDTH_KEY, chosen.width );
+	}
+	paint();
+	speak( which === 'size' ? sizeSaid() : widthSaid() );
+};
+
+/**
+ * The three choices, as rows: text size and line length, each with what it
+ * is now and two buttons, and the colours.
+ *
+ * @param {string} colourId The colours' select's id, for its label.
+ * @param {Object} props    The group's own properties.
+ * @return {HTMLElement} The group.
+ */
+const choices = ( colourId, props ) => {
 	const sizeName = el( 'span', { className: 'lexbunker-text-value' } );
 	const widthName = el( 'span', { className: 'lexbunker-text-value' } );
 	const step = ( label, text, onclick ) => el( 'button', { className: 'lexbunker-step', type: 'button', textContent: text, ariaLabel: label, onclick } );
-	/** One choice: what it is called and what it is now, which go one under the other where the pane is narrow, then the two buttons that change it. */
+	/** One choice: what it is called and what it is now, which go one under the other where the room is narrow, then the two buttons that change it. */
 	const row = ( name, value, less, more ) => el( 'div', { className: 'lexbunker-text-row' }, [
 		el( 'span', { className: 'lexbunker-text-name' }, [ el( 'span', { textContent: name } ), value ] ),
 		el( 'span', { className: 'lexbunker-steps' }, [ less, more ] ),
@@ -63,14 +122,23 @@ export function textControl( pane ) {
 	const larger = step( 'Larger text', '+', () => change( 'size', 1 ) );
 	const narrower = step( 'Shorter lines', '−', () => change( 'width', -1 ) );
 	const wider = step( 'Longer lines', '+', () => change( 'width', 1 ) );
-	const colour = el( 'select', { id: 'lexbunker-text-colours', className: 'lexbunker-select lexbunker-text-colours' },
+	const colour = el( 'select', { id: colourId, className: 'lexbunker-select lexbunker-text-colours' },
 		COLOURS.map( ( [ value, textContent ], at ) => el( 'option', { value: String( at ), textContent } ) ) );
 	colour.addEventListener( 'change', () => {
-		colours = Number( colour.value );
-		remember( COLOUR_KEY, colours );
-		apply();
+		chosen.colours = Number( colour.value );
+		remember( COLOUR_KEY, chosen.colours );
+		paint();
 	} );
-	const panel = el( 'div', { id: 'lexbunker-text-panel', className: 'lexbunker-text-panel', role: 'group', ariaLabel: 'How the words are shown', hidden: true }, [
+	views.add( () => {
+		colour.value = String( chosen.colours );
+		sizeName.textContent = sizeSaid();
+		widthName.textContent = widthSaid();
+		smaller.disabled = chosen.size === 0;
+		larger.disabled = chosen.size === SIZES.length - 1;
+		narrower.disabled = chosen.width === WIDTHS.length - 1;
+		wider.disabled = chosen.width === 0;
+	} );
+	const group = el( 'div', props, [
 		row( 'Text size', sizeName, smaller, larger ),
 		row( 'Line length', widthName, narrower, wider ),
 		el( 'div', { className: 'lexbunker-text-row' }, [
@@ -78,36 +146,21 @@ export function textControl( pane ) {
 			colour,
 		] ),
 	] );
+	paint();
+	return group;
+};
 
-	/** Shows the choices, and sets them on the pane. */
-	const apply = () => {
-		pane.style.setProperty( SCALE_VAR, String( SIZES[ size ] ) );
-		pane.style.setProperty( MEASURE_VAR, `${ WIDTHS[ width ] }ch` );
-		if ( COLOURS[ colours ][ 0 ] ) {
-			pane.dataset.colours = COLOURS[ colours ][ 0 ];
-		} else {
-			delete pane.dataset.colours;
-		}
-		colour.value = String( colours );
-		sizeName.textContent = `${ Math.round( SIZES[ size ] * 100 ) }%`;
-		widthName.textContent = `${ WIDTHS[ width ] } characters`;
-		smaller.disabled = size === 0;
-		larger.disabled = size === SIZES.length - 1;
-		narrower.disabled = width === WIDTHS.length - 1;
-		wider.disabled = width === 0;
-	};
-	/** Moves a choice a step, up being larger text or longer lines. Sizes grow along their list and widths shrink along theirs. */
-	const change = ( which, by ) => {
-		if ( which === 'size' ) {
-			size = Math.min( SIZES.length - 1, Math.max( 0, size + by ) );
-			remember( SIZE_KEY, size );
-		} else {
-			width = Math.min( WIDTHS.length - 1, Math.max( 0, width - by ) );
-			remember( WIDTH_KEY, width );
-		}
-		apply();
-		speak( which === 'size' ? sizeName.textContent : widthName.textContent );
-	};
+/**
+ * Makes the control for the words pane: a button for the pane's head, and
+ * the choices in a row of the pane under it.
+ *
+ * @param {HTMLElement} pane The pane; Escape in it puts the choices away first.
+ * @return {{button: HTMLElement, panel: HTMLElement}} The button that opens the choices, and the choices.
+ */
+export function textControl( pane ) {
+	const button = el( 'button', { className: 'lexbunker-button lexbunker-text-open', type: 'button', textContent: 'Text', ariaExpanded: 'false' } );
+	button.setAttribute( 'aria-controls', 'lexbunker-text-panel' );
+	const panel = choices( 'lexbunker-text-colours', { id: 'lexbunker-text-panel', className: 'lexbunker-text-panel', role: 'group', ariaLabel: 'Text and colours', hidden: true } );
 	const close = () => {
 		panel.hidden = true;
 		button.ariaExpanded = 'false';
@@ -124,6 +177,21 @@ export function textControl( pane ) {
 			button.focus();
 		}
 	} );
-	apply();
 	return { button, panel };
 }
+
+const title = el( 'h2', { id: 'lexbunker-text-title', textContent: 'Text and colours' } );
+
+/** "Text and colours…": the same choices as a dialog, named by its heading, for the explorer to place. Escape or Close puts it away, and the browser puts the keyboard back where it was. */
+export const textDialog = el( 'dialog', { className: 'lexbunker-dialog lexbunker-text-dialog' }, [
+	el( 'form', { method: 'dialog' }, [
+		title,
+		el( 'p', { textContent: 'Kept in this browser for every case. The PDFs are shown in the browser’s own viewer, which keeps their colours.' } ),
+		choices( 'lexbunker-text-colours-dialog', { className: 'lexbunker-text-choices' } ),
+		el( 'div', { className: 'lexbunker-dialog-row' }, [ el( 'button', { className: 'lexbunker-button', type: 'submit', textContent: 'Close' } ) ] ),
+	] ),
+] );
+textDialog.setAttribute( 'aria-labelledby', title.id );
+
+/** Opens the dialog over the explorer, with the keyboard on its first choice. */
+export const showText = () => textDialog.showModal();

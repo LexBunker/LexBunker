@@ -89,6 +89,7 @@ test( `Every control a pointer presses measures ${ TARGET_PX } by ${ TARGET_PX }
 		[ 'the folder chooser', 'Add a case' ],
 		[ 'the Connect dialog', 'Connect an agent' ],
 		[ 'the Help dialog', 'Help…' ],
+		[ 'the Text and colours dialog', 'Text and colours…' ],
 	] ) {
 		await item( words );
 		await measure( state, 'dialog[open]' );
