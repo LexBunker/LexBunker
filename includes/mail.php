@@ -396,30 +396,33 @@ function lexbunker_add_mail( int $case_id, array $ids, bool $skip_automated = fa
  * not downloaded that Mail now has as some other kind of file, its name
  * without "not downloaded". Messages added before a partial message's
  * attachments were read from the file beside it are mended this way when
- * they are added again. For a message that lacks some, what Mail had of it
- * is noted on its paper last, once every PDF Mail has is kept
+ * they are added again. A PDF whose copy the site could not write stays
+ * among those the message lacks, and is named in the answer. For a message
+ * that lacks some, what Mail had of it is noted on its paper last
  * (lexbunker_mail_seen()), so an update does not read it again until that
- * changes, and one that ended early or could not write a copy tries again.
+ * changes, and one that ended early tries again.
  *
  * @param int    $paper_id The message's paper.
  * @param int    $case_id  The case.
  * @param string $key      The message's key.
  * @param array  $read     The message, as lexbunker_mime_read() gives it.
  * @param array  $got      The message, as lexbunker_mail_message() gives it.
- * @return int How many PDFs the message was given.
+ * @return array{given: int, unwritten: list<string>} How many PDFs the message was given, and the names of those whose copy could not be written.
  */
-function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array $read, array $got ): int {
+function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array $read, array $got ): array {
 	$mail   = lexbunker_mail_envelope( $paper_id );
 	$stored = $mail['attachments'];
 	$path   = (string) get_post_meta( $paper_id, '_lexbunker_path', true );
+	$done   = array(
+		'given'     => 0,
+		'unwritten' => array(),
+	);
 	if ( ! $stored || '' === $path ) {
-		return 0;
+		return $done;
 	}
 	$kept   = dirname( $path );
 	$short  = substr( sha1( $key ), 0, 8 );
 	$mended = array();
-	$pdfs   = 0;
-	$copied = true;
 	foreach ( lexbunker_mail_files( $read, $got ) as $at => $file ) {
 		$had   = $stored[ $at ] ?? null;
 		$state = lexbunker_mail_file_state( $file );
@@ -431,23 +434,25 @@ function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array 
 			$mended[]               = $file['name'];
 			continue;
 		}
-		$copy   = LEXBUNKER_ATTACHED_KEPT === $state ? lexbunker_mail_keep_pdf( $file, $kept, $short, $at ) : '';
-		$copied = $copied && ( '' !== $copy || LEXBUNKER_ATTACHED_KEPT !== $state );
+		$copy = LEXBUNKER_ATTACHED_KEPT === $state ? lexbunker_mail_keep_pdf( $file, $kept, $short, $at ) : '';
 		if ( '' === $copy ) {
+			if ( LEXBUNKER_ATTACHED_KEPT === $state ) {
+				$done['unwritten'][] = $file['name'];
+			}
 			continue;
 		}
 		$stored[ $at ]['paper'] = lexbunker_mail_pdf_paper( $copy, $case_id, $paper_id, $file['name'] );
 		$stored[ $at ]['state'] = LEXBUNKER_ATTACHED_KEPT;
 		$mended[]               = $file['name'];
-		++$pdfs;
+		++$done['given'];
 	}
 	if ( $mended ) {
 		lexbunker_mail_mended( $paper_id, $stored, $mended );
 	}
-	if ( $mail['absent'] && $copied ) {
+	if ( $mail['absent'] ) {
 		update_post_meta( $paper_id, '_lexbunker_mail_seen', lexbunker_mail_seen( $got ) );
 	}
-	return $pdfs;
+	return $done;
 }
 
 /**
@@ -546,6 +551,17 @@ function lexbunker_mail_keep_pdf( array $file, string $kept, string $short, int 
 }
 
 /**
+ * The error for a message some of whose PDFs the site could not write its
+ * copy of (lexbunker_mail_repair()).
+ *
+ * @param string[] $names The names of those PDFs.
+ */
+function lexbunker_mail_unwritten( array $names ): WP_Error {
+	/* translators: %s: the names of the attached PDFs, separated by commas. */
+	return new WP_Error( 'lexbunker_mail_no_room', sprintf( __( 'The site could not write its copy of %s to its uploads folder.', 'lexbunker' ), implode( ', ', $names ) ), array( 'status' => 500 ) );
+}
+
+/**
  * Keeps one message in a case: the message as it was sent, in the site's
  * own folder; a paper that stands for it, with who it is from and to, when
  * it was sent and what was attached; one page of words, the headers a
@@ -558,7 +574,7 @@ function lexbunker_mail_keep_pdf( array $file, string $kept, string $short, int 
  * @param int   $case_id The case.
  * @param array $got     The message, as lexbunker_mail_message() gives it.
  * @param array $except  Addresses and domains to refuse for this call besides the case's own list (lexbunker_mail_never()).
- * @return int|WP_Error The paper made; 0 when the case already holds the message; the error `lexbunker_mail_refused` when the message names an address the case never takes mail from, and nothing is kept.
+ * @return int|WP_Error The paper made; 0 when the case already holds the message; the error `lexbunker_mail_no_room` when it holds it and could not write the copy of a PDF Mail has since downloaded; the error `lexbunker_mail_refused` when the message names an address the case never takes mail from, and nothing is kept.
  */
 function lexbunker_keep_message( int $case_id, array $got, array $except = array() ) {
 	global $wpdb;
@@ -571,8 +587,8 @@ function lexbunker_keep_message( int $case_id, array $got, array $except = array
 	$key  = lexbunker_mime_key( $got['raw'], $got['key'] );
 	$held = lexbunker_mail_paper( $case_id, $key );
 	if ( $held && lexbunker_mail_whole( array( $held ) ) ) {
-		lexbunker_mail_repair( $held, $case_id, $key, $read, $got );
-		return 0;
+		$unwritten = lexbunker_mail_repair( $held, $case_id, $key, $read, $got )['unwritten'];
+		return $unwritten ? lexbunker_mail_unwritten( $unwritten ) : 0;
 	}
 	// Begun and not finished. A request may be at it still, and two must not write one message; one that changed nothing for this long has ended.
 	if ( $held && time() - (int) get_post_modified_time( 'U', true, $held ) < LEXBUNKER_MAIL_BEGUN ) {

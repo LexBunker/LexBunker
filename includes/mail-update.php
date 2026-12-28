@@ -330,16 +330,18 @@ function lexbunker_mail_to_complete( int $case_id, array $held, array $messages 
  * (lexbunker_mail_repair()). A message that names an address the case
  * never takes mail from is left as it is, and noted as read. Only a PDF
  * kept makes a message completed: one given only the name of another kind
- * of file is counted as read. One that could not be read, or that Mail
- * gives another Message-ID, is counted as failed and noted with what Mail
- * has of it now, so the failure is told once and the message is tried
- * again only when Mail has something new of it.
+ * of file is counted as read. One that could not be read, that Mail gives
+ * another Message-ID, or with a PDF whose copy the site could not write,
+ * is counted as failed and noted with what Mail has of it now, so the
+ * failure is told once and the message is tried again only when Mail has
+ * something new of it. A message given one PDF and failing to write
+ * another is counted both as completed and as failed.
  *
  * @param int                $case_id The case.
  * @param array<int, int>    $papers  The messages, by Mail's own number for each (lexbunker_mail_to_complete()), each with the case's paper for it.
  * @param array<string, int> $held    The messages the case holds, as lexbunker_mail_keys() gives them.
  * @return array{completed: list<int>, kept: int, failed: list<array{id: int, why: string}>}|WP_Error
- *         `completed` is the papers of the messages given a PDF, `kept` how many were read and given none, and `failed` the messages that could not be read, each with why.
+ *         `completed` is the papers of the messages given a PDF, `kept` how many were read and given none, and `failed` the messages that could not be read or completed, each with why.
  */
 function lexbunker_mail_complete( int $case_id, array $papers, array $held ) {
 	$done  = array(
@@ -371,11 +373,31 @@ function lexbunker_mail_complete( int $case_id, array $papers, array $held ) {
 			++$done['kept'];
 			continue;
 		}
-		if ( lexbunker_mail_repair( $paper, $case_id, $key, lexbunker_mime_read( $got['raw'] ), $got ) ) {
-			$done['completed'][] = $paper;
-		} else {
-			++$done['kept'];
-		}
+		lexbunker_mail_completed( $done, (int) $id, $paper, lexbunker_mail_repair( $paper, $case_id, $key, lexbunker_mime_read( $got['raw'] ), $got ) );
 	}
 	return $done;
+}
+
+/**
+ * Counts one message an update read again (lexbunker_mail_repair()):
+ * completed when it was given a PDF, failed when a PDF's copy could not be
+ * written, and kept when it was given neither.
+ *
+ * @param array      $done  The tally, as lexbunker_mail_complete() answers it.
+ * @param int|string $id    The message, by the number or name its source gives it.
+ * @param int        $paper The case's paper for it.
+ * @param array      $given What lexbunker_mail_repair() answered.
+ */
+function lexbunker_mail_completed( array &$done, $id, int $paper, array $given ): void {
+	if ( $given['given'] ) {
+		$done['completed'][] = $paper;
+	}
+	if ( $given['unwritten'] ) {
+		$done['failed'][] = array(
+			'id'  => $id,
+			'why' => lexbunker_mail_unwritten( $given['unwritten'] )->get_error_message(),
+		);
+	} elseif ( ! $given['given'] ) {
+		++$done['kept'];
+	}
 }
