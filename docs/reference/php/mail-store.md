@@ -230,8 +230,12 @@ mark. A message kept without some of its attachments keeps the mark
 (`_lexbunker_mail_seen`), and an update reads it again only once Mail's
 mark for it is another.
 
+A message from an exported mailbox carries its own `mark` instead
+(lexbunker_mailbox_mark()), so an update from the export reads it again
+only once the export carries more of it.
+
 - `array $got`: The message, as lexbunker_mail_message() gives it; `partial` and `beside` are enough.
-- Returns `string`: '' for a message that did not come from Mail (an exported mailbox).
+- Returns `string`: The export's `mark` for a message from an exported mailbox; '' for one that came from neither.
 
 ### lexbunker_mail_seen_now()
 

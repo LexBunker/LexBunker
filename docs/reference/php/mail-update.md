@@ -66,9 +66,10 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
 
 Adds one batch of the messages a case lacks for one saved address; the
 route and `wp lexbunker mail --update` both do it here, and the answer is
-the route's (see lexbunker_route_mail_update()). From Apple Mail, the
-messages to complete (lexbunker_mail_to_complete()) come first, and share
-the batch with the messages to add. For an address kept from a first day,
+the route's (see lexbunker_route_mail_update()). The messages to
+complete (lexbunker_mail_to_complete(), or for an export
+lexbunker_mailbox_to_complete()) come first, and share the batch with
+the messages to add. For an address kept from a first day,
 only the messages sent on or after it are added or counted as `held`;
 the case's older ones are found only to be completed.
 
@@ -126,13 +127,79 @@ attachments, and gives each those Mail has downloaded since
 (lexbunker_mail_repair()). A message that names an address the case
 never takes mail from is left as it is, and noted as read. Only a PDF
 kept makes a message completed: one given only the name of another kind
-of file is counted as read. One that could not be read, or that Mail
-gives another Message-ID, is counted as failed and noted with what Mail
-has of it now, so the failure is told once and the message is tried
-again only when Mail has something new of it.
+of file is counted as read. One that could not be read, that Mail gives
+another Message-ID, or with a PDF whose copy the site could not write,
+is counted as failed and noted with what Mail has of it now, so the
+failure is told once and the message is tried again only when Mail has
+something new of it. A message given one PDF and failing to write
+another is counted both as completed and as failed.
 
 - `int $case_id`: The case.
 - `array<int, int> $papers`: The messages, by Mail's own number for each (lexbunker_mail_to_complete()), each with the case's paper for it.
 - `array<string, int> $held`: The messages the case holds, as lexbunker_mail_keys() gives them.
-- Returns `array{completed: list<int>, kept: int, failed: list<array{id: int, why: string}>}|WP_Error`: `completed` is the papers of the messages given a PDF, `kept` how many were read and given none, and `failed` the messages that could not be read, each with why.
+- Returns `array{completed: list<int>, kept: int, failed: list<array{id: int, why: string}>}|WP_Error`: `completed` is the papers of the messages given a PDF, `kept` how many were read and given none, and `failed` the messages that could not be read or completed, each with why.
+
+### lexbunker_mail_completed()
+
+```php
+function lexbunker_mail_completed( array &$done, $id, int $paper, array $given ): void
+```
+
+Counts one message an update read again (lexbunker_mail_repair()):
+completed when it was given a PDF, failed when a PDF's copy could not be
+written, and kept when it was given neither.
+
+- `array $done`: The tally, as lexbunker_mail_complete() answers it.
+- `int|string $id`: The message, by the number or name its source gives it.
+- `int $paper`: The case's paper for it.
+- `array $given`: What lexbunker_mail_repair() answered.
+
+### lexbunker_mail_lacking()
+
+```php
+function lexbunker_mail_lacking( array $held ): array
+```
+
+The messages a case holds that lack an attachment, each with the mark of
+its source when it was last read (`_lexbunker_mail_seen`), in one
+question.
+
+- `array<string, int> $held`: The messages the case holds, as lexbunker_mail_keys() gives them.
+- Returns `array<int, string>`: The mark of each, by its paper; '' for one never marked.
+
+### lexbunker_mailbox_to_complete()
+
+```php
+function lexbunker_mailbox_to_complete( array $held, array $messages ): array
+```
+
+The messages found in an export that the case holds without some of
+their attachments and that the export carries more of than when they
+were last read: its mark for the message is another
+(lexbunker_mailbox_mark()). A message added from an export that had not
+downloaded an attachment is completed this way from a later export that
+has; one the export still carries no more of is passed over. One that
+names an address the case never takes mail from is not completed.
+
+- `array<string, int> $held`: The messages the case holds, as lexbunker_mail_keys() gives them.
+- `array $messages`: The messages found, as lexbunker_mailbox_find() gives them.
+- Returns `list<string>`: The messages to complete, by the short name of each.
+
+### lexbunker_mailbox_complete()
+
+```php
+function lexbunker_mailbox_complete( int $case_id, string $path, array $papers )
+```
+
+Reads again from an export messages the case holds without some of their
+attachments (lexbunker_mailbox_to_complete()), and gives each those the
+export now carries (lexbunker_mail_repair()), counted as
+lexbunker_mail_complete() counts them. Each is noted with the export's
+mark for it, so it is read again only once an export carries more of it.
+A message no longer in the export is counted as failed.
+
+- `int $case_id`: The case.
+- `string $path`: The export: a file, or a folder.
+- `array<string, int> $papers`: The messages, by the short name of each, each with the case's paper for it.
+- Returns `array{completed: list<int>, kept: int, failed: list<array{id: string, why: string}>}|WP_Error`: As lexbunker_mail_complete() answers.
 

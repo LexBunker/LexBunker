@@ -143,6 +143,19 @@ read, and in every file of it that holds a copy.
 
 - `string $key`: The Message-ID, without its angle brackets.
 
+### lexbunker_mailbox_mark()
+
+```php
+function lexbunker_mailbox_mark( array $read ): string
+```
+
+What an export carries of a message's attachments, as one short mark: the
+name and size of each part. A part the exporting program had not
+downloaded is there, named and empty; a later export that carries it
+gives the message another mark (lexbunker_mailbox_to_complete()).
+
+- `array $read`: The message, as lexbunker_mime_read() gives it.
+
 ### lexbunker_mailbox_find()
 
 ```php
@@ -157,9 +170,13 @@ never a message of its own.
 
 Each message comes as lexbunker_mail_find() gives one, with these
 differences: its `id` is the short name lexbunker_mailbox_id() makes, its
-`box` is the file it was read from, `cc` counts who it is copied to, and
-`on_disk` is always `whole`, since an export holds a message with what
-was attached.
+`box` is the file it was read from, `cc` counts who it is copied to,
+`on_disk` is always `whole`, and its `mark` is what the export carries of
+what was attached (lexbunker_mailbox_mark()). A program that exported a
+message before it had downloaded an attachment writes the attachment's
+part named and empty; the message is then added without it, and an
+update from a later export that carries it gives it the file
+(lexbunker_mailbox_complete()).
 
 Its `thread` is the short name of the earliest message of its
 conversation. A conversation is every message joined to another by what

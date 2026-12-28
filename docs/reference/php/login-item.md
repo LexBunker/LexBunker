@@ -70,6 +70,22 @@ const LEXBUNKER_PORT_MOST = 65535;
 
 The highest port number there is.
 
+### LEXBUNKER_LOGIN_LOG_MOST
+
+```php
+const LEXBUNKER_LOGIN_LOG_MOST = 256 * KB_IN_BYTES;
+```
+
+How large the login item's log may grow before it is cut (lexbunker_login_item_trim_log()).
+
+### LEXBUNKER_LOGIN_LOG_KEPT
+
+```php
+const LEXBUNKER_LOGIN_LOG_KEPT = 64 * KB_IN_BYTES;
+```
+
+How much of the end of the login item's log is kept when it is cut.
+
 ### LEXBUNKER_BREW_PHP
 
 ```php
@@ -214,6 +230,22 @@ Where what the server started at login writes goes.
 
 - `array $facts`: As lexbunker_login_item_found() gives them.
 
+### lexbunker_login_item_trim_log()
+
+```php
+function lexbunker_login_item_trim_log( string $log ): void
+```
+
+Keeps the login item's log short. macOS adds to it whatever the server
+prints and never cuts it, so once it is larger than
+LEXBUNKER_LOGIN_LOG_MOST it is cut to its last LEXBUNKER_LOGIN_LOG_KEPT
+bytes, from the start of a line, and the newest lines, a failed start
+among them, stay. It is cut in place, never moved or written anew, since
+the server started at login holds it open and adds at its end. A log
+under the limit is left as it is.
+
+- `string $log`: The log (lexbunker_login_item_log()).
+
 ### lexbunker_login_item_runs()
 
 ```php
@@ -326,7 +358,9 @@ function lexbunker_login_item_status( array $facts ): array
 
 Whether this site's login item is set up, and everything the screen says
 of it: where its file is, what it runs, where it writes, and, when the
-file is out of date, what the file runs now.
+file is out of date, what the file runs now. Its log is kept short first
+(lexbunker_login_item_trim_log()), so each time the screen or the command
+line reads the status, and each time the item is written.
 
 - `array $facts`: As lexbunker_login_item_found() gives them.
 - Returns `array{state: string, running: bool, path: string, command: string, log: string, was: string, moved: bool}`

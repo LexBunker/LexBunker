@@ -294,7 +294,7 @@ is left as it is.
 ### lexbunker_mail_repair()
 
 ```php
-function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array $read, array $got ): int
+function lexbunker_mail_repair( int $paper_id, int $case_id, string $key, array $read, array $got ): array
 ```
 
 Keeps, for a message the case already holds, the attachments it was added
@@ -303,17 +303,18 @@ listed as not a PDF, or not downloaded, of the same name; and, for one
 not downloaded that Mail now has as some other kind of file, its name
 without "not downloaded". Messages added before a partial message's
 attachments were read from the file beside it are mended this way when
-they are added again. For a message that lacks some, what Mail had of it
-is noted on its paper last, once every PDF Mail has is kept
+they are added again. A PDF whose copy the site could not write stays
+among those the message lacks, and is named in the answer. For a message
+that lacks some, what Mail had of it is noted on its paper last
 (lexbunker_mail_seen()), so an update does not read it again until that
-changes, and one that ended early or could not write a copy tries again.
+changes, and one that ended early tries again.
 
 - `int $paper_id`: The message's paper.
 - `int $case_id`: The case.
 - `string $key`: The message's key.
 - `array $read`: The message, as lexbunker_mime_read() gives it.
 - `array $got`: The message, as lexbunker_mail_message() gives it.
-- Returns `int`: How many PDFs the message was given.
+- Returns `array{given: int, unwritten: list<string>}`: How many PDFs the message was given, and the names of those whose copy could not be written.
 
 ### lexbunker_mail_mended()
 
@@ -370,6 +371,17 @@ Writes a PDF attachment to the message's folder in the site.
 - `int $at`: The attachment's place among the message's.
 - Returns `string`: The copy's path; '' when it could not be written.
 
+### lexbunker_mail_unwritten()
+
+```php
+function lexbunker_mail_unwritten( array $names ): WP_Error
+```
+
+The error for a message some of whose PDFs the site could not write its
+copy of (lexbunker_mail_repair()).
+
+- `string[] $names`: The names of those PDFs.
+
 ### lexbunker_keep_message()
 
 ```php
@@ -388,7 +400,7 @@ downloaded is named and counted, so the message says what it lacks.
 - `int $case_id`: The case.
 - `array $got`: The message, as lexbunker_mail_message() gives it.
 - `array $except`: Addresses and domains to refuse for this call besides the case's own list (lexbunker_mail_never()).
-- Returns `int|WP_Error`: The paper made; 0 when the case already holds the message; the error `lexbunker_mail_refused` when the message names an address the case never takes mail from, and nothing is kept.
+- Returns `int|WP_Error`: The paper made; 0 when the case already holds the message; the error `lexbunker_mail_no_room` when it holds it and could not write the copy of a PDF Mail has since downloaded; the error `lexbunker_mail_refused` when the message names an address the case never takes mail from, and nothing is kept.
 
 ### lexbunker_remove_mail()
 

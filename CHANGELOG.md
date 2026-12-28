@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- A PDF Mail has downloaded since its message was added, but that the site cannot write its copy of, is said as "could not be added" by the update that tried it, and is not tried or said again until Mail has something new of that message. Before, every update tried it again and said nothing.
+- A message added from an exported mailbox whose program had not downloaded an attachment is given it by an Update from a later export that carries it, and counted as completed. Before, only Apple Mail could complete a message. One the export still carries no more of is not read again.
+- The log the login item writes, `site-<port>.log`, is cut to its newest 64 KB once it grows past 256 KB, so it no longer grows without end and a recent failed start stays in it.
+
 ## 0.5.1
 
 - Once an agent has read something, the line about it beside the mark is as wide as what it says while nothing is being read, in every window wide enough to show it, so the case's name has the rest of the bar where some of it lay empty. "Your agent last read less than a minute ago" now reads "Your agent last read just now". The line still keeps one width whatever it says, so the bar does not move as its words change.
