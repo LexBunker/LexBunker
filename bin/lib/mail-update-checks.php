@@ -468,6 +468,60 @@ $check(
 );
 
 $check(
+	'mail-update-export-late',
+	'Mail',
+	'A message added from an exported mailbox whose program had not downloaded an attachment, so the export holds its part named and empty, is given the PDF by an update from a later export that carries it, counted as completed, and not read again while the export carries nothing more of it',
+	static function () use ( $mail_update_press, $mail_ask ) {
+		$pdf  = glob( (string) lexbunker_mail_store() . '/*/*/*/Data/1/Attachments/1004/*/Exhibit A.pdf' )[0] ?? '';
+		$box  = sys_get_temp_dir() . '/lbmail-export-' . wp_generate_password( 8, false ) . '.mbox';
+		$term = wp_insert_term( 'Mail export late case', LEXBUNKER_CASE );
+		$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
+		// The export as the program writes it, with Exhibit B's part empty or carrying the PDF.
+		$write = static function ( string $bytes ) use ( $box ): void {
+			$part = '' === $bytes ? '' : chunk_split( base64_encode( $bytes ), 76, "\r\n" ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- a made-up attachment, packed as mail packs one.
+			file_put_contents( $box, "From jane@example.test Mon Mar  3 10:00:00 2031\r\nFrom: jane@example.test\r\nTo: sam@lawfirm.example\r\nSubject: Exhibit B\r\nDate: Mon, 3 Mar 2031 10:00:00 -0500\r\nMessage-ID: <late-export@example.test>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=\"p\"\r\n\r\n--p\r\nContent-Type: text/plain; charset=us-ascii\r\n\r\nExhibit B is attached.\r\n--p\r\nContent-Type: application/pdf; name=\"Exhibit B.pdf\"\r\nContent-Disposition: attachment; filename=\"Exhibit B.pdf\"\r\nContent-Transfer-Encoding: base64\r\n\r\n{$part}\r\n--p--\r\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		};
+		$out = ( static function () use ( $id, $box, $pdf, $write, $mail_update_press, $mail_ask ) {
+			if ( '' === $pdf ) {
+				return 'The made-up store has no Exhibit A to send.';
+			}
+			$write( '' );
+			$mail_ask( 'POST', '/mail/keep', array( 'case' => $id, 'address' => 'jane@example.test', 'roles' => array( 'from', 'to', 'cc' ) ) );
+			$wants  = static fn (): array => lexbunker_mailbox_to_complete( lexbunker_mail_keys( $id ), lexbunker_mailbox_find( $box, lexbunker_mail_who( 'jane@example.test' ), LEXBUNKER_MAIL_ROLES )['messages'] );
+			$papers = static fn (): array => lexbunker_paper_ids( $id );
+			$states = static function () use ( $id ): string {
+				$mail = lexbunker_mail_envelope( lexbunker_mail_keys( $id )['late-export@example.test'] ?? 0 );
+				return implode( ', ', array_map( static fn ( array $file ): string => "{$file['name']} {$file['state']}", $mail['attachments'] ) ) . "; {$mail['absent']} absent";
+			};
+			$first = $mail_update_press( $id, 'jane@example.test', array( 'mailbox' => $box ) );
+			if ( 1 !== $first['added'] || 'Exhibit B.pdf absent; 1 absent' !== $states() ) {
+				return 'Added from an export without its attachment, the update said ' . wp_json_encode( $first ) . ' and the message reads: ' . $states() . '.';
+			}
+			$count = count( $papers() );
+			$same  = $mail_update_press( $id, 'jane@example.test', array( 'mailbox' => $box ) );
+			if ( array() !== $wants() || 0 !== $same['completed'] || 0 !== $same['added'] || 0 !== $same['failed'] ) {
+				return 'With nothing more in the export, an update would read again ' . wp_json_encode( $wants() ) . ' and said ' . wp_json_encode( $same ) . '.';
+			}
+			$write( (string) file_get_contents( $pdf ) );
+			if ( array( lexbunker_mailbox_id( 'late-export@example.test' ) ) !== $wants() ) {
+				return 'Once the export carried Exhibit B, an update would read again ' . wp_json_encode( $wants() ) . '.';
+			}
+			$given = $mail_update_press( $id, 'jane@example.test', array( 'mailbox' => $box ) );
+			if ( 1 !== $given['completed'] || 0 !== $given['added'] || $count + 1 !== count( $papers() ) || 'Exhibit B.pdf kept; 0 absent' !== $states() ) {
+				return 'Once the export carried Exhibit B, the update said ' . wp_json_encode( $given ) . ', the case went from ' . $count . ' papers to ' . count( $papers() ) . ', and the message reads: ' . $states() . '.';
+			}
+			$after = $mail_update_press( $id, 'jane@example.test', array( 'mailbox' => $box ) );
+			return array() === $wants() && 0 === $after['completed'] && $count + 1 === count( $papers() ) ? true : 'With every attachment in, an update would read again ' . wp_json_encode( $wants() ) . ' and said ' . wp_json_encode( $after ) . '.';
+		} )();
+		is_file( $box ) && unlink( $box );
+		if ( $id ) {
+			lexbunker_forget_case( $id );
+		}
+		return $out;
+	}
+);
+
+$check(
 	'mail-update-since',
 	'Mail',
 	'An address kept from a first day: Update adds only its mail sent on or after that day, a message added by hand from before it stays and is not counted, an older message the case holds is still given attachments Mail downloaded since, the day outlasts an update and a plain search, and a day that is not on the calendar is refused',

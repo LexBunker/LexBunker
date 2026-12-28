@@ -460,10 +460,17 @@ function lexbunker_mail_beside( string $folder ): array {
  * (`_lexbunker_mail_seen`), and an update reads it again only once Mail's
  * mark for it is another.
  *
+ * A message from an exported mailbox carries its own `mark` instead
+ * (lexbunker_mailbox_mark()), so an update from the export reads it again
+ * only once the export carries more of it.
+ *
  * @param array $got The message, as lexbunker_mail_message() gives it; `partial` and `beside` are enough.
- * @return string '' for a message that did not come from Mail (an exported mailbox).
+ * @return string The export's `mark` for a message from an exported mailbox; '' for one that came from neither.
  */
 function lexbunker_mail_seen( array $got ): string {
+	if ( isset( $got['mark'] ) ) {
+		return (string) $got['mark'];
+	}
 	if ( ! isset( $got['id'] ) ) {
 		return '';
 	}

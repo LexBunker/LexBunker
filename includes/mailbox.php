@@ -246,6 +246,18 @@ function lexbunker_mailbox_id( string $key ): string {
 }
 
 /**
+ * What an export carries of a message's attachments, as one short mark: the
+ * name and size of each part. A part the exporting program had not
+ * downloaded is there, named and empty; a later export that carries it
+ * gives the message another mark (lexbunker_mailbox_to_complete()).
+ *
+ * @param array $read The message, as lexbunker_mime_read() gives it.
+ */
+function lexbunker_mailbox_mark( array $read ): string {
+	return sha1( (string) wp_json_encode( array_map( static fn ( array $part ): array => array( $part['name'], strlen( $part['bytes'] ) ), $read['attachments'] ) ) );
+}
+
+/**
  * The messages in an export from, to or copied to the addresses asked for,
  * the newest first, for a person to choose among. A message the export
  * holds twice (received in one mailbox, sent from another) is one message
@@ -254,9 +266,13 @@ function lexbunker_mailbox_id( string $key ): string {
  *
  * Each message comes as lexbunker_mail_find() gives one, with these
  * differences: its `id` is the short name lexbunker_mailbox_id() makes, its
- * `box` is the file it was read from, `cc` counts who it is copied to, and
- * `on_disk` is always `whole`, since an export holds a message with what
- * was attached.
+ * `box` is the file it was read from, `cc` counts who it is copied to,
+ * `on_disk` is always `whole`, and its `mark` is what the export carries of
+ * what was attached (lexbunker_mailbox_mark()). A program that exported a
+ * message before it had downloaded an attachment writes the attachment's
+ * part named and empty; the message is then added without it, and an
+ * update from a later export that carries it gives it the file
+ * (lexbunker_mailbox_complete()).
  *
  * Its `thread` is the short name of the earliest message of its
  * conversation. A conversation is every message joined to another by what
@@ -358,6 +374,7 @@ function lexbunker_mailbox_find( string $path, array $who, array $roles, string 
 			'as'          => $as,
 			'key'         => $said['key'],
 			'on_disk'     => 'whole',
+			'mark'        => lexbunker_mailbox_mark( $read ),
 			'people'      => array_values( array_unique( array_filter( array_column( array_merge( array( $said['from'] ), $said['to'], $said['cc'] ), 'address' ) ) ) ),
 		);
 	}
@@ -450,6 +467,7 @@ function lexbunker_add_mailbox( int $case_id, string $path, array $ids, bool $sk
 				'partial' => false,
 				'names'   => array(),
 				'beside'  => array(),
+				'mark'    => lexbunker_mailbox_mark( lexbunker_mime_read( $one['raw'] ) ),
 			),
 			$except
 		);

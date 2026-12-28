@@ -131,9 +131,10 @@ function lexbunker_route_mail_update( WP_REST_Request $request ) {
 /**
  * Adds one batch of the messages a case lacks for one saved address; the
  * route and `wp lexbunker mail --update` both do it here, and the answer is
- * the route's (see lexbunker_route_mail_update()). From Apple Mail, the
- * messages to complete (lexbunker_mail_to_complete()) come first, and share
- * the batch with the messages to add. For an address kept from a first day,
+ * the route's (see lexbunker_route_mail_update()). The messages to
+ * complete (lexbunker_mail_to_complete(), or for an export
+ * lexbunker_mailbox_to_complete()) come first, and share the batch with
+ * the messages to add. For an address kept from a first day,
  * only the messages sent on or after it are added or counted as `held`;
  * the case's older ones are found only to be completed.
  *
@@ -163,7 +164,7 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
 		return $found;
 	}
 	$held     = lexbunker_mail_keys( $case_id );
-	$complete = '' === $mailbox ? lexbunker_mail_to_complete( $case_id, $held, $found['messages'] ) : array();
+	$complete = '' === $mailbox ? lexbunker_mail_to_complete( $case_id, $held, $found['messages'] ) : lexbunker_mailbox_to_complete( $held, $found['messages'] );
 	$new      = array();
 	$have     = 0;
 	$refused  = 0;
@@ -190,10 +191,10 @@ function lexbunker_mail_update_batch( int $case_id, string $address, string $mai
 	$mending = array();
 	foreach ( $found['messages'] as $message ) {
 		if ( in_array( $message['id'], $batch, true ) && in_array( $message['id'], $complete, true ) ) {
-			$mending[ (int) $message['id'] ] = $held[ $message['key'] ];
+			$mending[ $message['id'] ] = $held[ $message['key'] ];
 		}
 	}
-	$mended = lexbunker_mail_complete( $case_id, $mending, $held );
+	$mended = '' === $mailbox ? lexbunker_mail_complete( $case_id, $mending, $held ) : lexbunker_mailbox_complete( $case_id, $mailbox, $mending );
 	if ( $adding && ! is_wp_error( $mended ) ) {
 		$tally = '' === $mailbox ? lexbunker_add_mail( $case_id, $adding, $skip ) : lexbunker_add_mailbox( $case_id, $mailbox, array_map( 'strval', $adding ), $skip );
 	}
@@ -305,14 +306,7 @@ function lexbunker_mail_update_case( int $case_id, string $only = '', string $ma
  * @return list<int> The messages to complete, by Mail's own number for each.
  */
 function lexbunker_mail_to_complete( int $case_id, array $held, array $messages ): array {
-	global $wpdb;
-	if ( ! $held ) {
-		return array();
-	}
-	// The case's messages that lack an attachment, each with Mail's mark when it was last read, in one question.
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- asked once a batch, of the messages a case holds that lack an attachment, which only the meta table says.
-	$rows    = $wpdb->get_results( $wpdb->prepare( 'SELECT p.post_id AS id, COALESCE( s.meta_value, %s ) AS seen FROM %i p LEFT JOIN %i s ON s.post_id = p.post_id AND s.meta_key = %s WHERE p.meta_key = %s AND CAST( p.meta_value AS UNSIGNED ) > 0', '', $wpdb->postmeta, $wpdb->postmeta, '_lexbunker_mail_seen', '_lexbunker_partial' ), ARRAY_A );
-	$lacking = array_intersect_key( array_column( (array) $rows, 'seen', 'id' ), array_flip( $held ) );
+	$lacking = lexbunker_mail_lacking( $held );
 	$wanted  = array();
 	foreach ( $messages as $message ) {
 		$paper = '' !== $message['key'] ? ( $held[ $message['key'] ] ?? 0 ) : 0;
@@ -400,4 +394,106 @@ function lexbunker_mail_completed( array &$done, $id, int $paper, array $given )
 	} elseif ( ! $given['given'] ) {
 		++$done['kept'];
 	}
+}
+
+/**
+ * The messages a case holds that lack an attachment, each with the mark of
+ * its source when it was last read (`_lexbunker_mail_seen`), in one
+ * question.
+ *
+ * @param array<string, int> $held The messages the case holds, as lexbunker_mail_keys() gives them.
+ * @return array<int, string> The mark of each, by its paper; '' for one never marked.
+ */
+function lexbunker_mail_lacking( array $held ): array {
+	global $wpdb;
+	if ( ! $held ) {
+		return array();
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- asked once a batch, of the messages a case holds that lack an attachment, which only the meta table says.
+	$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT p.post_id AS id, COALESCE( s.meta_value, %s ) AS seen FROM %i p LEFT JOIN %i s ON s.post_id = p.post_id AND s.meta_key = %s WHERE p.meta_key = %s AND CAST( p.meta_value AS UNSIGNED ) > 0', '', $wpdb->postmeta, $wpdb->postmeta, '_lexbunker_mail_seen', '_lexbunker_partial' ), ARRAY_A );
+	return array_intersect_key( array_column( (array) $rows, 'seen', 'id' ), array_flip( $held ) );
+}
+
+/**
+ * The messages found in an export that the case holds without some of
+ * their attachments and that the export carries more of than when they
+ * were last read: its mark for the message is another
+ * (lexbunker_mailbox_mark()). A message added from an export that had not
+ * downloaded an attachment is completed this way from a later export that
+ * has; one the export still carries no more of is passed over. One that
+ * names an address the case never takes mail from is not completed.
+ *
+ * @param array<string, int> $held     The messages the case holds, as lexbunker_mail_keys() gives them.
+ * @param array              $messages The messages found, as lexbunker_mailbox_find() gives them.
+ * @return list<string> The messages to complete, by the short name of each.
+ */
+function lexbunker_mailbox_to_complete( array $held, array $messages ): array {
+	$lacking = lexbunker_mail_lacking( $held );
+	$wanted  = array();
+	foreach ( $messages as $message ) {
+		$paper = '' !== $message['key'] ? ( $held[ $message['key'] ] ?? 0 ) : 0;
+		if ( isset( $lacking[ $paper ] ) && empty( $message['refused'] ) && $message['mark'] !== $lacking[ $paper ] ) {
+			$wanted[] = (string) $message['id'];
+		}
+	}
+	return $wanted;
+}
+
+/**
+ * Reads again from an export messages the case holds without some of their
+ * attachments (lexbunker_mailbox_to_complete()), and gives each those the
+ * export now carries (lexbunker_mail_repair()), counted as
+ * lexbunker_mail_complete() counts them. Each is noted with the export's
+ * mark for it, so it is read again only once an export carries more of it.
+ * A message no longer in the export is counted as failed.
+ *
+ * @param int                $case_id The case.
+ * @param string             $path    The export: a file, or a folder.
+ * @param array<string, int> $papers  The messages, by the short name of each, each with the case's paper for it.
+ * @return array{completed: list<int>, kept: int, failed: list<array{id: string, why: string}>}|WP_Error As lexbunker_mail_complete() answers.
+ */
+function lexbunker_mailbox_complete( int $case_id, string $path, array $papers ) {
+	$done   = array(
+		'completed' => array(),
+		'kept'      => 0,
+		'failed'    => array(),
+	);
+	$wanted = array();
+	foreach ( $papers as $id => $paper ) {
+		$wanted[ (string) $id ] = (int) $paper;
+	}
+	$files = $wanted ? lexbunker_mailbox_files( $path ) : array();
+	if ( is_wp_error( $files ) ) {
+		return $files;
+	}
+	foreach ( lexbunker_mailbox_each( $files ) as $one ) {
+		if ( ! $wanted ) {
+			break;
+		}
+		$said = lexbunker_mailbox_envelope( $one['raw'], $one['stamp'] );
+		$id   = $said ? lexbunker_mailbox_id( $said['key'] ) : '';
+		if ( ! isset( $wanted[ $id ] ) ) {
+			continue;
+		}
+		$paper = $wanted[ $id ];
+		unset( $wanted[ $id ] );
+		$read = lexbunker_mime_read( $one['raw'] );
+		$got  = array(
+			'raw'     => $one['raw'],
+			'sent'    => $said['sent'],
+			'key'     => $said['key'],
+			'partial' => false,
+			'names'   => array(),
+			'beside'  => array(),
+			'mark'    => lexbunker_mailbox_mark( $read ),
+		);
+		lexbunker_mail_completed( $done, $id, $paper, lexbunker_mail_repair( $paper, $case_id, lexbunker_mime_key( $one['raw'], $said['key'] ), $read, $got ) );
+	}
+	foreach ( array_keys( $wanted ) as $id ) {
+		$done['failed'][] = array(
+			'id'  => (string) $id,
+			'why' => __( 'That message is not in the mailbox file or folder given.', 'lexbunker' ),
+		);
+	}
+	return $done;
 }
