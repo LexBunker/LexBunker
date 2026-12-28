@@ -12,7 +12,7 @@
  * menu opens it as a dialog from anywhere on the screen.
  */
 import { el } from './dom.js';
-import { speak } from './speak.js';
+import { speak, voice } from './speak.js';
 
 /** The sizes of the text, as a multiple of the page's text. The first is the one a reader starts with. */
 const SIZES = [ 1, 1.25, 1.5, 2, 2.5 ];
@@ -189,6 +189,8 @@ export const textDialog = el( 'dialog', { className: 'lexbunker-dialog lexbunker
 		el( 'p', { textContent: 'Kept in this browser for every case. The PDFs are shown in the browser’s own viewer, which keeps their colours.' } ),
 		choices( 'lexbunker-text-colours-dialog', { className: 'lexbunker-text-choices' } ),
 		el( 'div', { className: 'lexbunker-dialog-row' }, [ el( 'button', { className: 'lexbunker-button', type: 'submit', textContent: 'Close' } ) ] ),
+		// The rest of the page is shut off while the dialog is open, so a size or length chosen here is said from here.
+		voice(),
 	] ),
 ] );
 textDialog.setAttribute( 'aria-labelledby', title.id );
