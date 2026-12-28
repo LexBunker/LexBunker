@@ -287,9 +287,7 @@ function lexbunker_orders_looked_in( array $case, array $entries, array $listed 
 		);
 	}
 	if ( $listed ) {
-		$runs_to = (int) max( array_keys( $listed ) );
-		$days    = array_filter( array_map( 'strval', array_column( $listed, 'filed' ) ) );
-		$latest  = $days ? max( $days ) : '';
+		list( $runs_to, $latest ) = lexbunker_list_runs( $listed );
 		return array(
 			'source'   => 'list',
 			'runs_to'  => $runs_to,
@@ -310,4 +308,17 @@ function lexbunker_orders_looked_in( array $case, array $entries, array $listed 
 		'highest' => $highest,
 		'say'     => $lacks . '; only the court\'s Document List gives the motion numbers that tie a notice of entry to its order, so save it from NYSCEF as a PDF into the case\'s folder and read the folder again.',
 	);
+}
+
+/**
+ * How far the court's Document List runs: the highest document number it
+ * names, and the latest day it gives a filing, '' when it gives none. The
+ * list knows nothing filed after it was saved.
+ *
+ * @param array $listed The court's list, as lexbunker_court_list() gives it, with at least one row.
+ * @return array{0: int, 1: string}
+ */
+function lexbunker_list_runs( array $listed ): array {
+	$days = array_filter( array_map( 'strval', array_column( $listed, 'filed' ) ) );
+	return array( (int) max( array_keys( $listed ) ), $days ? max( $days ) : '' );
 }

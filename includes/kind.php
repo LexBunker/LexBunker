@@ -89,6 +89,14 @@ const LEXBUNKER_KIND_COURT = 'court';
 /** Where a kind came from: a person's choice, the court's Document List, the name of the court's download, or the paper's pages (a transcript's alone). */
 const LEXBUNKER_KIND_SOURCES = array( 'person', 'list', 'name', 'pages' );
 
+/** Each source of a kind as it is said after the kind, in a tool's answer or at the command line. */
+const LEXBUNKER_KIND_SOURCE_SAYS = array(
+	'person' => 'set by a person',
+	'list'   => 'from the court\'s Document List',
+	'name'   => 'from the name of the court\'s download',
+	'pages'  => 'told by its pages',
+);
+
 /** The meta key a person's choice of kind is kept under. */
 const LEXBUNKER_KIND_SET_KEY = '_lexbunker_kind_set';
 
@@ -425,14 +433,25 @@ function lexbunker_set_paper_kind( int $paper_id, string $kind ) {
  * @return bool|WP_Error
  */
 function lexbunker_can_set_kind( $request = null ) {
+	return lexbunker_in_person( $request, new WP_Error( 'lexbunker_kind_in_person', __( 'What a paper is can be set only by a person signed in to this site in a browser. An application password may not set it.', 'lexbunker' ), array( 'status' => 403 ) ) );
+}
+
+/**
+ * Whether a request that writes to a paper's record comes from a person:
+ * someone who may change the record (lexbunker_can_write()), signed in to
+ * this site in a browser, on a request the screen signed. An application
+ * password is what an agent has, and an agent's tools only read.
+ *
+ * @param WP_REST_Request|null $request The request.
+ * @param WP_Error             $refusal What to answer a request that may write but did not come from a person.
+ * @return bool|WP_Error
+ */
+function lexbunker_in_person( $request, WP_Error $refusal ) {
 	if ( ! lexbunker_can_write() ) {
 		return false;
 	}
 	$mark = $request instanceof WP_REST_Request ? (string) $request->get_header( 'x_wp_nonce' ) : '';
-	if ( null !== rest_get_authenticated_app_password() || ! wp_verify_nonce( $mark, 'wp_rest' ) ) {
-		return new WP_Error( 'lexbunker_kind_in_person', __( 'What a paper is can be set only by a person signed in to this site in a browser. An application password may not set it.', 'lexbunker' ), array( 'status' => 403 ) );
-	}
-	return true;
+	return null !== rest_get_authenticated_app_password() || ! wp_verify_nonce( $mark, 'wp_rest' ) ? $refusal : true;
 }
 
 /** Registers the route the screen sets a paper's kind by. */
