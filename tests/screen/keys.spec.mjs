@@ -155,7 +155,7 @@ test( "The More menu is a menu button: Enter opens it on its first item, the arr
 		}
 		const parts = ( await tree( '.lexbunker-menu' ) ).map( ( node ) => node.role );
 		const open = await page.$eval( MORE, ( button ) => button.getAttribute( 'aria-expanded' ) );
-		if ( open !== 'true' || parts[ 0 ] !== 'menu' || parts.filter( ( role ) => role === 'menuitem' ).length !== 9 || parts.filter( ( role ) => /separator|splitter/i.test( role ) ).length !== 2 ) {
+		if ( open !== 'true' || parts[ 0 ] !== 'menu' || parts.filter( ( role ) => role === 'menuitem' ).length !== 10 || parts.filter( ( role ) => /separator|splitter/i.test( role ) ).length !== 2 ) {
 			return `Open, the button says aria-expanded="${ open }" and the accessibility tree has: ${ parts.join( ', ' ) }.`;
 		}
 		if ( ( await listNow() ) !== list || ( await places( behind ) ) !== still ) {
