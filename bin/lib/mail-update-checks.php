@@ -484,7 +484,7 @@ $check(
 $check(
 	'cli-mail-keep',
 	'Mail',
-	'`wp lexbunker mail --keep` keeps an address from a day with the roles given, `--update` beside it adds only that mail, `--kept` lists the address with its roles, day and counts, `--since=all` keeps all of its mail again with the roles it had, and a day not on the calendar, or a day given to `--update` alone, is refused',
+	'`wp lexbunker mail --keep` keeps an address from a day with the roles given, `--update` beside it adds only that mail, `--kept` lists the address with its roles, day and counts, `--since=all` keeps all of its mail again with the roles it had, `--unkeep` stops keeping it and leaves its messages in the case, and a day not on the calendar, a day given to `--update` alone, or `--unkeep` of an address not kept, is refused',
 	static function () use ( $wp, $rows ) {
 		$term = wp_insert_term( 'Mail keep command case', LEXBUNKER_CASE );
 		$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
@@ -509,7 +509,17 @@ $check(
 			}
 			$whole = $wp( "mail {$id} --keep={$counsel} --since=all" );
 			$again = $rows( "mail {$id} --kept --format=json" );
-			return 0 === $whole->return_code && str_contains( $whole->stdout, "{$counsel} is kept, all of its mail." ) && is_array( $again ) && 'from' === ( $again[0]['roles'] ?? '' ) && '' === ( $again[0]['since'] ?? null ) ? true : 'With the day cleared, the command printed "' . trim( $whole->stdout . $whole->stderr ) . '" and `--kept` listed ' . wp_json_encode( $again ) . '.';
+			if ( 0 !== $whole->return_code || ! str_contains( $whole->stdout, "{$counsel} is kept, all of its mail." ) || ! is_array( $again ) || 'from' !== ( $again[0]['roles'] ?? '' ) || '' !== ( $again[0]['since'] ?? null ) ) {
+				return 'With the day cleared, the command printed "' . trim( $whole->stdout . $whole->stderr ) . '" and `--kept` listed ' . wp_json_encode( $again ) . '.';
+			}
+			// Typed in capitals, as an address may be: it is the same address.
+			$held = count( lexbunker_mail_case_index( $id ) );
+			$gone = $wp( 'mail ' . $id . ' --unkeep=' . strtoupper( $counsel ) );
+			if ( 0 !== $gone->return_code || ! str_contains( $gone->stdout, "{$counsel} is no longer kept. The messages already added stay in the case." ) || lexbunker_mail_kept_addresses( $id ) || count( lexbunker_mail_case_index( $id ) ) !== $held ) {
+				return 'Let go, the command printed "' . trim( $gone->stdout . $gone->stderr ) . '", the case keeps ' . wp_json_encode( lexbunker_mail_kept_addresses( $id ) ) . ' and holds ' . count( lexbunker_mail_case_index( $id ) ) . " messages of {$held}.";
+			}
+			$twice = $wp( "mail {$id} --unkeep={$counsel}" );
+			return 0 !== $twice->return_code && str_contains( $twice->stderr, 'is not kept for this case' ) ? true : 'Let go a second time, the command printed "' . trim( $twice->stdout . $twice->stderr ) . '".';
 		} )();
 		if ( $id ) {
 			lexbunker_forget_case( $id );

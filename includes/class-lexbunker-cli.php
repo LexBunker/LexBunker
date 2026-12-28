@@ -741,6 +741,9 @@ class Lexbunker_CLI {
 	 * [--keep=<address>]
 	 * : Keep one address, or `@example.com` for everyone at a domain, up to date for the case, as "Kept addresses" in the Mail dialog does: `--update` and the automatic update then add its mail. `--from`, `--to` and `--cc` say where it counts, all three when none is given (an address already kept keeps its own), and `--since` the first day of its mail to keep. Nothing is added unless `--update` is given too, which then adds this address's mail alone.
 	 *
+	 * [--unkeep=<address>]
+	 * : Stop keeping one address, or `@example.com`, up to date for the case, as "Stop keeping" in the Mail dialog does: `--update` and the automatic update no longer add its mail, and what was counted for it is forgotten. The messages already added stay in the case.
+	 *
 	 * [--kept]
 	 * : List the addresses kept for the case: where each counts, its first day, how many of its messages the case holds from that day on, and what Mail held when it was last counted.
 	 *
@@ -797,6 +800,10 @@ class Lexbunker_CLI {
 	 *     | clerk@example.com   | from       |            | 2       |           |            |
 	 *     +---------------------+------------+------------+---------+-----------+------------+
 	 *
+	 *     # Stop keeping one address; the messages already added stay.
+	 *     $ wp lexbunker mail I2099000123 --unkeep=clerk@example.com
+	 *     Success: Jane Q Roe v. John Q Public: clerk@example.com is no longer kept. The messages already added stay in the case.
+	 *
 	 *     # Never take mail naming one address or a whole domain; what the case holds already stays.
 	 *     $ wp lexbunker mail I2099000123 --never=privileged@example.com,@example-firm.com
 	 *     Success: Jane Q Roe v. John Q Public: never adding mail naming privileged@example.com, @example-firm.com.
@@ -832,6 +839,10 @@ class Lexbunker_CLI {
 			}
 			$gone = self::answer( lexbunker_remove_mail( $named[0]['id'] ) );
 			WP_CLI::success( sprintf( '%s: the message and %d of its attachments removed from the case. Mail is untouched.', $case['name'], count( $gone['removed'] ) - 1 ) );
+			return;
+		}
+		if ( isset( $assoc_args['unkeep'] ) ) {
+			$this->mail_unkeep( $case, (string) $assoc_args['unkeep'] );
 			return;
 		}
 		$mailbox = (string) ( $assoc_args['mailbox'] ?? '' );
@@ -1102,6 +1113,21 @@ class Lexbunker_CLI {
 		$since   = lexbunker_mail_coverage_records( $case['id'] )[ $address ]['since'] ?? '';
 		WP_CLI::success( sprintf( '' === $since ? '%s: %s is kept, all of its mail.' : '%s: %s is kept, its mail from %s on.', $case['name'], $address, $since ) );
 		return $address;
+	}
+
+	/**
+	 * Stops keeping the address given by `--unkeep`, and says so; an address not kept is refused.
+	 *
+	 * @param array  $case  The case.
+	 * @param string $typed The address, as typed.
+	 */
+	private function mail_unkeep( array $case, string $typed ): void {
+		$address = lexbunker_mail_single_address( $typed );
+		if ( ! isset( lexbunker_mail_coverage_stored( $case['id'] )[ $address ] ) ) {
+			WP_CLI::error( sprintf( '%s: "%s" is not kept for this case. `--kept` lists those that are.', $case['name'], $typed ) );
+		}
+		lexbunker_mail_unkeep_address( $case['id'], $address );
+		WP_CLI::success( sprintf( '%s: %s is no longer kept. The messages already added stay in the case.', $case['name'], $address ) );
 	}
 
 	/**
