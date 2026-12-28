@@ -31,7 +31,7 @@ $login_seen = array(
 $check(
 	'login-item-plist',
 	'Start with the Mac',
-	'The login item is built only from what the server shows of itself: the same PHP, php.ini, address, folder and router, workers when set, started at login and never kept alive; and none is offered off a Mac, off a local site or off PHP\'s built-in server',
+	'The login item is built only from what the server shows of itself: the same PHP, by the Homebrew link that outlives an upgrade when there is one, php.ini, address, folder and router, workers when set, started at login and never kept alive; and none is offered off a Mac, off a local site or off PHP\'s built-in server',
 	static function () use ( $login_seen ) {
 		$facts = lexbunker_login_item_found( $login_seen );
 		$want  = <<<'PLIST'
@@ -96,6 +96,36 @@ PLIST;
 			'no user'             => lexbunker_login_item_found( array( 'uid' => -1 ) + $login_seen ),
 			'this site'           => lexbunker_login_item_facts(),
 		);
+		// Homebrew's PHP, by the links that outlive `brew upgrade`, read through a made-up file system: each path and the real file it leads to.
+		$cellar = '/opt/homebrew/Cellar/php/8.5.10/bin/php';
+		$older  = '/usr/local/Cellar/php@8.4/8.4.12_1/bin/php';
+		$disk   = array(
+			$cellar                             => $cellar,
+			'/opt/homebrew/bin/php'             => $cellar,
+			$older                              => $older,
+			'/usr/local/opt/php@8.4/bin/php'    => $older,
+			'/usr/local/bin/php'                => '/usr/local/Cellar/php/8.5.10/bin/php',
+			'/opt/example/Cellar/php/bin/php'   => '/opt/example/Cellar/php/bin/php',
+		);
+		$real   = static fn ( string $path ) => $disk[ $path ] ?? false;
+		$said  += array(
+			'Homebrew, linked'        => lexbunker_login_item_stable_php( $cellar, $real ),
+			'Homebrew, a version'     => lexbunker_login_item_stable_php( $older, $real ),
+			'Homebrew, not linked'    => lexbunker_login_item_stable_php( '/opt/homebrew/Cellar/php/8.3.1/bin/php', static fn ( string $path ) => '/opt/homebrew/Cellar/php/8.3.1/bin/php' === $path ? $path : false ),
+			'not Homebrew'            => lexbunker_login_item_stable_php( '/opt/example/bin/php', $real ),
+			'a Cellar of another kind' => lexbunker_login_item_stable_php( '/opt/example/Cellar/php/bin/php', $real ),
+			// After an upgrade the link leads to the new file, and the item written before is still the one that would be written now.
+			'upgraded'                => lexbunker_login_item_plist( (array) lexbunker_login_item_found( array( 'php' => lexbunker_login_item_stable_php( $cellar, $real ) ) + $login_seen ) ) === lexbunker_login_item_plist(
+				(array) lexbunker_login_item_found(
+					array(
+						'php' => lexbunker_login_item_stable_php(
+							'/opt/homebrew/Cellar/php/8.5.11/bin/php',
+							static fn ( string $path ) => in_array( $path, array( '/opt/homebrew/bin/php', '/opt/homebrew/Cellar/php/8.5.11/bin/php' ), true ) ? '/opt/homebrew/Cellar/php/8.5.11/bin/php' : false
+						),
+					) + $login_seen
+				)
+			),
+		);
 		$wants = array(
 			'read back'           => true,
 			'command'             => "/opt/example/bin/php -c /opt/example/etc/php.ini -S localhost:8080 -t '/Users/you/Sites/Roe & Roe' /Users/you/Sites/router.php",
@@ -108,6 +138,12 @@ PLIST;
 			'a host that is none' => null,
 			'no user'             => null,
 			'this site'           => null,
+			'Homebrew, linked'        => '/opt/homebrew/bin/php',
+			'Homebrew, a version'     => '/usr/local/opt/php@8.4/bin/php',
+			'Homebrew, not linked'    => '/opt/homebrew/Cellar/php/8.3.1/bin/php',
+			'not Homebrew'            => '/opt/example/bin/php',
+			'a Cellar of another kind' => '/opt/example/Cellar/php/bin/php',
+			'upgraded'                => true,
 		);
 		return $wants === $said ? true : 'The facts gave ' . wp_json_encode( $said ) . '.';
 	}

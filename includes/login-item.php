@@ -62,7 +62,7 @@ function lexbunker_login_item_seen(): array {
 		'os'          => PHP_OS_FAMILY,
 		'sapi'        => PHP_SAPI,
 		'environment' => wp_get_environment_type(),
-		'php'         => PHP_BINARY,
+		'php'         => lexbunker_login_item_stable_php( PHP_BINARY, 'realpath' ),
 		'ini'         => (string) php_ini_loaded_file(),
 		'host'        => (string) ( $_SERVER['SERVER_NAME'] ?? '' ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- the address the server was started on, checked in lexbunker_login_item_found().
 		'port'        => (string) ( $_SERVER['SERVER_PORT'] ?? '' ), // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- the server's own port, checked in lexbunker_login_item_found().
@@ -74,6 +74,34 @@ function lexbunker_login_item_seen(): array {
 		'uid'         => $uid,
 		'home'        => is_array( $user ) ? (string) $user['dir'] : '',
 	);
+}
+
+/** Where Homebrew links the PHP it installs, outside the Cellar; `%s` is a version, as in `php@8.4`. */
+const LEXBUNKER_BREW_PHP = array( '/opt/homebrew/bin/php', '/opt/homebrew/opt/php/bin/php', '/opt/homebrew/opt/php@%s/bin/php', '/usr/local/bin/php', '/usr/local/opt/php/bin/php', '/usr/local/opt/php@%s/bin/php' );
+
+/**
+ * The path to start PHP by that lasts through `brew upgrade`. PHP_BINARY is
+ * the real file, which for Homebrew's PHP is in its Cellar under the exact
+ * version (…/Cellar/php/8.5.10/bin/php), and an upgrade deletes it. When it
+ * is there, the path is the first of Homebrew's links that leads to the same
+ * file now; otherwise it is PHP_BINARY as it is. Homebrew's php.ini is in
+ * its etc folder, outside the Cellar, and needs nothing of the kind.
+ *
+ * @param string   $php  PHP_BINARY.
+ * @param callable $real What gives a path's real path, or false: realpath(), or a test's own.
+ */
+function lexbunker_login_item_stable_php( string $php, callable $real ): string {
+	$file = $real( $php );
+	if ( ! is_string( $file ) || ! preg_match( '#/Cellar/php(?:@[\d.]+)?/(\d+\.\d+)[^/]*/bin/php$#', $file, $version ) ) {
+		return $php;
+	}
+	foreach ( LEXBUNKER_BREW_PHP as $link ) {
+		$link = sprintf( $link, $version[1] );
+		if ( $real( $link ) === $file ) {
+			return $link;
+		}
+	}
+	return $php;
 }
 
 /**
