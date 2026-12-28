@@ -363,6 +363,58 @@ $check(
 );
 
 $check(
+	'mail-update-late-failed',
+	'Mail',
+	'A message whose attachments Mail downloaded since but which cannot be read is counted as failed by the update that tries it, is not tried or told again while Mail has nothing new of it, and is completed once Mail has',
+	static function () use ( $mail_update_press, $mail_ask ) {
+		$beside = glob( (string) lexbunker_mail_store() . '/*/*/*/Data/1/Attachments/1004' )[0] ?? '';
+		$file   = glob( (string) lexbunker_mail_store() . '/*/*/*/Data/1/Messages/1004.partial.emlx' )[0] ?? '';
+		$away   = $beside . '-away';
+		$whole  = '' === $file ? '' : (string) file_get_contents( $file );
+		$photo  = "{$beside}/3/photo.jpg";
+		if ( '' === $beside || '' === $whole || ! rename( $beside, $away ) ) {
+			return 'The made-up store has no message 1004 with attachments beside it to take away.';
+		}
+		$term = wp_insert_term( 'Mail late failed case', LEXBUNKER_CASE );
+		$id   = is_wp_error( $term ) ? 0 : (int) $term['term_id'];
+		$out  = ( static function () use ( $id, $beside, $away, $file, $whole, $photo, $mail_update_press, $mail_ask ) {
+			$mail_ask( 'POST', '/mail/keep', array( 'case' => $id, 'address' => GENERATED_MAIL_COUNSEL, 'roles' => array( 'from', 'to', 'cc' ) ) );
+			$wants = static fn (): array => lexbunker_mail_to_complete( $id, lexbunker_mail_keys( $id ), lexbunker_mail_find( GENERATED_MAIL_COUNSEL, LEXBUNKER_MAIL_ROLES )['messages'] );
+			$first = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			// Mail downloads the attachments, but the message's own file can no longer be read.
+			rename( $away, $beside );
+			file_put_contents( $file, 'not a message Mail wrote' );
+			if ( 200 !== $first['status'] || array( 1004 ) !== $wants() ) {
+				return 'Once Mail had Exhibit A, an update would read again ' . wp_json_encode( $wants() ) . ' (' . wp_json_encode( $first ) . ').';
+			}
+			$broken = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			if ( 1 !== $broken['failed'] || 0 !== $broken['completed'] ) {
+				return 'With its file unreadable, the update said ' . wp_json_encode( $broken ) . '.';
+			}
+			$again = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			file_put_contents( $file, $whole );
+			if ( 0 !== $again['failed'] || 0 !== $again['completed'] || array() !== $wants() ) {
+				return 'Updated again with nothing new in Mail, the update said ' . wp_json_encode( $again ) . ' and would read again ' . wp_json_encode( $wants() ) . '.';
+			}
+			// Something new of the message in Mail: it is tried again, and its file reads now.
+			mkdir( dirname( $photo ) );
+			file_put_contents( $photo, 'JFIF made-up photograph' );
+			$given = $mail_update_press( $id, GENERATED_MAIL_COUNSEL );
+			return 1 === $given['completed'] && 0 === $given['failed'] && array() === $wants() ? true : 'Once Mail had the photograph as well, the update said ' . wp_json_encode( $given ) . ' and would read again ' . wp_json_encode( $wants() ) . '.';
+		} )();
+		// The store is put back as it was for the checks after this one.
+		file_put_contents( $file, $whole );
+		is_dir( $away ) && rename( $away, $beside );
+		is_file( $photo ) && unlink( $photo );
+		is_dir( dirname( $photo ) ) && rmdir( dirname( $photo ) );
+		if ( $id ) {
+			lexbunker_forget_case( $id );
+		}
+		return $out;
+	}
+);
+
+$check(
 	'mail-update-since',
 	'Mail',
 	'An address kept from a first day: Update adds only its mail sent on or after that day, a message added by hand from before it stays and is not counted, an older message the case holds is still given attachments Mail downloaded since, the day outlasts an update and a plain search, and a day that is not on the calendar is refused',
