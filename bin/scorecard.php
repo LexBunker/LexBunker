@@ -4076,6 +4076,69 @@ $check(
 );
 
 $check(
+	'agent-password-locks',
+	'MCP tools',
+	'The password "Connect an agent…" makes, known by its mark or, made before the mark, by its name, is refused as it signs in to XML-RPC and before any REST route but the MCP server answers it; a password the person made for something else is not limited',
+	static function () {
+		global $wp_rest_application_password_uuid, $wp_rest_application_password_status;
+		$user = get_userdata( 1 );
+		$made = array(
+			'agent'  => WP_Application_Passwords::create_new_application_password(
+				$user->ID,
+				array(
+					'name'   => LEXBUNKER_AGENT_PASSWORD_NAMES[0],
+					'app_id' => LEXBUNKER_AGENT_APP_ID,
+				)
+			),
+			'before' => WP_Application_Passwords::create_new_application_password( $user->ID, array( 'name' => LEXBUNKER_AGENT_PASSWORD_NAMES[1] ) ),
+			'own'    => WP_Application_Passwords::create_new_application_password( $user->ID, array( 'name' => 'Example backup' ) ),
+		);
+		foreach ( $made as $one ) {
+			if ( is_wp_error( $one ) ) {
+				return $one->get_error_message();
+			}
+		}
+		// For the checks bin/scorecard.mjs makes over HTTP once the blueprint has marked the site local, where WordPress takes application passwords.
+		file_put_contents( '/scorecard/agent-passwords.json', wp_json_encode( array( 'user' => $user->user_login ) + array_map( static fn ( $one ) => $one[0], $made ) ) ); // phpcs:ignore
+		$said = array();
+		$yes  = static fn () => true;
+		$was  = get_current_user_id();
+		try {
+			// As XML-RPC signs a password in: an API request that is not a REST one, on a site that takes application passwords.
+			add_filter( 'application_password_is_api_request', $yes );
+			add_filter( 'wp_is_application_passwords_available', $yes );
+			add_filter( 'wp_is_application_passwords_available_for_user', $yes );
+			foreach ( $made as $key => $one ) {
+				$signed                    = wp_authenticate_application_password( null, $user->user_login, $one[0] );
+				$said[ "{$key}, XML-RPC" ] = is_wp_error( $signed ) ? $signed->get_error_code() : 'signed in';
+			}
+			// As a REST request signed in with each, asked for who it is.
+			wp_set_current_user( $user->ID );
+			foreach ( $made as $key => $one ) {
+				$wp_rest_application_password_uuid = $one[1]['uuid'];
+				$said[ "{$key}, users/me" ]        = rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/users/me' ) )->get_status();
+			}
+		} finally {
+			remove_filter( 'application_password_is_api_request', $yes );
+			remove_filter( 'wp_is_application_passwords_available', $yes );
+			remove_filter( 'wp_is_application_passwords_available_for_user', $yes );
+			$wp_rest_application_password_uuid   = null;
+			$wp_rest_application_password_status = null;
+			wp_set_current_user( $was );
+		}
+		$want = array(
+			'agent, XML-RPC'   => 'lexbunker_agent_only',
+			'before, XML-RPC'  => 'lexbunker_agent_only',
+			'own, XML-RPC'     => 'signed in',
+			'agent, users/me'  => 403,
+			'before, users/me' => 403,
+			'own, users/me'    => 200,
+		);
+		return $want === $said ? true : 'Found ' . wp_json_encode( $said ) . '.';
+	}
+);
+
+$check(
 	'search-fold-true',
 	'Search',
 	'After every check above, no page left in the record has a copy of its words that differs from its words folded now',

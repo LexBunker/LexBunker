@@ -11,7 +11,7 @@ import { mcp, overStdio, online, TOOL_NAMES } from './agent.mjs';
 
 const WINDOW = { width: 1000, height: 560 };
 const dialog = '.lexbunker-connect';
-/** The name the application password goes by, and the names earlier releases gave it (PASSWORD_NAME and PASSWORD_NAMES_BEFORE in assets/connect.js). */
+/** The name the application password goes by, and the names earlier releases gave it (LEXBUNKER_AGENT_PASSWORD_NAMES in includes/connect.php). */
 const PASSWORD_NAME = 'Agent (LexBunker)';
 const PASSWORD_NAMES_BEFORE = [ 'Assistant (LexBunker)', 'Claude (LexBunker)' ];
 /** Where everything behind and inside the dialog sits, to show that nothing moved. */
@@ -74,6 +74,7 @@ test( `"Connect an agent…" makes the settings on one press, fits a ${ WINDOW.w
 		expect( await page.$eval( `${ dialog } .lexbunker-dialog-row .is-primary`, ( button ) => button.disabled ), 'whether "Copy" waits for settings to copy' ).toBe( true );
 		block = await makeSettings( page );
 		await picture( page, 'connect' );
+		expect( await page.evaluate( async () => ( await ( await fetch( window.lexbunker.connect.passwords, { headers: { 'X-WP-Nonce': window.lexbunker.nonce } } ) ).json() ).map( ( one ) => one.app_id === window.lexbunker.connect.app ) ), 'whether the password carries the mark that keeps it to the MCP server' ).toEqual( [ true ] );
 		const now = await page.evaluate( ( selector ) => {
 			const doc = document.scrollingElement;
 			const box = document.querySelector( `${ selector } .lexbunker-settings-box` );
@@ -108,6 +109,10 @@ test( `"Connect an agent…" makes the settings on one press, fits a ${ WINDOW.w
 		const servers = Object.entries( JSON.parse( block ).mcpServers );
 		expect( servers.map( ( [ key ] ) => key ).join( ', ' ), 'the servers the settings name' ).toMatch( /^lexbunker-[a-z0-9-]+$/ );
 		const entry = servers[ 0 ][ 1 ];
+		// The password reaches the MCP server alone: asked who it is, WordPress refuses it.
+		const { WP_API_URL: address, WP_API_USERNAME: user, WP_API_PASSWORD: password } = entry.env;
+		const elsewhere = await fetch( address.replace( 'lexbunker/mcp', 'wp/v2/users/me' ), { headers: { Authorization: `Basic ${ Buffer.from( `${ user }:${ password }` ).toString( 'base64' ) }` } } );
+		expect( { status: elsewhere.status, code: ( await elsewhere.json() ).code }, 'the settings\' password asked for wp/v2/users/me' ).toEqual( { status: 403, code: 'lexbunker_agent_only' } );
 		const { answers, failed, said } = await overStdio( entry, asks( roe.id ) );
 		// Offline, npx cannot fetch the bridge: that is this machine's gap, not the plugin's.
 		if ( failed && ! ( await online() ) ) {

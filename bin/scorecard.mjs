@@ -84,6 +84,10 @@ const site = `http://127.0.0.1:${ port }`;
 
 /** The tools an agent is given, by name, sorted; each only reads (the annotation is checked by the release's own asks). */
 const TOOL_NAMES = [ 'case-status', 'cite', 'document', 'email-coverage', 'email-thread', 'emails', 'orders', 'search', 'timeline', 'trial' ].map( ( name ) => `lexbunker-${ name }` );
+/** The MCP protocol version the checks speak over HTTP, which the screen tests speak too (tests/screen/agent.mjs). */
+const MCP_PROTOCOL = '2025-11-25';
+/** The routes the agent's password is asked for and must be refused: the site's posts, the plugin's own import, who it is, and a batch that would carry any of them. */
+const AGENT_REFUSED = [ [ 'GET', '/wp/v2/posts' ], [ 'POST', '/lexbunker/v1/import' ], [ 'GET', '/wp/v2/users/me' ], [ 'POST', '/batch/v1' ] ];
 /** The user's window, which the accessibility scripts' sign-in page is given too. */
 const WINDOW = { width: 1000, height: 560 };
 /** How long WordPress may take to boot and run its checks. */
@@ -516,6 +520,73 @@ const onScreen = async () => {
 	}
 };
 
+/**
+ * What the password "Connect an agent…" makes reaches, asked over HTTP as an
+ * agent's app asks. bin/scorecard.php made three passwords and wrote them
+ * down: the agent's, with the plugin's mark; one made before the mark, known
+ * by an earlier release's name; and one the person made for something else.
+ */
+const agentPasswords = async () => {
+	const group = 'MCP tools';
+	const rows = [
+		[ 'agent-password-refused', 'The agent\'s password, with the mark or made before it, is refused with a 403 on wp/v2/posts, /lexbunker/v1/import, wp/v2/users/me and a batch, and on XML-RPC' ],
+		[ 'agent-password-mcp', 'The agent\'s password, with the mark or made before it, lists the tools over MCP and calls one' ],
+		[ 'own-password-free', 'An application password the person made for something else still reaches wp/v2/users/me, wp/v2/posts and XML-RPC' ],
+	];
+	let made;
+	try {
+		made = JSON.parse( readFileSync( resolve( out, 'agent-passwords.json' ), 'utf8' ) );
+	} catch ( e ) {
+		rows.forEach( ( [ id, name ] ) => add( id, group, name, 'bin/scorecard.php wrote no passwords to ask with.' ) );
+		return;
+	}
+	const signIn = ( password ) => `Basic ${ Buffer.from( `${ made.user }:${ password }` ).toString( 'base64' ) }`;
+	const rest = async ( password, method, route, body, headers = {} ) => {
+		const response = await fetch( `${ site }/?rest_route=${ encodeURIComponent( route ) }`, { method, headers: { Authorization: signIn( password ), 'Content-Type': 'application/json', ...headers }, body: body && JSON.stringify( body ) } );
+		return { status: response.status, session: response.headers.get( 'Mcp-Session-Id' ), body: await response.json().catch( () => ( {} ) ) };
+	};
+	const xmlrpc = async ( password ) => {
+		const text = ( value ) => `<param><value><string>${ value }</string></value></param>`;
+		const response = await fetch( `${ site }/xmlrpc.php`, { method: 'POST', headers: { 'Content-Type': 'text/xml' }, body: `<?xml version="1.0"?><methodCall><methodName>wp.getUsersBlogs</methodName><params>${ text( made.user ) }${ text( password ) }</params></methodCall>` } );
+		const said = await response.text();
+		return /<name>faultCode<\/name>\s*<value><int>(\d+)/.exec( said )?.[ 1 ] || ( /<methodResponse>/.test( said ) ? 'signed in' : said.slice( 0, 80 ) );
+	};
+	const mcp = async ( password ) => {
+		let session = '';
+		const ask = async ( method, params ) => {
+			const answer = await rest( password, 'POST', '/lexbunker/mcp', { jsonrpc: '2.0', id: 1, method, params }, session ? { 'Mcp-Session-Id': session, 'MCP-Protocol-Version': MCP_PROTOCOL } : {} );
+			session = answer.session || session;
+			return answer;
+		};
+		const hello = await ask( 'initialize', { protocolVersion: MCP_PROTOCOL, capabilities: {}, clientInfo: { name: 'scorecard', version: '1' } } );
+		const listed = await ask( 'tools/list', {} );
+		const called = await ask( 'tools/call', { name: 'lexbunker-case-status', arguments: {} } );
+		const tools = ( listed.body.result?.tools || [] ).map( ( tool ) => tool.name ).sort().join( ', ' );
+		return { hello: hello.status, tools: tools === TOOL_NAMES.join( ', ' ) ? 'all' : tools || JSON.stringify( listed.body ).slice( 0, 120 ), called: called.status === 200 && called.body.result && ! called.body.result.isError ? 'answered' : JSON.stringify( called.body ).slice( 0, 120 ) };
+	};
+	const found = { refused: {}, mcp: {}, own: {} };
+	try {
+		for ( const key of [ 'agent', 'before' ] ) {
+			for ( const [ method, route ] of AGENT_REFUSED ) {
+				const { status, body } = await rest( made[ key ], method, route, 'POST' === method ? {} : undefined );
+				found.refused[ `${ key } ${ method } ${ route }` ] = `${ status } ${ body.code }`;
+			}
+			found.refused[ `${ key } XML-RPC` ] = await xmlrpc( made[ key ] );
+			found.mcp[ key ] = await mcp( made[ key ] );
+		}
+		found.own = { me: ( await rest( made.own, 'GET', '/wp/v2/users/me' ) ).status, posts: ( await rest( made.own, 'GET', '/wp/v2/posts' ) ).status, xmlrpc: await xmlrpc( made.own ) };
+	} catch ( e ) {
+		rows.forEach( ( [ id, name ] ) => add( id, group, name, `The site could not be asked: ${ e.message }` ) );
+		return;
+	}
+	const wrong = ( seen, want ) => Object.entries( seen ).filter( ( [ , value ] ) => JSON.stringify( value ) !== JSON.stringify( want ) );
+	const say = ( list ) => ! list.length || list.map( ( [ key, value ] ) => `${ key }: ${ JSON.stringify( value ) }` ).join( '; ' );
+	// WordPress's XML-RPC server answers a sign-in it refuses with fault 403, whatever refused it.
+	const refusedWrong = wrong( found.refused, '403 lexbunker_agent_only' ).filter( ( [ key, value ] ) => ! ( key.endsWith( 'XML-RPC' ) && '403' === value ) );
+	const own = { me: 200, posts: 200, xmlrpc: 'signed in' };
+	[ refusedWrong, wrong( found.mcp, { hello: 200, tools: 'all', called: 'answered' } ), Object.entries( found.own ).filter( ( [ key, value ] ) => own[ key ] !== value ) ].forEach( ( list, at ) => add( rows[ at ][ 0 ], group, rows[ at ][ 1 ], say( list ) ) );
+};
+
 if ( ! wordpress ) {
 	checks.push( ...native );
 } else if ( ! ( await booted() ) ) {
@@ -527,6 +598,7 @@ if ( ! wordpress ) {
 		add( 'wordpress', 'Install', 'The checks inside WordPress ran', 'bin/scorecard.php wrote no answers: ' + log().trim().split( '\n' ).slice( -4 ).join( ' ' ) );
 	}
 	checks.push( ...native );
+	await agentPasswords();
 	if ( runs( 'screen' ) ) {
 		await onScreen();
 	}
