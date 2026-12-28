@@ -734,10 +734,11 @@ body {
 	position: relative;
 }
 
-/* What mail was added by itself, over the bar's right end and on its colour, so it hides what is under it and moves nothing. */
+/* What mail was added by itself, over the bar's right end and on its colour, so it hides what is under it and moves nothing. It is never wider than the line it lies over. */
 .lexbunker-mailed {
 	position: absolute;
 	inset: 0 0 0 auto;
+	max-width: 100%;
 	display: flex;
 	align-items: center;
 	padding: 0 var(--lexbunker-gap);

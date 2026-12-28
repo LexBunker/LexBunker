@@ -1024,7 +1024,7 @@ const automatic = { turn: Promise.resolve(), running: false, caseId: 0 };
  *
  * @param {Object}   current The open case.
  * @param {Function} onAdded Called with the papers made, once any were.
- * @param {Function} onDone  Called with how many messages were added, when more than none.
+ * @param {Function} onDone  Called with how many messages were added and how many the case held were given attachments, when either is more than none.
  * @return {Promise<number|undefined>} The seconds the site says to wait before asking again; nothing when it could not be asked.
  */
 export const updateKept = ( current, onAdded, onDone ) => {
@@ -1049,7 +1049,7 @@ export const updateKept = ( current, onAdded, onDone ) => {
  *
  * @param {Object}   current The open case.
  * @param {Function} onAdded Called with the papers made, once any were.
- * @param {Function} onDone  Called with how many messages were added, when more than none.
+ * @param {Function} onDone  Called with how many messages were added and how many the case held were given attachments, when either is more than none.
  * @return {Promise<number|undefined>} What updateKept() answers.
  */
 const runKept = async ( current, onAdded, onDone ) => {
@@ -1062,9 +1062,11 @@ const runKept = async ( current, onAdded, onDone ) => {
 		// The messages added, as against those the case held and was given attachments since: a batch lists the added first (includes/mail-update.php).
 		const fresh = [];
 		let added = 0;
+		let completed = 0;
 		for ( const one of turn.addresses ) {
 			await addFor( current.id, one, '', turn.skip_automated, ( did ) => {
 				added += did.added;
+				completed += did.completed;
 				papers.push( ...did.papers );
 				fresh.push( ...did.papers.slice( 0, did.added ).map( ( paper ) => paper.id ) );
 			} );
@@ -1072,8 +1074,8 @@ const runKept = async ( current, onAdded, onDone ) => {
 		if ( papers.length ) {
 			onAdded( papers, fresh );
 		}
-		if ( added ) {
-			onDone( added );
+		if ( added || completed ) {
+			onDone( added, completed );
 		}
 		return turn.wait;
 	} catch ( error ) {

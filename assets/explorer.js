@@ -1227,8 +1227,13 @@ const askKept = () => {
 			}
 			return takeMail( current );
 		},
-		( added ) => {
-			mailed.textContent = `Mail: ${ added.toLocaleString() } added`;
+		( added, completed ) => {
+			const given = completed ? `attachments added to ${ plural( completed, 'message', 'messages' ) }` : '';
+			mailed.textContent = `Mail: ${ [ added ? `${ added.toLocaleString() } added` : '', given ].filter( Boolean ).join( ', ' ) }`;
+			// New messages are said as they are listed; attachments alone are said here.
+			if ( ! added ) {
+				speak( `Mail: ${ given }` );
+			}
 			clearTimeout( mailedTimer );
 			mailedTimer = setTimeout( () => ( mailed.textContent = '' ), MAILED_SHOWN );
 		}
