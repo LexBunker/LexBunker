@@ -363,7 +363,7 @@ const standard = runs( 'host' ) ? phpcsCheck() : null;
 /** The colours of the screen, judged from the stylesheet alone (bin/contrast.mjs). */
 const contrast = runs( 'host' ) ? ( () => {
 	const { under } = contrastCheck();
-	return { id: 'contrast', group: 'Keyboard and screen reader', name: `Every colour token meets WCAG AAA in the light theme and the dark: text ${ TEXT_CONTRAST }:1, controls and focus ${ PART_CONTRAST }:1`, status: under.length ? 'fail' : 'pass', detail: under.length ? `Under the minimum: ${ under.join( ', ' ) }.` : '' };
+	return { id: 'contrast', group: 'Keyboard and screen reader', name: `Every colour token meets WCAG AAA in the light theme, the dark and each of a reader's colours: text ${ TEXT_CONTRAST }:1, controls and focus ${ PART_CONTRAST }:1`, status: under.length ? 'fail' : 'pass', detail: under.length ? `Under the minimum: ${ under.join( ', ' ) }.` : '' };
 } )() : null;
 const release = runs( 'release' ) ? releaseCheck() : null;
 const pluginChecked = release && pluginCheck( release.folder );
