@@ -3732,6 +3732,55 @@ $check(
 	}
 );
 
+$check(
+	'search-same',
+	'Large cases',
+	'A case\'s papers are listed, and searched, exactly as WordPress\'s own way of fetching them and their meta would list and search them: every paper and its fields, every page found, its order, its passage and what the search tool answers',
+	static function () use ( $run ) {
+		$queries = array( 'temporary custody granted', '"temporary custody"', 'adjourned', 'custody', 'filing', 'quokka', 'zebra' );
+		// Both ways, each from an empty cache: as the plugin fetches papers, and with a filter on how meta is fetched and read, under which it leaves that to WordPress.
+		$answers = static function ( bool $core ) use ( $run, $queries ): array {
+			$out = array();
+			if ( $core ) {
+				add_filter( 'update_post_metadata_cache', '__return_null' );
+				add_filter( 'get_post_metadata', '__return_null' );
+			}
+			foreach ( lexbunker_cases() as $case ) {
+				wp_cache_flush();
+				$out[ "{$case['id']} papers" ] = wp_json_encode( lexbunker_papers( $case['id'], true ) );
+				foreach ( $queries as $query ) {
+					wp_cache_flush();
+					$out[ "{$case['id']} {$query}" ] = wp_json_encode( $run( 'lexbunker/search', array( 'case' => (string) $case['id'], 'query' => $query ) ) );
+				}
+			}
+			remove_filter( 'update_post_metadata_cache', '__return_null' );
+			remove_filter( 'get_post_metadata', '__return_null' );
+			return $out;
+		};
+		$plugin = $answers( false );
+		$wrong  = array_keys( array_diff_assoc( $answers( true ), $plugin ) );
+		if ( $wrong ) {
+			return 'Fetched as WordPress fetches them, these answered otherwise: ' . implode( ', ', $wrong ) . '.';
+		}
+		// Every other paper of the large case: asked by the case's term, the pages of the papers left out are passed over, and what is found is what naming each paper finds.
+		$large  = get_term_by( 'name', 'Large v. Case', LEXBUNKER_CASE );
+		$papers = $large ? array_column( lexbunker_papers( $large->term_id ), null, 'id' ) : array();
+		$half   = array_filter( $papers, static fn ( array $paper ): bool => 0 === $paper['number'] % 2 );
+		foreach ( array( 'affirms', 'quokka', '"penalty of perjury"', 'zebra' ) as $query ) {
+			$terms = lexbunker_search_terms( $query );
+			$named = lexbunker_search_pages( $half, $terms, LEXBUNKER_SEARCH_LIMIT );
+			if ( count( $half ) <= LEXBUNKER_SEARCH_NAMED || lexbunker_search_pages( $half, $terms, LEXBUNKER_SEARCH_LIMIT, 0, 0, $large->term_id ) !== $named ) {
+				return 'Searching ' . count( $half ) . ' papers of the large case for ' . $query . ' by the case\'s term found what naming each paper did not.';
+			}
+			// A word on every page is found on every page of the half searched, and on none of the other half.
+			if ( 'affirms' === $query && 2 * count( $half ) !== $named['total'] ) {
+				return 'A word on every page was found on ' . $named['total'] . ' pages of the ' . count( $half ) . ' papers searched.';
+			}
+		}
+		return true;
+	}
+);
+
 /* ---- What an agent has read ---- */
 
 // An answer as the MCP Adapter hands it on once a tool has given it: to this plugin's server, or to another's.
