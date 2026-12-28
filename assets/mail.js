@@ -355,8 +355,8 @@ add.addEventListener( 'click', async () => {
 } );
 
 /** One address's line of the result Update gives. */
-/** What an update says of the messages already in the case that were given attachments Mail downloaded since; nothing when there were none. */
-const completedSaid = ( completed ) => ( completed ? `Attachments Mail downloaded since were added to ${ plural( completed, 'message', 'messages' ) } already in the case.` : '' );
+/** What an update says of the messages already in the case that were given attachments they lacked, from Mail or an export; nothing when there were none. */
+const completedSaid = ( completed ) => ( completed ? `Missing attachments were added to ${ plural( completed, 'message', 'messages' ) } already in the case.` : '' );
 
 const updatedRow = ( address, added ) => el( 'p', { className: 'lexbunker-updated', textContent: `${ address }: ${ plural( added, 'message', 'messages' ) } added` } );
 

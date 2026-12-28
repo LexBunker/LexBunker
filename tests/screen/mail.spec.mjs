@@ -548,7 +548,7 @@ test( 'Update says, apart from the messages added, how many messages already in 
 			const text = document.querySelector( `${ selector } .lexbunker-mail-note` ).textContent;
 			return /^Added \d+ new from 1 address\./.test( text ) && text;
 		}, mailDialog, { timeout: STEP_MS } ).then( ( handle ) => handle.jsonValue() );
-		if ( ! / Already in the case: \d+\. Attachments Mail downloaded since were added to 1 message already in the case\.$/.test( note ) ) {
+		if ( ! / Already in the case: \d+\. Missing attachments were added to 1 message already in the case\.$/.test( note ) ) {
 			return `After Update the line under the list says: ${ note }`;
 		}
 		await page.keyboard.press( 'Escape' );

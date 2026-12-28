@@ -748,7 +748,7 @@ class Lexbunker_CLI {
 	 * : List the addresses kept for the case: where each counts, its first day, how many of its messages the case holds from that day on, and what Mail held when it was last counted.
 	 *
 	 * [--update]
-	 * : Go through every address kept for the case and add the messages it lacks, as Update in the Mail dialog does, in batches, then write each address's coverage record again. A message the case holds without some of its attachments is given those Apple Mail has downloaded since, and counted as completed. Prints a line for each address. Name the case when the site holds several; `--address` narrows it to one kept address, and `--mailbox` reads an exported mailbox instead of Apple Mail.
+	 * : Go through every address kept for the case and add the messages it lacks, as Update in the Mail dialog does, in batches, then write each address's coverage record again. A message the case holds without some of its attachments is given those Apple Mail has downloaded since, or that the export given with `--mailbox` now carries, and counted as completed. Prints a line for each address. Name the case when the site holds several; `--address` narrows it to one kept address, and `--mailbox` reads an exported mailbox instead of Apple Mail.
 	 *
 	 * [--skip-automated]
 	 * : With `--update`: leave out messages a machine sent. Without it the case's own choice applies; `--no-skip-automated` adds them.
@@ -781,15 +781,15 @@ class Lexbunker_CLI {
 	 *
 	 *     # Bring the case up to date from every address kept for it, as a scheduled job could.
 	 *     $ wp lexbunker mail I2099000123 --update
-	 *     counsel@example.com: 3 added, 1 completed with attachments Mail downloaded since, 5 already in the case, 1 left out, 0 refused, 0 failed.
-	 *     clerk@example.com: 0 added, 0 completed with attachments Mail downloaded since, 2 already in the case, 0 left out, 1 refused, 0 failed.
-	 *     Success: Jane Q Roe v. John Q Public: 3 messages added, 1 completed with attachments Mail downloaded since, 1 left out, 1 refused, 0 failed, from 2 addresses.
+	 *     counsel@example.com: 3 added, 1 completed with missing attachments, 5 already in the case, 1 left out, 0 refused, 0 failed.
+	 *     clerk@example.com: 0 added, 0 completed with missing attachments, 2 already in the case, 0 left out, 1 refused, 0 failed.
+	 *     Success: Jane Q Roe v. John Q Public: 3 messages added, 1 completed with missing attachments, 1 left out, 1 refused, 0 failed, from 2 addresses.
 	 *
 	 *     # Keep one address from a day on, leaving its older mail out, and add what it has sent since.
 	 *     $ wp lexbunker mail I2099000123 --keep=counsel@example.com --since=2031-03-01 --update
 	 *     Success: Jane Q Roe v. John Q Public: counsel@example.com is kept, its mail from 2031-03-01 on.
-	 *     counsel@example.com: 2 added, 0 completed with attachments Mail downloaded since, 1 already in the case, 0 left out, 0 refused, 0 failed.
-	 *     Success: Jane Q Roe v. John Q Public: 2 messages added, 0 completed with attachments Mail downloaded since, 0 left out, 0 refused, 0 failed, from 1 address.
+	 *     counsel@example.com: 2 added, 0 completed with missing attachments, 1 already in the case, 0 left out, 0 refused, 0 failed.
+	 *     Success: Jane Q Roe v. John Q Public: 2 messages added, 0 completed with missing attachments, 0 left out, 0 refused, 0 failed, from 1 address.
 	 *
 	 *     # The addresses kept, and how much of each the case holds.
 	 *     $ wp lexbunker mail I2099000123 --kept
@@ -1178,7 +1178,7 @@ class Lexbunker_CLI {
 			foreach ( $row['failed'] as $failed ) {
 				WP_CLI::warning( sprintf( 'Message %s was not added: %s', $failed['id'], $failed['why'] ) );
 			}
-			WP_CLI::line( sprintf( '%s: %d added, %d completed with attachments Mail downloaded since, %d already in the case, %d left out, %d refused, %d failed.', $row['address'], $row['added'], $row['completed'], $row['held'], $row['left_out'], $row['refused'], count( $row['failed'] ) ) );
+			WP_CLI::line( sprintf( '%s: %d added, %d completed with missing attachments, %d already in the case, %d left out, %d refused, %d failed.', $row['address'], $row['added'], $row['completed'], $row['held'], $row['left_out'], $row['refused'], count( $row['failed'] ) ) );
 			if ( $row['stalled'] ) {
 				WP_CLI::warning( sprintf( '%s was stopped: a batch added nothing and moved no further, so some of its messages are still missing.', $row['address'] ) );
 			}
@@ -1188,7 +1188,7 @@ class Lexbunker_CLI {
 			$sum['refused']   += $row['refused'];
 			$sum['failed']    += count( $row['failed'] );
 		}
-		WP_CLI::success( sprintf( '%s: %d %s added, %d completed with attachments Mail downloaded since, %d left out, %d refused, %d failed, from %d %s.', $case['name'], $sum['added'], 1 === $sum['added'] ? 'message' : 'messages', $sum['completed'], $sum['left_out'], $sum['refused'], $sum['failed'], count( $rows ), 1 === count( $rows ) ? 'address' : 'addresses' ) );
+		WP_CLI::success( sprintf( '%s: %d %s added, %d completed with missing attachments, %d left out, %d refused, %d failed, from %d %s.', $case['name'], $sum['added'], 1 === $sum['added'] ? 'message' : 'messages', $sum['completed'], $sum['left_out'], $sum['refused'], $sum['failed'], count( $rows ), 1 === count( $rows ) ? 'address' : 'addresses' ) );
 	}
 
 	/**

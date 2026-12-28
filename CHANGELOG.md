@@ -3,7 +3,7 @@
 ## Unreleased
 
 - A PDF Mail has downloaded since its message was added, but that the site cannot write its copy of, is said as "could not be added" by the update that tried it, and is not tried or said again until Mail has something new of that message. Before, every update tried it again and said nothing.
-- A message added from an exported mailbox whose program had not downloaded an attachment is given it by an Update from a later export that carries it, and counted as completed. Before, only Apple Mail could complete a message. One the export still carries no more of is not read again.
+- A message added from an exported mailbox that held an attachment's part named and empty is given the attachment by an Update from a later export that carries it, and counted as completed. Before, only Apple Mail could complete a message. One the export still carries no more of is not read again. Update, and `wp lexbunker mail --update`, now say "Missing attachments were added to 1 message" and "1 completed with missing attachments", where they said the attachments came from Mail.
 - The log the login item writes, `site-<port>.log`, is cut to its newest 64 KB once it grows past 256 KB, so it no longer grows without end and a recent failed start stays in it.
 
 ## 0.5.1
