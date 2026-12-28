@@ -26,12 +26,12 @@ import { voice, speak } from './speak.js';
 
 /** The bridge the agent's app runs, at the version this plugin is checked against (bin/scorecard.mjs). */
 const BRIDGE = '@automattic/mcp-wordpress-remote@0.5.5';
-/** The name the password goes by in WordPress, under Users, Profile, Application Passwords. */
-const PASSWORD_NAME = 'Agent (LexBunker)';
-/** The names it went by in earlier releases, so that settings made again replace a password of any of them. */
-const PASSWORD_NAMES_BEFORE = [ 'Assistant (LexBunker)', 'Claude (LexBunker)' ];
-
 const site = api.connect;
+
+/** The name the password goes by in WordPress, under Users, Profile, Application Passwords; the rest of `site.names` are the names it went by in earlier releases (LEXBUNKER_AGENT_PASSWORD_NAMES in includes/connect.php). */
+const [ PASSWORD_NAME ] = site.names;
+/** Whether a password is one made here, by the mark it carries or, made before the mark, by its name: lexbunker_is_agent_password() in includes/connect.php, which keeps it to the MCP server. */
+const isAgents = ( one ) => one.app_id === site.app || site.names.includes( one.name );
 
 const make = el( 'button', { className: 'lexbunker-button is-primary is-large', type: 'button', textContent: 'Make the settings for your agent' } );
 const box = el( 'textarea', { className: 'lexbunker-settings-box', readOnly: true, wrap: 'off', spellcheck: false, ariaLabel: 'The settings for your agent', hidden: true } );
@@ -100,13 +100,13 @@ const madeBefore = async () => {
 	}
 };
 
-/** Has WordPress make a password, then removes the ones made here before it, so they do not pile up. A new one is made first: a failure leaves the old one working. */
+/** Has WordPress make a password with the plugin's mark, which keeps it to the MCP server, then removes the ones made here before it, so they do not pile up. A new one is made first: a failure leaves the old one working. */
 const makePassword = async () => {
-	const made = await ask( site.passwords, { method: 'POST', body: JSON.stringify( { name: PASSWORD_NAME } ) } );
+	const made = await ask( site.passwords, { method: 'POST', body: JSON.stringify( { name: PASSWORD_NAME, app_id: site.app } ) } );
 	try {
 		const all = await ask( site.passwords );
 		// One at a time: WordPress keeps a user's passwords in one field that each removal reads and writes whole, so removals sent together undo one another and leave passwords behind.
-		for ( const one of all.filter( ( each ) => [ PASSWORD_NAME, ...PASSWORD_NAMES_BEFORE ].includes( each.name ) && each.uuid !== made.uuid ) ) {
+		for ( const one of all.filter( ( each ) => isAgents( each ) && each.uuid !== made.uuid ) ) {
 			await ask( `${ site.passwords }/${ one.uuid }`, { method: 'DELETE' } );
 		}
 	} catch ( error ) {
