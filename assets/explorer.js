@@ -383,10 +383,10 @@ const showChooser = () => {
 const bar = el( 'header', { className: 'lexbunker-bar' }, [ caseName, agentMark( logoMark() ), picker, searchWrap, mailButton, more ] );
 // Over the list, the kinds of paper it can be kept to.
 const kinds = kindFilter( () => showKind() );
-// Each pane opens with a heading, so a screen reader's list of headings goes from pane to pane (WCAG 2.4.10). They are not on screen, where the panes say the same in their own words: the list in the count under it, and in the kinds over it when the case has kinds, and the open paper in the line under it. A message open in the reader has its subject for its heading.
-const browseTitle = el( 'h2', { className: 'lexbunker-hidden', textContent: 'Papers' } );
+// Each pane opens with a heading, so a screen reader's list of headings goes from pane to pane (WCAG 2.4.10). The list's is on screen, a quiet line over it with the kinds beside it. The open paper's is kept off screen: the line under the paper names it in the same words, and a second line over the PDF would take room from the page to say it again. A message open in the reader has its subject for its heading, on screen.
+const browseTitle = el( 'h2', { className: 'lexbunker-pane-title', textContent: 'Papers' } );
 const readTitle = el( 'h2', { className: 'lexbunker-hidden', hidden: true } );
-const browse = el( 'section', { className: 'lexbunker-browse', ariaLabel: 'Papers' }, [ browseTitle, kinds.node, list, status ] );
+const browse = el( 'section', { className: 'lexbunker-browse', ariaLabel: 'Papers' }, [ el( 'div', { className: 'lexbunker-browse-head' }, [ browseTitle, kinds.node ] ), list, status ] );
 const reader = el( 'section', { className: 'lexbunker-read', ariaLabel: 'Document' }, [ readTitle, hint, viewer, message, readStatus ] );
 const panes = el( 'main', { className: 'lexbunker-panes' }, [
 	browse,

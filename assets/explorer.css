@@ -476,15 +476,30 @@ body {
 	visibility: hidden;
 }
 
-/* The list between the kinds it can be kept to and its status line, each in a row of its own so a case with no kinds gives that row no room. Only the list scrolls. */
+/* The list between its head and its status line. Only the list scrolls. */
 .lexbunker-browse {
 	display: grid;
 	grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
-.lexbunker-filter {
+/* The list's heading, a quiet line over it as the words pane's is, and after it, when the case has kinds, the kinds the list can be kept to, ruled off as a control of the line. */
+.lexbunker-browse-head {
 	grid-row: 1;
+	display: flex;
+	align-items: center;
+	min-width: 0;
 	border-bottom: 1px solid var(--lexbunker-rule);
+}
+
+.lexbunker-browse-head > .lexbunker-pane-title {
+	flex: none;
+	padding: var(--lexbunker-nudge) var(--lexbunker-gap);
+}
+
+.lexbunker-filter {
+	flex: 1;
+	min-width: 0;
+	border-left: 1px solid var(--lexbunker-rule);
 }
 
 .lexbunker-browse > .lexbunker-list {
@@ -688,8 +703,8 @@ body {
 	font-variant-numeric: tabular-nums;
 }
 
-/* The pane's heading, in the line's own size and the weight of bold text. */
-.lexbunker-words-title {
+/* A pane's heading, in the line's own size and the weight of bold text. */
+.lexbunker-pane-title {
 	margin: 0;
 	color: inherit;
 	font-size: inherit;
