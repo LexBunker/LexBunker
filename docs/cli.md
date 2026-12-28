@@ -34,6 +34,7 @@ that holds one case it can be left out.
 | [`search`](#wp-lexbunker-search) | Searches a case: titles first, then every page that uses all the words. |
 | [`status`](#wp-lexbunker-status) | Says where a case stands. |
 | [`timeline`](#wp-lexbunker-timeline) | Lists what was filed and what was heard between two days, oldest first. |
+| [`trial`](#wp-lexbunker-trial) | Lists the Trial set: the papers a trial commonly rests on, and why each is in. |
 
 ```
 # Read a folder, then see where the case stands.
@@ -663,5 +664,42 @@ $ wp lexbunker timeline --from=2031-03-10 --to=2031-03-10
 | 2031-03-10 | hearing | Hearing 2031-03-10.pdf | Hearing 2031-03-10 |        | 42    |
 +------------+---------+------------------------+--------------------+--------+-------+
 $ wp lexbunker document "Hearing 2031-03-10.pdf"
+```
+
+## wp lexbunker trial
+
+Lists the Trial set: the papers a trial commonly rests on, and why each is in.
+
+Every order and every order to show cause not marked proposed, every
+statement of net worth, by filer, with each filer's latest by filing day
+and the older ones superseded, and the papers of the kinds a trial or a
+hearing gives, then the papers a person added at the screen and those a
+person took out, which stay out. What a paper is comes from the court's
+Document List, the name of the court's download, a transcript's pages or
+a person; no paper's words are read. The last lines say how far the
+court's list runs, and what the set is not. It is the answer of the
+trial tool. A federal case has no Trial set yet.
+
+```
+wp lexbunker trial [<case>] [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case. |  |  |
+| `[--format=<format>]` | The set as lines to read, or the whole answer as the tool gives it. | `card` | `card`, `json`, `yaml` |
+
+```
+$ wp lexbunker trial I2099000123
+Orders and orders to show cause (1):
+  NYSCEF Doc. No. 5, DECISION + ORDER ON MOTION, filed 2099-05-20. Its kind is order, from the court's Document List.
+Statements of net worth (2):
+  NYSCEF Doc. No. 12, STATEMENT OF NET WORTH, filed 2099-03-01 by Roe, Jane: superseded by NYSCEF Doc. No. 31.
+  NYSCEF Doc. No. 31, STATEMENT OF NET WORTH, filed 2099-08-01 by Roe, Jane: latest.
+Trial papers (1):
+  NYSCEF Doc. No. 48, TRIAL/HEARING MINUTES, filed 2099-09-20. Its kind is trial-minutes, from the court's Document List.
+Added by a person (none).
+Taken out by a person (none).
+The court's Document List runs to NYSCEF Doc. No. 48, its newest entry dated 2099-09-20, and knows nothing filed after it. Trial papers may lie past it: …
 ```
 

@@ -2,7 +2,7 @@ _Generated from the code by `node bin/docs.mjs`. To change this page, change the
 
 # MCP tools
 
-The papers of a court case kept on this site, and the mail a person chose to add to it: where the case stands, full-text search by page, any page word for word, the filings, hearings and mail in order, the court's orders with the notices of entry its list ties to them, and citations. It reads and never writes, and it does not reach the mailbox: only messages already added to a case.
+The papers of a court case kept on this site, and the mail a person chose to add to it: where the case stands, full-text search by page, any page word for word, the filings, hearings and mail in order, the court's orders with the notices of entry its list ties to them, the Trial set, and citations. It reads and never writes, and it does not reach the mailbox: only messages already added to a case.
 
 |  |  |
 | --- | --- |
@@ -267,6 +267,40 @@ false, `source`, and `say`. In a federal case `notices` and `untied` are
 null and `looked_in` has `source` `federal`.
 
 Answered by `lexbunker_tool_orders()`.
+
+### Annotations
+
+| Annotation | Value |
+| --- | --- |
+| `readOnlyHint` | `true` |
+| `idempotentHint` | `true` |
+
+## lexbunker-trial
+
+The papers of a case that a trial commonly rests on, each with its citation, `why` it is in, and `from`, where that came from. `orders`: every decision, order and judgment, and every order to show cause the court's type does not mark proposed, oldest first. `net_worth`: every statement of net worth, by filer, each with its `status`: `latest`, the filer's newest by filing day; `superseded`, with `superseded_by`; `same_day`, when the filer filed more than one on its latest day and which came later is not known; `not_compared`, when who filed it or its day is not known; or `returned`, when the court's Document List marks it returned for correction, which supersedes nothing. `filer` is whoever filed it, as the court's list names them, often counsel and not the party. `trial_papers`: trial exhibit lists, witness lists, stipulated facts, minutes and transcripts, by their kind, which says nothing of which hearing they are of. `added`: papers a person put in at the screen. `taken_out`: papers a person took out at the screen, which stay out whatever their kind. What a paper is comes from the court's Document List, the name of the court's download, a transcript's pages, or a person (`from`: `list`, `name`, `pages` or `person`); no paper's words are read. A paper the list names that the folder lacks is listed from the list, with `in_folder` false and `received`, the day the court's system took it, in place of `filed`. `looked_in` says how far the court's Document List runs and what may lie past it: read it before taking the set as whole. The set is not a finding of what the court received, admitted or may consider, and trial exhibits are not listed. A federal case has no Trial set yet, and is answered with `federal` true.
+
+Known to WordPress as the ability `lexbunker/trial` ("Trial set").
+
+### Takes
+
+| Input | Type | Required | Default | What it is |
+| --- | --- | --- | --- | --- |
+| `case` | string |  |  | Which case: its name, case number or slug. Leave out when the site holds one case. |
+
+### Answers with
+
+The answer holds `orders`, `net_worth`, `trial_papers`, `added` and
+`taken_out`, each at most LEXBUNKER_TRIAL_LIMIT papers, each paper as
+lexbunker_order_row() gives it with `why`, a sentence, and `from`, the
+source of its kind (`list`, `name`, `pages`, `person`) or `person` for a
+paper a person added or took out; a statement of net worth also has its
+`status`, and `superseded_by` when it is superseded. `looked_in` has
+`source` (`list`, `folder` or `none`), with `runs_to`, `latest` and
+`past` for a list, and `say`. `say` is what the set is and is not, and
+`more` is true when a part had more papers than it lists. A federal case
+is answered with `federal` true, `say`, and the parts null.
+
+Answered by `lexbunker_tool_trial()`.
 
 ### Annotations
 

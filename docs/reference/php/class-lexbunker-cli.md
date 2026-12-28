@@ -107,6 +107,27 @@ on. It is the answer of the orders tool, and it gives no deadline.
 - `array $args`: The case, when given.
 - `array $assoc_args`: The format.
 
+### Lexbunker_CLI::trial()
+
+```php
+public function trial( array $args, array $assoc_args ): void
+```
+
+Lists the Trial set: the papers a trial commonly rests on, and why each is in.
+
+Every order and every order to show cause not marked proposed, every
+statement of net worth, by filer, with each filer's latest by filing day
+and the older ones superseded, and the papers of the kinds a trial or a
+hearing gives, then the papers a person added at the screen and those a
+person took out, which stay out. What a paper is comes from the court's
+Document List, the name of the court's download, a transcript's pages or
+a person; no paper's words are read. The last lines say how far the
+court's list runs, and what the set is not. It is the answer of the
+trial tool. A federal case has no Trial set yet.
+
+- `array $args`: The case, when given.
+- `array $assoc_args`: The format.
+
 ### Lexbunker_CLI::papers()
 
 ```php
@@ -438,6 +459,18 @@ could not be tied, then what an order with none rests on.
 
 - `array $orders`: What lexbunker_tool_orders() answered.
 - Returns `list<string>`
+
+### Lexbunker_CLI::paper_line()
+
+```php
+private static function paper_line( array $row ): string
+```
+
+A paper of the orders or trial tool's answer as a line: its citation,
+title and day. A paper the folder lacks is named as the list names it,
+never cited as if it were held.
+
+- `array $row`: The paper, as lexbunker_order_row() gives it.
 
 ### Lexbunker_CLI::status_card()
 

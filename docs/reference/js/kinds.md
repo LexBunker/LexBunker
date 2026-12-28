@@ -4,7 +4,8 @@ _Generated from the code by `node bin/docs.mjs`. To change this page, change the
 
 What a paper is: its kind, from the short fixed list the site reads the
 court's document types into (includes/kind.php). Two controls: one over
-the list that keeps it to the papers of one kind, and one under the open
+the list that keeps it to the papers of one kind, or of the Trial set
+(assets/trial.js), and one under the open
 paper that says what it is and where that came from, and lets a person
 say otherwise or go back to what the court gives.
 
@@ -20,6 +21,22 @@ KINDS
 ```
 
 Each kind's name as a person reads it, in the site's order.
+
+### shownBy
+
+```js
+shownBy( chosen ) => ( paper )
+```
+
+Whether a paper is among those the list's choice keeps: of a kind, or in the Trial set.
+
+### chosenName
+
+```js
+chosenName( chosen )
+```
+
+What the list's choice is called: a kind's name, or the Trial set's.
 
 ### kindSaid
 
@@ -43,9 +60,10 @@ The kind a person gave a paper, as a word for its row, or nothing: the title alr
 kindFilter( chosen )
 ```
 
-The control over the list: every paper, or the papers of one kind. It
-offers only the kinds the case has, each with how many papers are of it,
-and is out of the page for a case that has none.
+The control over the list: every paper, the papers of the Trial set, or
+the papers of one kind. It offers the Trial set and the kinds only where
+the case has papers of them, each with how many, and is out of the page
+for a case that has none.
 
 - `{Function} chosen`: Called when a person chooses.
 - Returns `{Object}`: `node`; `fill( papers, kind )`, which offers what those papers have with `kind` chosen; and `value()`, the kind chosen, or '' for every paper.

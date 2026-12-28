@@ -10,7 +10,7 @@ transcript.php, import.php, ocr.php, words.php) and of the mail a person
 adds to the case from Apple Mail (includes/mail.php, mail-store.php,
 mime.php), and it shows that record
 two ways: to a person as a file explorer (includes/explorer.php) and to
-an agent as MCP tools (includes/tools.php, mail-tools.php, orders.php), which
+an agent as MCP tools (includes/tools.php, mail-tools.php, orders.php, trial.php), which
 includes/connect.php helps an agent reach and includes/reads.php keeps a
 line of, so a person sees what the agent has read. The command line asks the same
 questions the tools answer (includes/class-lexbunker-cli.php,
@@ -29,7 +29,7 @@ feature that serves none of these does not belong here.
 | Page | What it holds |
 | --- | --- |
 | [Commands](cli.md) | Reads court papers into WordPress and answers questions about them. |
-| [MCP tools](mcp-tools.md) | The papers of a court case kept on this site, and the mail a person chose to add to it: where the case stands, full-text search by page, any page word for word, the filings, hearings and mail in order, the court's orders with the notices of entry its list ties to them, and citations. |
+| [MCP tools](mcp-tools.md) | The papers of a court case kept on this site, and the mail a person chose to add to it: where the case stands, full-text search by page, any page word for word, the filings, hearings and mail in order, the court's orders with the notices of entry its list ties to them, the Trial set, and citations. |
 | [REST routes](rest.md) | The plugin's REST routes, which the file explorer is built on, all live under this namespace. |
 | [The record](data.md) | The record: what WordPress keeps about a case. |
 | [Hooks](hooks.md) | The filters and actions the plugin fires. |
@@ -74,6 +74,7 @@ feature that serves none of these does not belong here.
 | [includes/search.php](reference/php/search.md) | How the words a person or an agent searches for are found on a page and ranked, for the search tool and the explorer's search box alike (lexbunker_tool_search()). |
 | [includes/tools.php](reference/php/tools.md) | The tools an agent reads a case with, as WordPress abilities, and the MCP server that offers them at /wp-json/lexbunker/mcp. |
 | [includes/transcript.php](reference/php/transcript.md) | A court reporter's transcript: the record of a hearing or a trial, set in numbered lines so that any passage of it is cited by page and line. |
+| [includes/trial.php](reference/php/trial.md) | The Trial set: the papers of a case that a trial commonly rests on, each with why it is in and where that came from. |
 | [includes/updates.php](reference/php/updates.md) | Updates from the plugin's GitHub releases, for a site that did not get the plugin from WordPress.org. |
 | [includes/words.php](reference/php/words.md) | Correcting what OCR read. |
 | [assets/ask.js](reference/js/ask.md) | The question asked before the screen takes away something it cannot bring back: a message out of a case, a correction off a page. |
@@ -99,6 +100,7 @@ feature that serves none of these does not belong here.
 | [assets/terms.js](reference/js/terms.md) | The words and abbreviations the screen's own copy uses that a person who is not a lawyer or an engineer may not know, each with what it means on this screen in a sentence or two. |
 | [assets/text-control.js](reference/js/text-control.md) | The words pane's reading control: how large the words are and how wide a line runs, for a reader who needs more than the browser's own settings give (WCAG 1.4.8). |
 | [assets/tip.js](reference/js/tip.md) | The tip a word or a button carries for the pointer and the keyboard, in place of the browser's title tooltip, which cannot be put away, cannot be moved onto and goes by itself (WCAG 1.4.13). |
+| [assets/trial.js](reference/js/trial.md) | The Trial set on the screen (includes/trial.php): the choice that keeps the list to it, the words that say where the open paper stands in it, and the one button beside the paper's kind that adds the paper or takes it out. |
 | [assets/window.js](reference/js/window.md) | A list that keeps in the page only the rows near what is in view, so a case of five thousand papers costs the browser about what fifty do. |
 | [assets/words.js](reference/js/words.md) | The words pane: one page's words in a plain box, to correct what OCR misread. |
 

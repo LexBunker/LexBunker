@@ -165,3 +165,16 @@ far it runs, or the folder alone and the numbers it lacks.
 - `array $listed`: The court's list, as lexbunker_court_list() gives it.
 - Returns `array{source: string, say: string, runs_to?: int, received?: string, missing?: int, highest?: int}`
 
+### lexbunker_list_runs()
+
+```php
+function lexbunker_list_runs( array $listed ): array
+```
+
+How far the court's Document List runs: the highest document number it
+names, and the latest day it gives a filing, '' when it gives none. The
+list knows nothing filed after it was saved.
+
+- `array $listed`: The court's list, as lexbunker_court_list() gives it, with at least one row.
+- Returns `array{0: int, 1: string}`
+

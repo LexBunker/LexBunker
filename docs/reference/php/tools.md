@@ -275,7 +275,7 @@ day is outside any span of days, and is counted in `undated`.
 ### lexbunker_tool_search()
 
 ```php
-function lexbunker_tool_search( $input )
+function lexbunker_tool_search( $input, bool $trial = false )
 ```
 
 The papers and pages of a case that hold what was asked for, best first
@@ -319,6 +319,7 @@ with a message has `attached_to`, how that message is cited
 (lexbunker_tool_mail()).
 
 - `mixed $input`: The tool's input: `query`; `limit`, `offset` and `per_paper`; `papers_limit` and `papers_offset`; `kind`, `paper_kind`, `from`, `to`, and `number` or `file`; and `case` when the site holds more than one.
+- `bool $trial`: Whether to look only in the papers of the Trial set (includes/trial.php), as the screen does with its list kept to it. The tool is not asked this: an ability is called with its input alone.
 - Returns `array|WP_Error`
 
 ### lexbunker_passage()

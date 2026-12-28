@@ -436,6 +436,9 @@ and a file named for one. `paper_kind` is what the paper is, from the
 fixed list in includes/kind.php, and `kind_source` where that came from
 (lexbunker_paper_kind()); both are empty for a paper nothing gives a kind.
 `kind` is not that: it is only what the reader made of the file.
+`trial` is whether the paper is in the Trial set (includes/trial.php),
+null for a paper that has no place in it, and `trial_source` why:
+`kind`, or `person` for a paper a person added or took out.
 
 A mail message (`kind` is `mail`) has no document number and is dated by
 the day it was sent; `mail` is what it says of itself
@@ -447,7 +450,7 @@ message's paper, and 0 on any other paper.
 - `int $id`: The paper.
 - `string|null $court`: The court of its case, when the caller knows it; looked up otherwise.
 - `array|null $given`: What its case gives its papers' kinds (lexbunker_kind_given()), when the caller has it; looked up otherwise.
-- Returns `array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, paper_kind: string, kind_source: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, again: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}`
+- Returns `array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, paper_kind: string, kind_source: string, trial: bool|null, trial_source: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, again: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}`
 
 ### lexbunker_paper_court()
 

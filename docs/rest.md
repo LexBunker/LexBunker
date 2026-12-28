@@ -309,6 +309,7 @@ Permission: `lexbunker_can_read()`. Who may read a case: someone signed in who c
 | `case` | integer | request | yes |  | The case, by id. |
 | `q` | string | request |  |  | Words to find. With none, the answer is the case's papers. |
 | `paper_kind` | string | request |  |  | Only papers of this kind, or of these with commas between them (`LEXBUNKER_KINDS`); a kind there is none of is refused. With none, papers of every kind and of no kind. |
+| `trial` | boolean | request |  | `false` | With `q`, only the papers of the Trial set (includes/trial.php) are searched. The list of papers is always whole: each paper says whether it is in the set. |
 
 Answered by `lexbunker_route_papers()`.
 
@@ -341,6 +342,20 @@ Permission: `lexbunker_can_write()`. Who may change the words the record keeps f
 | `words` | string | request | yes |  | The words OCR read on the page; empty for a page it found blank. |
 
 Answered by `lexbunker_route_fill_page()`.
+
+## POST `/lexbunker/v1/papers/<id>/trial`
+
+Keeps what a person at the screen says of a paper's place in the Trial
+set (lexbunker_set_paper_trial()), and answers with the paper as it now is.
+
+Permission: `lexbunker_can_set_trial()`. Who may add a paper to the Trial set or take one out: a person, as for setting a paper's kind (lexbunker_in_person()).
+
+| Argument | Type | In the | Required | Default | What it is |
+| --- | --- | --- | --- | --- | --- |
+| `id` | integer | address |  |  | The paper, by id. |
+| `trial` | string | request | yes |  | `in` to add the paper to the Trial set, `out` to take it out. A person's word is kept only where it differs from what the paper's kind gives. |
+
+Answered by `lexbunker_route_set_trial()`.
 
 ## GET `/lexbunker/v1/papers/<id>/unread`
 

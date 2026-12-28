@@ -59,6 +59,14 @@ const LEXBUNKER_KIND_SOURCES = array( 'person', 'list', 'name', 'pages' );
 
 Where a kind came from: a person's choice, the court's Document List, the name of the court's download, or the paper's pages (a transcript's alone).
 
+### LEXBUNKER_KIND_SOURCE_SAYS
+
+```php
+const LEXBUNKER_KIND_SOURCE_SAYS = array( 'person' => 'set by a person', 'list' => 'from the court\'s Document List', 'name' => 'from the name of the court\'s download', 'pages' => 'told by its pages', );
+```
+
+Each source of a kind as it is said after the kind, in a tool's answer or at the command line.
+
 ### LEXBUNKER_KIND_SET_KEY
 
 ```php
@@ -313,6 +321,21 @@ browser on a request the screen signed. An application password is what
 an agent has, and an agent's tools only read.
 
 - `WP_REST_Request|null $request`: The request.
+- Returns `bool|WP_Error`
+
+### lexbunker_in_person()
+
+```php
+function lexbunker_in_person( $request, WP_Error $refusal )
+```
+
+Whether a request that writes to a paper's record comes from a person:
+someone who may change the record (lexbunker_can_write()), signed in to
+this site in a browser, on a request the screen signed. An application
+password is what an agent has, and an agent's tools only read.
+
+- `WP_REST_Request|null $request`: The request.
+- `WP_Error $refusal`: What to answer a request that may write but did not come from a person.
 - Returns `bool|WP_Error`
 
 ### lexbunker_register_kind_routes()
