@@ -6,9 +6,9 @@ How the text is shown, for a reader who needs more than the browser's own
 settings give (WCAG 1.4.8): how large the text that is read is, how long
 its running lines are, and the colours of the whole screen. The choice is
 kept in the browser and set on the screen's root, where assets/explorer.css
-takes it up in the words, the list's rows and found passages, a message and
-Help. The court's PDF is shown by the browser's own viewer, which keeps its
-colours.
+takes it up: the colours everywhere, the size in the words, a message and
+Help, and the line length in those and the found passages. The court's PDF
+is shown by the browser's own viewer, which keeps its colours.
 
 One choice, offered in two places: the words pane's Text button opens it in
 the pane, beside the words it changes, and "Text and colours…" in the More
@@ -19,13 +19,12 @@ menu opens it as a dialog from anywhere on the screen.
 ### readOn
 
 ```js
-readOn( node, changed )
+readOn( node )
 ```
 
 Sets the choice on the screen's root, now and on every change.
 
 - `{HTMLElement} node`: The screen's root.
-- `{Function} changed`: Called after each change, once it is drawn: the list measures its rows again.
 
 ### textControl
 
