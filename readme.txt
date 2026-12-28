@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.4.0
+Stable tag: 0.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -93,6 +93,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.5.0 =
+A screen left open picks up new mail and marks it new, attachments Mail downloads later are added, a kept address can start from a day, a Mac can start the site at login, and the screen and its dialogs are finished.
+
 = 0.4.0 =
 Each paper of a New York case says what kind it is, the list can be kept to one kind, and search is quicker. Pages already read are prepared for the quicker search a few at a time on the site's next loads, and are searched as before until then.
 
@@ -124,6 +127,14 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.5.0 =
+* New: a screen left open picks up new mail for the kept addresses, counts it on the Mail button and marks each message new until it is opened.
+* New: attachments Apple Mail downloads after a message was added are added by the next update.
+* New: a kept address can start from a day, in Kept addresses or with `wp lexbunker mail --keep=<address> --since=<day>`; `--kept` lists them.
+* New: on a Mac, a site served by `php -S` can start when the Mac starts, from the More menu, which says whether it does.
+* The More menu and Help say which version this is.
+* The bar, the list's rows, the line under the open paper, the words pane's Text control and every dialog are tidied, at every width.
 
 = 0.4.0 =
 * New: every numbered paper of a New York case says what kind it is (an order, a notice of entry, proof of service and so on) from the court's Document List; the list can be kept to one kind, search and the timeline take a `paper_kind` filter, and a person can set a paper's kind at the screen or with `wp lexbunker kind`.
