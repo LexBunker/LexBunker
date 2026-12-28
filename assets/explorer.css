@@ -218,7 +218,7 @@ body {
 	--lexbunker-page: #000;
 	--lexbunker-surface: #000;
 	--lexbunker-ink: #ffeb3b;
-	--lexbunker-quiet: #ffeb3b;
+	--lexbunker-quiet: #e0cf3a;
 	--lexbunker-line: #ffeb3b;
 	--lexbunker-rule: #4d4700;
 	--lexbunker-chosen: #3d3800;
@@ -368,6 +368,12 @@ body {
 	font: var(--lexbunker-small) / 1.5 var(--lexbunker-mono);
 	text-align: center;
 	pointer-events: none;
+}
+
+/* What a field holds before it is typed in is quiet text, at 7:1 on its ground as all text is, in either theme and in a reader's colours; the browser's own grey is not. */
+.lexbunker ::placeholder {
+	color: var(--lexbunker-quiet);
+	opacity: 1;
 }
 
 .lexbunker-search:focus ~ .lexbunker-key,
