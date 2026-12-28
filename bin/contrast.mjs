@@ -64,12 +64,28 @@ const PALETTE = /\.lexbunker\[data-colours="([\w-]+)"\]\s*\{([^}]*)\}/g;
  * does not set is named by check().
  */
 export const themes = ( sheet = readFileSync( sheetPath, 'utf8' ) ) => {
+	const { light, darkOwn, palettes } = parts( sheet );
+	return { light, dark: { ...light, ...darkOwn }, ...palettes };
+};
+
+/** The hex tokens a stretch of the stylesheet sets. */
+const tokens = ( css ) => Object.fromEntries( [ ...css.matchAll( /--lexbunker-([\w-]+):\s*(#[0-9a-f]{3,6})\s*;/gi ) ].map( ( [ , name, colour ] ) => [ name, colour ] ) );
+
+/** The light theme's tokens, those the dark theme sets over them, and each palette's. */
+const parts = ( sheet ) => {
 	const dark = sheet.indexOf( '@media (prefers-color-scheme: dark)' );
 	const darkEnd = sheet.indexOf( '\n}\n', dark );
-	const tokens = ( css ) => Object.fromEntries( [ ...css.matchAll( /--lexbunker-([\w-]+):\s*(#[0-9a-f]{3,6})\s*;/gi ) ].map( ( [ , name, colour ] ) => [ name, colour ] ) );
-	const light = tokens( sheet.slice( 0, dark ) );
-	const palettes = Object.fromEntries( [ ...sheet.slice( darkEnd ).matchAll( PALETTE ) ].map( ( [ , name, body ] ) => [ name, tokens( body ) ] ) );
-	return { light, dark: { ...light, ...tokens( sheet.slice( dark, darkEnd ) ) }, ...palettes };
+	return {
+		light: tokens( sheet.slice( 0, dark ) ),
+		darkOwn: tokens( sheet.slice( dark, darkEnd ) ),
+		palettes: Object.fromEntries( [ ...sheet.slice( darkEnd ).matchAll( PALETTE ) ].map( ( [ , name, body ] ) => [ name, tokens( body ) ] ) ),
+	};
+};
+
+/** Each colour a theme changes that a palette leaves to the theme, which would show through it, as lines of words. */
+export const leaks = ( sheet = readFileSync( sheetPath, 'utf8' ) ) => {
+	const { darkOwn, palettes } = parts( sheet );
+	return Object.entries( palettes ).flatMap( ( [ name, own ] ) => Object.keys( darkOwn ).filter( ( token ) => ! own[ token ] ).map( ( token ) => `${ name }: no --lexbunker-${ token } of its own, so the theme's shows through` ) );
 };
 
 /**
@@ -78,7 +94,7 @@ export const themes = ( sheet = readFileSync( sheetPath, 'utf8' ) ) => {
  * @return {{ under: string[], all: string[] }} The failures and the full table.
  */
 export const check = () => {
-	const under = [];
+	const under = [ ...leaks() ];
 	const all = [];
 	for ( const [ theme, colours ] of Object.entries( themes() ) ) {
 		for ( const [ pairs, minimum ] of [ [ TEXT_PAIRS, TEXT_CONTRAST ], [ PART_PAIRS, PART_CONTRAST ] ] ) {
