@@ -9,6 +9,7 @@
  *   node bin/stress-shots.mjs http://127.0.0.1:9472/ ./shots reads mail-found     # only these
  *   SHOTS_WIDTHS=1288 SHOTS_THEMES=light node bin/stress-shots.mjs …              # only this window
  *   SHOTS_WIDTHS=320x640,1720x1300 node bin/stress-shots.mjs … kept                # windows of other sizes
+ *   SHOTS_COLOURS=cream node bin/stress-shots.mjs … list search help               # in a reader's colours (Text and colours…)
  *
  * and, against a site from `node bin/try.mjs --bare`, the first visit:
  *
@@ -43,6 +44,9 @@ const widths = ( process.env.SHOTS_WIDTHS || Object.keys( WINDOWS ).join( ',' ) 
 	return width;
 } );
 const themes = ( process.env.SHOTS_THEMES || 'light,dark' ).split( ',' );
+/** The reader's colours to draw the screen in, by the name the stylesheet knows, kept as assets/text-control.js keeps them; none is the screen's own. */
+const COLOUR_NAMES = [ '', 'cream', 'dusk', 'black' ];
+const colours = process.env.SHOTS_COLOURS || '';
 const SETTLE_MS = 1200;
 const BOOT_MS = 120000;
 /** How long the one scanned paper may take to be read in the browser before its words can be opened. */
@@ -170,6 +174,16 @@ const PARTS = {
 		crops: { reads: '.lexbunker-reads' },
 		after: closeDialogs,
 	},
+	help: { go: async ( page ) => {
+		await page.click( '.lexbunker-more' );
+		await press( page, 'Help' );
+		await wait( SETTLE_MS );
+	}, crops: { help: 'dialog[open]' }, after: closeDialogs },
+	text: { go: async ( page ) => {
+		await page.click( '.lexbunker-more' );
+		await press( page, 'Text and colours' );
+		await wait( SETTLE_MS );
+	}, crops: { text: 'dialog[open]' }, after: closeDialogs },
 	mail: { go: ( page ) => page.click( '.lexbunker-mail-open' ), crops: { mail: '.lexbunker-mail' }, after: closeDialogs },
 	'mail-found': {
 		go: async ( page ) => {
@@ -251,6 +265,9 @@ try {
 			const page = await browser.newPage();
 			await page.emulateMediaFeatures( [ { name: 'prefers-color-scheme', value: theme } ] );
 			await page.setViewport( { width, height: WINDOWS[ width ] || 800, deviceScaleFactor: 1 } );
+			if ( colours ) {
+				await page.evaluateOnNewDocument( ( at ) => localStorage.setItem( 'lexbunker-words-colours', String( at ) ), COLOUR_NAMES.indexOf( colours ) );
+			}
 			// The list of what the agent read is written anew, so "2 hours ago" is the same in every picture.
 			await page.goto( url + ( bare ? '' : '?stress-reads=1' ), { waitUntil: 'networkidle2', timeout: BOOT_MS } );
 			if ( ! bare ) {
@@ -272,7 +289,7 @@ try {
 				if ( parts.length && ! parts.includes( name ) ) {
 					continue;
 				}
-				const file = ( of ) => resolve( outDir, `${ of }-${ width }-${ theme }.png` );
+				const file = ( of ) => resolve( outDir, `${ of }-${ width }-${ theme }${ colours ? `-${ colours }` : '' }.png` );
 				try {
 					await part.go( page );
 					await wait( SETTLE_MS / 2 );
