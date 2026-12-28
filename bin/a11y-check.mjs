@@ -213,23 +213,56 @@ try {
 	await wait( SETTLE_MS * 2 );
 	report( 'axe: a paper open', await axeFinds( page ) );
 
-	// The list kept to one kind, where the case has one: the control over the list and the one under the open paper are both in the page.
-	const keptTo = await page.evaluate( () => {
+	// The list kept to one kind, in the first case that has one (a federal case has none): the control over the list and the one under the open paper are both in the page.
+	const firstCase = await page.$eval( 'select.lexbunker-case', ( select ) => select.value ).catch( () => null );
+	const keepToKind = () => page.evaluate( () => {
 		const select = document.querySelector( '.lexbunker-filter select' );
 		const kind = [ ...( select?.options || [] ) ].find( ( option ) => option.value )?.value;
 		if ( kind ) {
 			select.value = kind;
 			select.dispatchEvent( new Event( 'change' ) );
 		}
-		return Boolean( kind ) && Boolean( document.querySelector( '.lexbunker-kind-of' )?.getClientRects().length );
+		return Boolean( kind );
 	} );
+	/** Shows another case, and waits until its list and what it asked the site for are in. */
+	const chooseCase = async ( value ) => {
+		await page.select( 'select.lexbunker-case', value );
+		await page.waitForNetworkIdle( { idleTime: SETTLE_MS * 2, timeout: SETTLE_MS * 40 } ).catch( () => {} );
+		await page.waitForSelector( '.lexbunker-row', { timeout: BOOT_MS } ).catch( () => {} );
+		await wait( SETTLE_MS );
+	};
+	let keptTo = await keepToKind();
+	if ( ! keptTo && firstCase !== null ) {
+		for ( const value of await page.$$eval( 'select.lexbunker-case option', ( options ) => options.map( ( option ) => option.value ) ) ) {
+			if ( value === firstCase ) {
+				continue;
+			}
+			await chooseCase( value );
+			if ( await keepToKind() ) {
+				keptTo = true;
+				break;
+			}
+		}
+	}
 	await wait( SETTLE_MS );
-	report( 'axe: the list kept to one kind', keptTo ? await axeFinds( page ) : 'the case has no kind to keep the list to, or the open paper does not say what it is' );
+	if ( keptTo ) {
+		await page.evaluate( () => document.querySelector( '.lexbunker-row' )?.click() );
+		await wait( SETTLE_MS * 2 );
+		keptTo = await page.evaluate( () => Boolean( document.querySelector( '.lexbunker-kind-of' )?.getClientRects().length ) );
+	}
+	report( 'axe: the list kept to one kind', keptTo ? await axeFinds( page ) : 'no case has a kind to keep the list to, or the open paper does not say what it is' );
 	await page.evaluate( () => {
 		const select = document.querySelector( '.lexbunker-filter select' );
-		select.value = '';
-		select.dispatchEvent( new Event( 'change' ) );
+		if ( select ) {
+			select.value = '';
+			select.dispatchEvent( new Event( 'change' ) );
+		}
 	} );
+	if ( firstCase !== null && await page.$eval( 'select.lexbunker-case', ( select ) => select.value ) !== firstCase ) {
+		await chooseCase( firstCase );
+		await page.evaluate( () => document.querySelector( '.lexbunker-row' )?.click() );
+		await wait( SETTLE_MS * 2 );
+	}
 	await wait( SETTLE_MS );
 
 	await activate( '.lexbunker-more-wrap > button' );
