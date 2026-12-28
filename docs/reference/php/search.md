@@ -49,6 +49,14 @@ const LEXBUNKER_SEARCH_BATCH = 2000;
 
 How many pages a search reads from the database at a time.
 
+### LEXBUNKER_SEARCH_NAMED
+
+```php
+const LEXBUNKER_SEARCH_NAMED = 100;
+```
+
+How many papers a search names one by one in what it asks the database. A search of more is asked by the case's term, and the pages of its other papers are passed over as they are read: on the SQLite database WordPress runs on in Playground, a list of hundreds of ids took longer to read than the pages did.
+
 ### LEXBUNKER_SEARCH_HELD
 
 ```php
@@ -252,7 +260,7 @@ Whether a title holds every phrase and every word of a query.
 ### lexbunker_search_pages()
 
 ```php
-function lexbunker_search_pages( array $papers, array $terms, int $limit, int $offset = 0, int $per_paper = 0 ): array
+function lexbunker_search_pages( array $papers, array $terms, int $limit, int $offset = 0, int $per_paper = 0, int $case_id = 0 ): array
 ```
 
 The pages of some papers that hold a query, best first: the whole query as
@@ -272,6 +280,7 @@ reached by `$offset`.
 - `int $limit`: How many pages to answer with.
 - `int $offset`: How many of the pages found to skip.
 - `int $per_paper`: How many pages one paper may have before the rest of its pages wait behind the other papers'; 0 for no such number.
+- `int $case_id`: The case the papers are of, so more than LEXBUNKER_SEARCH_NAMED of them are asked for by its term; 0 to name each paper.
 - Returns `array{pages: list<array{paper_id: int, page: int, body: string}>, total: int, typed: int, papers: array<int, array{matches: int, best_page: int}>}`: `typed` is how many of the pages hold the words as typed and not only in another form; `papers` is every paper that holds the query, by id, the paper with the best page first: how many of its pages hold it, and its best page.
 
 ### lexbunker_search_passage()

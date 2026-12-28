@@ -150,7 +150,9 @@ function lexbunker_type_kind( string $type ): string
 
 The kind a court's type gives, or '' for a type the table does not hold:
 the kind of the longest type in LEXBUNKER_KINDS that begins it, unless
-one of that kind's marks is in it.
+one of that kind's marks is in it. The answer rests on the type and the
+fixed table alone, so each type is worked out once a request: a case's
+papers come under far fewer types than there are papers.
 
 - `string $type`: The type, as the court's list or the download's name gives it.
 

@@ -352,6 +352,24 @@ order their files have in the folder.
 - `string $meta_key`: Only the papers that keep something under this key, when given.
 - Returns `list<int>`
 
+### lexbunker_prime_papers()
+
+```php
+function lexbunker_prime_papers( int $case_id, array $ids ): void
+```
+
+Fetches papers of a case and all their meta into WordPress's own caches,
+as _prime_post_caches() does with its meta, so a list of the case's papers
+asks the site nothing more. The rows are found by the case's term, not by
+a list of the papers' ids: on the SQLite database WordPress runs on in
+Playground, a list of hundreds of ids took longer to read than the rows
+did. What is cached is what core would cache, in the same shape, so every
+later get_post() and get_post_meta() answers as it would, and core clears
+it on every write to a paper.
+
+- `int $case_id`: The case.
+- `int[] $ids`: Its papers to fetch, as lexbunker_paper_ids() gives them.
+
 ### lexbunker_papers()
 
 ```php
@@ -369,6 +387,22 @@ each as a file not found.
 - `int $case_id`: The case.
 - `bool $gone`: Whether to list the papers whose files have left the folder as well.
 - Returns `list<array>`: Each as lexbunker_paper_row() gives it.
+
+### lexbunker_meta_of()
+
+```php
+function lexbunker_meta_of( int $id ): Closure
+```
+
+Reads a paper's meta as get_post_meta( $id, $key, true ) would, from one
+fetch of all of it: a list of hundreds of papers reads each key of each
+paper, and asking WordPress once a key took longer than the rest of the
+list. A key the paper does not have reads as '', as it does there, since
+no meta of a paper is registered with a default. Where something filters
+how meta is read, each key is asked of WordPress.
+
+- `int $id`: The paper.
+- Returns `Closure(string):`: mixed
 
 ### lexbunker_paper_row()
 
