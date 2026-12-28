@@ -721,6 +721,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`question`](js/ask.md#question) | assets/ask.js | The dialog itself, for the explorer to place. |
 | [`readAgain`](js/read-again.md#readagain) | assets/read-again.js | Makes the button and the line it sits in. |
 | [`readFolder`](js/folder.md#readfolder) | assets/folder.js | Reads what is left of a case's folder, after any folder already being read. |
+| [`readOn`](js/text-control.md#readon) | assets/text-control.js | Sets the choice on the screen's root, now and on every change. |
 | [`readPaperPages`](js/ocr.md#readpaperpages) | assets/ocr.js | Reads the given pages of one paper on request, after any reading already under way has stopped, and resolves when it has finished or been stopped. |
 | [`reads`](js/reads.md#reads) | assets/reads.js | The list, as a dialog for the explorer to place. |
 | [`readScans`](js/ocr.md#readscans) | assets/ocr.js | Starts reading a case's unread pages, after any reading already under way has stopped. |
@@ -731,11 +732,13 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`showMessage`](js/mail.md#showmessage) | assets/mail.js | Shows a message of the open case in the reader. |
 | [`shownBy`](js/kinds.md#shownby) | assets/kinds.js | Whether a paper is among those the list's choice keeps: of a kind, or in the Trial set. |
 | [`showReads`](js/reads.md#showreads) | assets/reads.js | Opens the list over the explorer, filled, with the keyboard on Close. |
+| [`showText`](js/text-control.md#showtext) | assets/text-control.js | Opens the dialog over the explorer, with the keyboard on its first choice. |
 | [`speak`](js/speak.md#speak) | assets/speak.js | Says a message: when the screen reader is next free, or at once. |
 | [`speakProgress`](js/speak.md#speakprogress) | assets/speak.js | Says a line of progress, unless one of its kind was said a moment ago: a reading that counts every page on screen is spoken only every so often. |
 | [`stopReading`](js/folder.md#stopreading) | assets/folder.js | Stops the reading of a case's folder once the request under way has been answered, so nothing more is written for it. |
 | [`TERMS`](js/terms.md#terms) | assets/terms.js | Each word as the screen writes it, then what it means here. |
-| [`textControl`](js/text-control.md#textcontrol) | assets/text-control.js | Makes the control for a box of words. |
+| [`textControl`](js/text-control.md#textcontrol) | assets/text-control.js | Makes the control for the words pane: a button for the pane's head, and the choices in a row of the pane under it. |
+| [`textDialog`](js/text-control.md#textdialog) | assets/text-control.js | "Text and colours…": the same choices as a dialog, named by its heading, for the explorer to place. |
 | [`tipText`](js/tip.md#tiptext) | assets/tip.js | Gives a thing a tip, or takes it away with empty text. |
 | [`TRIAL_SET`](js/trial.md#trial_set) | assets/trial.js | The list's choice for the Trial set. |
 | [`TRIAL_SET_NAME`](js/trial.md#trial_set_name) | assets/trial.js | The Trial set's name, as the list's choice and its count say it. |
