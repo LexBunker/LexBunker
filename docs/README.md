@@ -36,6 +36,8 @@ feature that serves none of these does not belong here.
 
 ## Reference
 
+[Every function, constant and class](reference/README.md), by name, with a link to its entry.
+
 | File | What it is |
 | --- | --- |
 | [lexbunker.php](reference/php/lexbunker.md) | The whole plugin does two things. |

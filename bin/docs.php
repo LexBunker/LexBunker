@@ -60,6 +60,9 @@ function lexbunker_docs_build( string $plugin ): array {
 			if ( '' === $item['doc']['text'] ) {
 				$holes[] = "The {$item['kind']} {$item['name']} in {$file} has no description.";
 			}
+			foreach ( lexbunker_docs_return_holes( $item ) as $hole ) {
+				$holes[] = "{$hole} ({$file})";
+			}
 		}
 	}
 	foreach ( $js as $file => $source ) {
@@ -91,6 +94,7 @@ function lexbunker_docs_build( string $plugin ): array {
 		$pages[ $page ] = lexbunker_docs_js_page( $file, $source );
 		$files[ $page ] = array( $file, $source['header'] );
 	}
+	$pages = array( 'reference/README.md' => lexbunker_docs_reference_page( $php, $js, $pages ) ) + $pages;
 	$pages = array( 'README.md' => lexbunker_docs_index_page( $plugin, $php['lexbunker.php']['header'], $pages, $files ) ) + $pages;
 	return array(
 		'pages' => $pages,
@@ -150,7 +154,7 @@ function lexbunker_docs_written( string $folder ): array {
  * A docblock belongs to the next thing declared in the same statement, so a
  * filter's docblock may stand before the `if` that applies it.
  *
- * @return array{header: array{text: string, tags: list<array>}|string, items: list<array{kind: string, name: string, code: string, doc: array}>}
+ * @return array{header: array{text: string, tags: list<array>}|string, items: list<array{kind: string, name: string, code: string, doc: array, return?: string}>}
  */
 function lexbunker_docs_read_php( string $path ): array {
 	$tokens = token_get_all( (string) file_get_contents( $path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
@@ -241,11 +245,22 @@ function lexbunker_docs_read_php( string $path ): array {
 			while ( $from > 0 && in_array( $tokens[ $from - 1 ][0], array( T_WHITESPACE, T_PUBLIC, T_PRIVATE, T_PROTECTED, T_STATIC ), true ) ) {
 				--$from;
 			}
+			// The declared return type: what follows the colon after the parameter list's closing bracket.
+			$at   = $next( $i + 2 );
+			$open = 0;
+			for ( ; $at < $count; $at++ ) {
+				$open += '(' === $tokens[ $at ] ? 1 : ( ')' === $tokens[ $at ] ? -1 : 0 );
+				if ( 0 === $open && ')' === $tokens[ $at ] ) {
+					break;
+				}
+			}
+			$colon   = $next( $at + 1 );
 			$items[] = array(
-				'kind' => '' === $class ? 'function' : 'method',
-				'name' => '' === $class ? $name : "{$class}::{$name}",
-				'code' => $until( $from, array( '{' ) ),
-				'doc'  => lexbunker_docs_docblock( $doc ),
+				'kind'   => '' === $class ? 'function' : 'method',
+				'name'   => '' === $class ? $name : "{$class}::{$name}",
+				'code'   => $until( $from, array( '{' ) ),
+				'doc'    => lexbunker_docs_docblock( $doc ),
+				'return' => ':' === $tokens[ $colon ] ? str_replace( ' ', '', $until( $colon + 1, array( '{', ';' ) ) ) : '',
 			);
 		} elseif ( T_STRING === $id && in_array( $token[1], array( 'apply_filters', 'do_action' ), true ) && T_CONSTANT_ENCAPSED_STRING === $tokens[ $next( $next( $i + 1 ) + 1 ) ][0] ) {
 			$items[] = array(
@@ -429,6 +444,213 @@ function lexbunker_docs_tags( array $tags ): string {
 	return '' === $out ? '' : $out . "\n";
 }
 
+/** The heading a PHP item has on its file's page. */
+function lexbunker_docs_php_heading( array $item ): string {
+	return ( 'class' === $item['kind'] ? 'class ' : '' ) . $item['name'] . ( in_array( $item['kind'], array( 'function', 'method' ), true ) ? '()' : '' );
+}
+
+/**
+ * The anchor each heading of a page gets, as GitHub makes them: the heading
+ * in lower case with everything but letters, digits, hyphens and
+ * underscores taken out and each space made a hyphen, and a number added to
+ * the second heading with the same anchor and each after it.
+ *
+ * @param string $page The page's Markdown.
+ * @return array<string, list<string>> Each heading's words, with an anchor for each time it occurs.
+ */
+function lexbunker_docs_anchors( string $page ): array {
+	$anchors = array();
+	$taken   = array();
+	$fenced  = false;
+	foreach ( explode( "\n", $page ) as $line ) {
+		if ( str_starts_with( $line, '```' ) ) {
+			$fenced = ! $fenced;
+		} elseif ( ! $fenced && preg_match( '/^#{1,6} (.+)$/', $line, $m ) ) {
+			$slug            = str_replace( ' ', '-', (string) preg_replace( '/[^a-z0-9 _-]/', '', strtolower( trim( $m[1] ) ) ) );
+			$count           = $taken[ $slug ] ?? 0;
+			$taken[ $slug ]  = $count + 1;
+			$anchors[ $m[1] ][] = 0 === $count ? $slug : "{$slug}-{$count}";
+		}
+	}
+	return $anchors;
+}
+
+/**
+ * The function index: every function, method, constant and class of the PHP
+ * files and every export of the script modules, by name, each with the first
+ * sentence of its comment and a link to its entry on the page of its file.
+ *
+ * @param array<string, array> $php   What lexbunker_docs_read_php() read from each PHP file.
+ * @param array<string, array> $js    What lexbunker_docs_read_js() read from each module.
+ * @param array<string, string> $pages The pages made so far, by path.
+ */
+function lexbunker_docs_reference_page( array $php, array $js, array $pages ): string {
+	$entries = array();
+	foreach ( $php as $file => $source ) {
+		$page    = 'reference/php/' . basename( $file, '.php' ) . '.md';
+		$anchors = lexbunker_docs_anchors( $pages[ $page ] ?? lexbunker_docs_php_page( $file, $source ) );
+		foreach ( $source['items'] as $item ) {
+			if ( ! in_array( $item['kind'], array( 'function', 'method', 'constant', 'class' ), true ) ) {
+				continue;
+			}
+			$heading   = lexbunker_docs_php_heading( $item );
+			$entries[] = array( $item['name'], $heading, $file, substr( $page, strlen( 'reference/' ) ), array_shift( $anchors[ $heading ] ), $item['doc']['text'] );
+		}
+	}
+	foreach ( $js as $file => $source ) {
+		$page    = 'reference/js/' . basename( $file, '.js' ) . '.md';
+		$anchors = lexbunker_docs_anchors( $pages[ $page ] ?? lexbunker_docs_js_page( $file, $source ) );
+		foreach ( $source['exports'] as $export ) {
+			$entries[] = array( $export['name'], $export['name'], $file, substr( $page, strlen( 'reference/' ) ), array_shift( $anchors[ $export['name'] ] ), $export['doc'] );
+		}
+	}
+	usort( $entries, static fn ( array $a, array $b ): int => strcasecmp( $a[0], $b[0] ) ?: strcmp( $a[2], $b[2] ) );
+	$out  = lexbunker_docs_head( 'Index' );
+	$out .= "Every function, method, constant and class of the PHP files and every export of the script modules, by name. A name links to its entry on the page of its file.\n\n";
+	$rows = array();
+	foreach ( $entries as list( $name, $heading, $file, $page, $anchor, $doc ) ) {
+		$rows[] = array( "[`{$heading}`]({$page}#{$anchor})", $file, lexbunker_docs_prose( lexbunker_docs_summary( $doc ) ) );
+	}
+	return $out . lexbunker_docs_table( array( 'Name', 'File', 'What it is' ), $rows );
+}
+
+/**
+ * What is wrong with the return of a function's docblock: a declared return
+ * type (other than void) with no `@return` tag, or a tag whose type cannot
+ * be the declared one.
+ *
+ * @param array $item A function or method as lexbunker_docs_read_php() read it.
+ * @return list<string> Each fault, as a sentence.
+ */
+function lexbunker_docs_return_holes( array $item ): array {
+	$declared = (string) ( $item['return'] ?? '' );
+	if ( ! in_array( $item['kind'], array( 'function', 'method' ), true ) || '' === $declared || in_array( strtolower( $declared ), array( 'void', 'never' ), true ) ) {
+		return array();
+	}
+	$tag = null;
+	foreach ( $item['doc']['tags'] as $candidate ) {
+		if ( 'return' === $candidate['tag'] ) {
+			$tag = $candidate;
+			break;
+		}
+	}
+	if ( null === $tag ) {
+		return array( "The {$item['kind']} {$item['name']} is declared to return {$declared} but its docblock has no @return tag." );
+	}
+	if ( ! lexbunker_docs_return_agrees( $declared, $tag['type'] ) ) {
+		return array( "The @return of the {$item['kind']} {$item['name']} says {$tag['type']}, but it is declared to return {$declared}." );
+	}
+	return array();
+}
+
+/**
+ * Whether a `@return` type can be what a function is declared to return. It
+ * is lenient on purpose: a type it does not know is taken as a class, an
+ * integer as a float, and a docblock that is narrower than the declaration
+ * as right. It says no only when a type of the tag cannot be any type of
+ * the declaration.
+ *
+ * @param string $declared The return type in the signature.
+ * @param string $tagged   The type in the `@return` tag.
+ */
+function lexbunker_docs_return_agrees( string $declared, string $tagged ): bool {
+	$tagged = trim( $tagged );
+	if ( '' === $tagged || str_contains( $tagged, '(' ) || str_contains( $tagged, ' ' ) && ! preg_match( '/[<{]/', $tagged ) ) {
+		return true;
+	}
+	$allowed = array();
+	foreach ( lexbunker_docs_type_members( $declared ) as $member ) {
+		$allowed = array_merge( $allowed, lexbunker_docs_type_kinds( $member ) );
+	}
+	if ( in_array( 'mixed', $allowed, true ) ) {
+		return true;
+	}
+	foreach ( lexbunker_docs_type_members( $tagged ) as $member ) {
+		if ( ! array_intersect( lexbunker_docs_type_kinds( $member ), $allowed ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+ * The members of a type, split at its `|` outside brackets, with `?T` as T
+ * and null.
+ *
+ * @return list<string>
+ */
+function lexbunker_docs_type_members( string $type ): array {
+	$members = array();
+	$open    = 0;
+	$member  = '';
+	foreach ( str_split( $type ) as $char ) {
+		$open += false !== strpos( '<{([', $char ) ? 1 : ( false !== strpos( '>})]', $char ) ? -1 : 0 );
+		if ( '|' === $char && 0 === $open ) {
+			$members[] = $member;
+			$member    = '';
+		} else {
+			$member .= $char;
+		}
+	}
+	$members[] = $member;
+	$out       = array();
+	foreach ( $members as $member ) {
+		$member = trim( $member );
+		if ( str_starts_with( $member, '?' ) ) {
+			$out[]  = 'null';
+			$member = substr( $member, 1 );
+		}
+		$out[] = $member;
+	}
+	return $out;
+}
+
+/**
+ * What a single type can be, in the few kinds the check tells apart: array,
+ * string, int, float, bool, null, object, mixed and the few others PHP
+ * has. A class, `self` and `static` are objects.
+ *
+ * @return list<string>
+ */
+function lexbunker_docs_type_kinds( string $member ): array {
+	$name = strtolower( ltrim( (string) preg_replace( '/[<{\[].*$/s', '', $member ), '\\' ) );
+	if ( str_ends_with( $member, '[]' ) ) {
+		return array( 'array' );
+	}
+	if ( preg_match( '/^[\'"]/', $name ) || str_ends_with( $name, '-string' ) ) {
+		return array( 'string' );
+	}
+	if ( preg_match( '/^-?\d+$/', $name ) || str_ends_with( $name, '-int' ) ) {
+		return array( 'int', 'float' );
+	}
+	$kinds = array(
+		'array'     => array( 'array' ),
+		'list'      => array( 'array' ),
+		'non-empty-array' => array( 'array' ),
+		'non-empty-list'  => array( 'array' ),
+		'iterable'  => array( 'array', 'object' ),
+		'callable'  => array( 'string', 'array', 'object' ),
+		'string'    => array( 'string' ),
+		'int'       => array( 'int', 'float' ),
+		'integer'   => array( 'int', 'float' ),
+		'float'     => array( 'int', 'float' ),
+		'double'    => array( 'int', 'float' ),
+		'numeric'   => array( 'int', 'float', 'string' ),
+		'array-key' => array( 'int', 'string' ),
+		'scalar'    => array( 'int', 'float', 'string', 'bool' ),
+		'bool'      => array( 'bool' ),
+		'boolean'   => array( 'bool' ),
+		'true'      => array( 'bool' ),
+		'false'     => array( 'bool' ),
+		'null'      => array( 'null' ),
+		'void'      => array( 'void' ),
+		'never'     => array( 'void' ),
+		'resource'  => array( 'resource' ),
+		'mixed'     => array( 'mixed' ),
+	);
+	return $kinds[ $name ] ?? array( 'object' );
+}
+
 /* ---- The pages ---- */
 
 /**
@@ -457,14 +679,14 @@ function lexbunker_docs_index_page( string $plugin, string $header, array $pages
 	$out  .= "## Pages\n\n";
 	$rows  = array();
 	foreach ( $pages as $path => $page ) {
-		if ( ! isset( $files[ $path ] ) ) {
+		if ( ! isset( $files[ $path ] ) && 'reference/README.md' !== $path ) {
 			// A page's own title and first sentence say what it holds.
 			preg_match( '/\n# ([^\n]*)\n\n(.*)$/s', $page, $m );
 			$rows[] = array( "[{$m[1]}]({$path})", lexbunker_docs_summary( $m[2] ) );
 		}
 	}
 	$out .= lexbunker_docs_table( array( 'Page', 'What it holds' ), $rows );
-	$out .= "## Reference\n\n";
+	$out .= "## Reference\n\n[Every function, constant and class](reference/README.md), by name, with a link to its entry.\n\n";
 	$rows = array();
 	foreach ( $files as $path => $file ) {
 		$rows[] = array( "[{$file[0]}]({$path})", lexbunker_docs_prose( lexbunker_docs_summary( $file[1] ) ) );
@@ -770,7 +992,7 @@ function lexbunker_docs_php_page( string $file, array $source ): string {
 		}
 		$out .= "## {$title}\n\n";
 		foreach ( $items as $item ) {
-			$out .= '### ' . ( 'class' === $item['kind'] ? 'class ' : '' ) . $item['name'] . ( in_array( $item['kind'], array( 'function', 'method' ), true ) ? '()' : '' ) . "\n\n";
+			$out .= '### ' . lexbunker_docs_php_heading( $item ) . "\n\n";
 			$out .= "```php\n{$item['code']}\n```\n\n";
 			// A command's docblock goes on, below its description, in WP-CLI's own markup; that part is the commands page.
 			$text = trim( (string) preg_split( '/^## /m', $item['doc']['text'] )[0] );

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The developer docs have an index, `docs/reference/README.md`, of every function, constant, class and script export by name with its one-line summary and a link to its entry, and `node bin/docs.mjs` now fails when a function declares a return type but its docblock has no `@return` or one that cannot be that type.
+
 ## 0.5.2
 
 - Search, the list of papers and every tool that lists them are faster: a case's papers and their details are fetched by the case, not by naming each of its papers in the query, and each paper's details are read once. In a made-up case of about 600 papers and messages on WordPress Playground, a search takes about 65 to 100 ms in PHP where it took 180 to 220, and finds the same pages, in the same order, with the same passages.
