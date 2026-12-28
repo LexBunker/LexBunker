@@ -35,6 +35,9 @@ const LEXBUNKER_SEARCH_BROKEN = "%-\n%";
 /** How many pages a search reads from the database at a time. */
 const LEXBUNKER_SEARCH_BATCH = 2000;
 
+/** How many papers a search names one by one in what it asks the database. A search of more is asked by the case's term, and the pages of its other papers are passed over as they are read: on the SQLite database WordPress runs on in Playground, a list of hundreds of ids took longer to read than the pages did. */
+const LEXBUNKER_SEARCH_NAMED = 100;
+
 /** How many found pages a search keeps the words of while it reads. Where more are found it keeps none, and asks again at the end for the words of the pages it answers with. */
 const LEXBUNKER_SEARCH_HELD = 200;
 
@@ -384,11 +387,16 @@ function lexbunker_search_title( string $title, array $terms ): bool {
  * @param int               $limit     How many pages to answer with.
  * @param int               $offset    How many of the pages found to skip.
  * @param int               $per_paper How many pages one paper may have before the rest of its pages wait behind the other papers'; 0 for no such number.
+ * @param int               $case_id   The case the papers are of, so more than LEXBUNKER_SEARCH_NAMED of them are asked for by its term; 0 to name each paper.
  * @return array{pages: list<array{paper_id: int, page: int, body: string}>, total: int, typed: int, papers: array<int, array{matches: int, best_page: int}>} `typed` is how many of the pages hold the words as typed and not only in another form; `papers` is every paper that holds the query, by id, the paper with the best page first: how many of its pages hold it, and its best page.
  */
-function lexbunker_search_pages( array $papers, array $terms, int $limit, int $offset = 0, int $per_paper = 0 ): array {
+function lexbunker_search_pages( array $papers, array $terms, int $limit, int $offset = 0, int $per_paper = 0, int $case_id = 0 ): array {
 	global $wpdb;
 	$ids    = array_map( 'intval', array_keys( $papers ) );
+	$term   = $case_id && count( $ids ) > LEXBUNKER_SEARCH_NAMED ? get_term( $case_id, LEXBUNKER_CASE ) : null;
+	$within = $term instanceof WP_Term
+		? array( 'paper_id IN (SELECT object_id FROM %i WHERE term_taxonomy_id = %d)', array( $wpdb->term_relationships, $term->term_taxonomy_id ) )
+		: array( 'paper_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', $ids );
 	$found  = array();
 	$bodies = array();
 	// The last page read, so the next batch begins after it and no page is gone over twice.
@@ -430,17 +438,22 @@ function lexbunker_search_pages( array $papers, array $terms, int $limit, int $o
 	do {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; a search is asked once, in words no earlier search need have used.
 		$rows = $ids ? $wpdb->get_results(
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the values of $within's and $where's placeholders are passed with the rest.
 			$wpdb->prepare(
-				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $where is written above, of column names and placeholders alone.
-				'SELECT paper_id, page, body FROM %i WHERE paper_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')' . $where . ' AND (paper_id > %d OR (paper_id = %d AND page > %d)) ORDER BY paper_id, page LIMIT %d',
-				array_merge( array( lexbunker_pages_table() ), $ids, $asks, array( $after[0], $after[0], $after[1], LEXBUNKER_SEARCH_BATCH ) )
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $within and $where are written above, of column names and placeholders alone.
+				'SELECT paper_id, page, body FROM %i WHERE ' . $within[0] . $where . ' AND (paper_id > %d OR (paper_id = %d AND page > %d)) ORDER BY paper_id, page LIMIT %d',
+				array_merge( array( lexbunker_pages_table() ), $within[1], $asks, array( $after[0], $after[0], $after[1], LEXBUNKER_SEARCH_BATCH ) )
 			),
 			ARRAY_A
 		) : array();
 		$read  = count( $rows );
 		$after = $read ? array( (int) $rows[ $read - 1 ]['paper_id'], (int) $rows[ $read - 1 ]['page'] ) : $after;
 		foreach ( $rows as $row ) {
-			$paper = $papers[ (int) $row['paper_id'] ];
+			// Asked by the case's term, a page of a paper outside the search is read and passed over.
+			$paper = $papers[ (int) $row['paper_id'] ] ?? null;
+			if ( null === $paper ) {
+				continue;
+			}
 			$lines = LEXBUNKER_KIND_TRANSCRIPT === $paper['kind'];
 			$held  = lexbunker_search_page_as( (string) $row['body'], $terms, $lines, array() );
 			// Another form of a word is not looked for in the lines the court stamps on every page: "FILED" there would answer "filing" with every page of the case.

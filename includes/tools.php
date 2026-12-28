@@ -638,7 +638,7 @@ function lexbunker_tool_search( $input ) {
 		}
 	}
 
-	$found   = lexbunker_search_pages( $papers, $terms, $limit, $offset, $per_paper );
+	$found   = lexbunker_search_pages( $papers, $terms, $limit, $offset, $per_paper, $case['id'] );
 	$by_kind = array_fill_keys(
 		$scope['kinds'],
 		array(
