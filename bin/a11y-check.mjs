@@ -659,18 +659,20 @@ try {
 			return box.left >= 0 && box.right <= document.documentElement.clientWidth;
 		} );
 		report( 'text: the Text control stays inside the window at 320px', edge ? '' : 'it runs past the window' );
-		// At the largest size the rows, the words and the bar still fit the window: nothing scrolls sideways.
-		for ( let step = 0; step < MAX_TEXT_STEPS && ! ( await page.$eval( '.lexbunker-text-panel button[aria-label="Larger text"]', ( button ) => button.disabled ) ); step++ ) {
-			await page.click( '.lexbunker-text-panel button[aria-label="Larger text"]' );
-		}
-		await wait( SETTLE_MS );
-		const sideways = await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth );
-		report( 'text: at the largest text size nothing scrolls sideways at 320px', sideways <= 1 ? '' : `the page is ${ sideways }px too wide` );
-		await page.click( '.lexbunker-text-panel button[aria-label="Smaller text"]' );
 		await page.setViewport( VIEWPORT );
 		await fresh();
 		await openWords();
 		report( 'text: the size, line length and colours chosen are kept across a reload', ( await size() ) === chosen && ! chosen.startsWith( '1 72ch' ) && ! chosen.endsWith( ' ' ) ? '' : `chose "${ chosen }", then had "${ await size() }"` );
+		// At the largest size the rows, the words and the bar still fit a 320px window: nothing scrolls sideways.
+		await activate( '.lexbunker-text-open' );
+		for ( let step = 0; step < MAX_TEXT_STEPS && ! ( await page.$eval( '.lexbunker-text-panel button[aria-label="Larger text"]', ( button ) => button.disabled ) ); step++ ) {
+			await page.click( '.lexbunker-text-panel button[aria-label="Larger text"]' );
+		}
+		await page.setViewport( NARROW );
+		await wait( SETTLE_MS );
+		const sideways = await page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth );
+		report( 'text: at the largest text size nothing scrolls sideways at 320px', sideways <= 1 ? '' : `the page is ${ sideways }px too wide` );
+		await page.setViewport( VIEWPORT );
 		await page.evaluate( () => localStorage.clear() );
 	} else {
 		report( 'text: the Text control', 'no paper offers the words to check' );
