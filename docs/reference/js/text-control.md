@@ -2,10 +2,11 @@ _Generated from the code by `node bin/docs.mjs`. To change this page, change the
 
 # assets/text-control.js
 
-The words pane's reading control: how large the words are and how wide a
-line runs, for a reader who needs more than the browser's own settings give
-(WCAG 1.4.8). The choice is kept in the browser and applies to the pane
-only; the court's PDF is shown by the browser's own viewer.
+The words pane's reading control: how large the words are, how wide a
+line runs and the colours they are shown in, for a reader who needs more
+than the browser's own settings give (WCAG 1.4.8). The choice is kept in
+the browser and applies to the pane only; the court's PDF is shown by the
+browser's own viewer.
 
 ## Exports
 

@@ -28,7 +28,7 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 ## Known gaps
 
 - `bin/a11y-check.mjs` and `bin/reflow-check.mjs` are run by the scorecard (the checks `a11y-check` and `reflow-check`) and by hand (`npm run a11y -- <url>`). They run in Chrome, on the made-up cases, at 1000x560 (the Text control also at 320px).
-- Colours cannot be chosen in the words pane (1.4.8).
+- Colours can be chosen only for the words pane, which opens on a paper OCR read; the list and the found passages keep the theme's colours (1.4.8).
 - Help is one dialog for the whole screen, not help beside each field, and a first visit, which has no bar, has no way to it: that screen says what NYSCEF and PACER are in its own sentence. Where a row's mark, a citation or the Mail dialog shows OCR, ECF, Tr. or Cc, only Help explains it; the tip that explains OCR on "Put back what OCR read" shows for a pointer and the keyboard, not for touch (3.1.3, 3.1.4, 3.3.5).
 - No screen reader has been run yet. Chrome's accessibility tree, which is what a screen reader is given, was read state by state on the made-up cases (the list, a paper opened by the keyboard, a search, a search with no match, the More menu and the Mail dialog): every control and row had a name and a role, and each search said its count. "Testing with a screen reader" below is the pass still to be made with VoiceOver.
 - The PDF frame's own focus ring and keys are the browser's viewer's.
@@ -40,7 +40,7 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 
 A pass with VoiceOver on a Mac, in Safari and then in Chrome, on a site from `node bin/try.mjs` (made-up cases only). Turn VoiceOver on with Command-F5; VO below means Control-Option. Each step says what should be heard; write down anything said differently, said twice, or not said.
 
-1. **Load the page.** The page's title, then the case's name as a heading. VO-U, Headings, lists the case's name.
+1. **Load the page.** The page's title, then the case's name as a heading. VO-U, Headings, lists the case's name, then Papers, and once a paper is open its citation and title.
 2. **Tab once.** "Skip to the papers, link". Press Return: the keyboard moves to the list.
 3. **The list.** "Papers, grid". Press the down arrow: "Document 1, …, filed …, 1 page", and the paper opens beside the list without the keyboard leaving the list. Press the down arrow again: the next paper is said and opened.
 4. **The rest of the bar, by Tab from the skip link.** "Case, pop-up button" with the case shown; "Search every page of this case, search text field"; "Mail, button"; "More, menu pop-up button". Nothing else, and no stop you cannot see.
@@ -82,7 +82,7 @@ Note the macOS, VoiceOver and browser versions with the results, and put what wa
 | 1.4.5 | Images of Text | AA | Met | Text is text; the only image is the logo mark. |
 | 1.4.6 | Contrast (Enhanced) | AAA | Met | Every text token pair is 7:1 or more in both themes (bin/contrast.mjs). Text over the court's PDF is not ours. |
 | 1.4.7 | Low or No Background Audio | AAA | Not applicable | No audio. |
-| 1.4.8 | Visual Presentation | AAA | Not met (to do) | Running text is 80 characters or fewer, leaded 1.5 or more, never justified, and sizes are rem. The words pane has a Text control for size (to 250%) and line length (72 characters or shorter), kept in the browser. Colours cannot be chosen inside the app, and the court's PDF is shown by the browser's viewer. |
+| 1.4.8 | Visual Presentation | AAA | Not met (to do) | Running text is 80 characters or fewer, leaded 1.5 or more, never justified, and sizes are rem. The words pane has a Text control for size (to 250%), line length (72 characters or shorter) and colours (Default, or Dark on cream, Light on dark and Yellow on black, each 13:1 or more by bin/contrast.mjs), kept in the browser; bin/a11y-check.mjs runs axe on the words in each. Not met because the found passages, which can run to two lines of a page, keep the theme's colours: a row's chosen, hover and found-word colours are pairs checked in the two themes only, and the Text control is in the words pane, which opens only on a paper OCR read. The list's rows are short labels, not blocks of text. The court's PDF is shown by the browser's own viewer, whose colours are the browser's, and is out of scope (see Exceptions). |
 | 1.4.9 | Images of Text (No Exception) | AAA | Met | No images of text. |
 | 1.4.10 | Reflow | AA | Met | At 320px wide (1280px at 400%) the page scrolls down only: the bar wraps, then the list, then the paper; checked with the Mail dialog and a paper open (bin/reflow-check.mjs). The PDF viewer is the court's and scrolls both ways. |
 | 1.4.11 | Non-text Contrast | AA | Met | Control edges, the edges of panes and dialogs, the accent and the ring are 3:1 or more (bin/contrast.mjs). The hairline between two rows of a list (`--lexbunker-rule`) is lighter and not held to it: it bounds no control, and each row is told from the next by its own words. |
@@ -106,11 +106,11 @@ Note the macOS, VoiceOver and browser versions with the results, and put what wa
 | 2.4.3 | Focus Order | A | Met | bin/a11y-check.mjs: in 7 states no Tab stop has a tabindex above 0 and the stops in source order never go back up and to the left (a stop scrolled out of a box that scrolls is placed at that box's edge when the stop it is compared with is outside the box), and after the folder chooser, the Connect dialog and the Mail dialog close, focus is on the button that opened them. The words pane's close is not checked for where focus returns. |
 | 2.4.4 | Link Purpose (In Context) | A | Met | bin/a11y-check.mjs: every link seen in 7 states has a name (axe link-name), none is a bare "here" or "more", and links of one name go to one place. |
 | 2.4.5 | Multiple Ways | AA | Not applicable | One screen, not a set of pages. |
-| 2.4.6 | Headings and Labels | AA | Met | One h1 (the case), h2 on every dialog, labelled controls. |
+| 2.4.6 | Headings and Labels | AA | Met | One h1 (the case), h2 on every pane and dialog, labelled controls. |
 | 2.4.7 | Focus Visible | AA | Met | One solid ring on every focus (explorer.css). |
 | 2.4.8 | Location | AAA | Met | The case, folder path and open paper are always shown. |
 | 2.4.9 | Link Purpose (Link Only) | AAA | Met | As 2.4.4, which tests the link's name by itself. |
-| 2.4.10 | Section Headings | AAA | Not met (to do) | Panes are labelled regions; the list has no headings. |
+| 2.4.10 | Section Headings | AAA | Met | Under the case's h1, each pane opens with an h2: the list's reads "Papers", or "Pages found" while searching; the reader's names the open paper, and a message has its subject; the words pane's reads "Words on page 2 of 5" on screen. The list's and the reader's are kept off screen, where the pane already says the same: the list in the count under it, and in the kinds over it when the case has kinds; the paper in the line under it. bin/a11y-check.mjs checks the headings list with the list, a paper open, pages found and the words pane: one h1, no level skipped, a heading for each. Not tried with a screen reader. |
 | 2.4.11 | Focus Not Obscured (Minimum) | AA | Met | The page does not scroll as a whole and has no sticky bars; the list keeps the focused row in view. |
 | 2.4.12 | Focus Not Obscured (Enhanced) | AAA | Met | As 2.4.11. |
 | 2.4.13 | Focus Appearance | AAA | Met | 3px solid ring, offset or inset, 3:1 or more, on every focusable element including the document box. |
@@ -150,5 +150,6 @@ Note the macOS, VoiceOver and browser versions with the results, and put what wa
 ## Exceptions
 
 - PDFs from the court and other filers are shown as they were filed. Their tagging, contrast and language are not ours to change (1.1.1, 1.4.6, 1.4.8, 3.1.2). The page's own words box and OCR text are ours.
+- The PDF is shown by the browser's own viewer, so its colours are not chosen in the Text control (1.4.8).
 - 3.1.3 to 3.1.5: legal text is the record and is not rewritten. Our own copy stays plain.
 - Media criteria (1.2.x, 1.4.2, 1.4.7): there is no audio or video.
