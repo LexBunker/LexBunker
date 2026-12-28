@@ -88,7 +88,7 @@ test( `"Connect an agent…" makes the settings on one press, fits a ${ WINDOW.w
 		expect( { over: now.over, within: now.within, cut: now.cut }, 'how the page, the dialog and the settings fit' ).toEqual( { over: 0, within: true, cut: 0 } );
 		expect( await places( page, behind ), 'what is behind the dialog' ).toBe( before );
 		expect( await places( page, inside ), 'what is inside the dialog' ).toBe( opened );
-		for ( const says of [ /MCP settings file \(the mcpServers section\)/, /restart the agent/, /only this once/ ] ) {
+		for ( const says of [ /MCP settings file \(the mcpServers section\)/, /restart the agent/, /only this once/, /Making them again ends the ones made before\./ ] ) {
 			expect( now.words ).toMatch( says );
 		}
 	} );
@@ -134,7 +134,26 @@ test( `"Connect an agent…" makes the settings on one press, fits a ${ WINDOW.w
 			}
 		}, PASSWORD_NAMES_BEFORE );
 		expect( await passwords( page ), 'the passwords before the settings are made again' ).toBe( [ PASSWORD_NAME, ...PASSWORD_NAMES_BEFORE ].sort().join( ', ' ) );
-		const second = await makeSettings( page );
+		// Settings made before would stop working, so the press asks first (WCAG 3.3.6), with the keyboard on keeping them; Escape keeps them and makes nothing.
+		const question = async () => {
+			await page.waitForSelector( '.lexbunker-ask[open]', { timeout: STEP_MS } );
+			return page.evaluate( () => {
+				const ask = document.querySelector( '.lexbunker-ask' );
+				return `${ ask.querySelector( 'h2' ).textContent } | ${ ask.querySelector( '#lexbunker-ask-about' ).innerText.replace( /\s+/g, ' ' ) } | ${ [ ...ask.querySelectorAll( 'button' ) ].map( ( b ) => b.textContent ).join( ', ' ) } | ${ document.activeElement.textContent }`;
+			} );
+		};
+		await page.click( `${ dialog } .lexbunker-settings .is-primary` );
+		expect( await question(), 'what pressing the button again asks' ).toBe( 'End the settings you made before? | An agent that uses the settings made here before stops reading this site’s cases until you paste the new settings into its app. Your cases are not changed. | Keep them, Make new settings | Keep them' );
+		await picture( page, 'connect-ask' );
+		await page.keyboard.press( 'Escape' );
+		await page.waitForFunction( () => ! document.querySelector( '.lexbunker-ask' ).open );
+		await page.waitForFunction( ( selector ) => document.activeElement === document.querySelector( `${ selector } .lexbunker-settings .is-primary` ) && ! document.activeElement.disabled, dialog, { timeout: STEP_MS } );
+		expect( { open: await page.$eval( dialog, ( d ) => d.open ), settings: await settings( page ), passwords: await passwords( page ) }, 'after Escape on the question' ).toEqual( { open: true, settings: '', passwords: [ PASSWORD_NAME, ...PASSWORD_NAMES_BEFORE ].sort().join( ', ' ) } );
+		await page.click( `${ dialog } .lexbunker-settings .is-primary` );
+		await question();
+		await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-ask button' ) ].find( ( b ) => b.textContent === 'Make new settings' ).click() );
+		await page.waitForFunction( ( selector ) => document.querySelector( `${ selector } .lexbunker-settings-box` ).value, dialog, { timeout: STEP_MS } );
+		const second = await settings( page );
 		await page.keyboard.press( 'Escape' );
 		await page.waitForFunction( ( selector ) => ! document.querySelector( selector ).open, dialog );
 		expect( second, 'the second settings' ).not.toBe( block );

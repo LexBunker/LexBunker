@@ -12,10 +12,15 @@
  * is signed in and whether WordPress will make a password by
  * includes/connect.php.
  *
+ * Making settings again ends the ones made before, since each password made
+ * here removes the ones before it. The dialog says so beside the button, and
+ * when settings were made here before, it asks first (WCAG 3.3.6).
+ *
  * The dialog is named by its heading, opens with the keyboard on the one
  * thing to press, and says aloud what it writes beside its buttons.
  */
 import { api, ask } from './rest.js';
+import { ask as askFirst } from './ask.js';
 import { el } from './dom.js';
 import { voice, speak } from './speak.js';
 
@@ -38,7 +43,8 @@ const said = el( 'span', { className: 'lexbunker-said' } );
 const copy = el( 'button', { className: 'lexbunker-button is-primary', type: 'button', textContent: 'Copy', disabled: true, hidden: !! site.blocked } );
 const close = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Close', onclick: () => connect.close() } );
 const title = el( 'h2', { id: 'lexbunker-connect-title', textContent: 'Connect an agent' } );
-const about = el( 'p', { id: 'lexbunker-connect-about', textContent: 'An agent reads this site’s cases through these settings, over MCP (Model Context Protocol). It can only read.' } );
+// What making them does to settings made before is said before the button is pressed; with nothing to make, it is not.
+const about = el( 'p', { id: 'lexbunker-connect-about', textContent: `An agent reads this site’s cases through these settings, over MCP (Model Context Protocol), and can only read.${ site.blocked ? '' : ' Making them again ends the ones made before.' }` } );
 
 /** The dialog itself, for the explorer to place. */
 export const connect = el( 'dialog', { className: 'lexbunker-dialog lexbunker-connect' }, [
@@ -85,6 +91,15 @@ const settings = ( password ) => {
 }`;
 };
 
+/** Whether this person has a password made here before, under its name now or an earlier one. Not known counts as yes, so the question is asked. */
+const madeBefore = async () => {
+	try {
+		return ( await ask( site.passwords ) ).some( ( each ) => [ PASSWORD_NAME, ...PASSWORD_NAMES_BEFORE ].includes( each.name ) );
+	} catch ( error ) {
+		return true;
+	}
+};
+
 /** Has WordPress make a password, then removes the ones made here before it, so they do not pile up. A new one is made first: a failure leaves the old one working. */
 const makePassword = async () => {
 	const made = await ask( site.passwords, { method: 'POST', body: JSON.stringify( { name: PASSWORD_NAME } ) } );
@@ -110,6 +125,27 @@ make.addEventListener( 'click', async () => {
 	making = true;
 	make.disabled = true;
 	say( '' );
+	// Settings made before stop working once these are made: asked first, with the old ones kept on "Keep them".
+	const before = await madeBefore();
+	// Closed meanwhile: nothing is asked or made, and the button is there for the next visit.
+	if ( at !== closings ) {
+		making = false;
+		make.disabled = false;
+		return;
+	}
+	if ( before && ! await askFirst( {
+		title: 'End the settings you made before?',
+		about: [ 'An agent that uses the settings made here before stops reading this site’s cases until you paste the new settings into its app.', 'Your cases are not changed.' ],
+		go: 'Make new settings',
+		keep: 'Keep them',
+	} ) ) {
+		making = false;
+		make.disabled = false;
+		if ( at === closings ) {
+			make.focus( { preventScroll: true } );
+		}
+		return;
+	}
 	let password;
 	try {
 		password = await makePassword();
