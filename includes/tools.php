@@ -307,7 +307,7 @@ function lexbunker_register_mcp_server( $adapter ): void {
 		'lexbunker',
 		'mcp',
 		'LexBunker',
-		'The papers of a court case kept on this site, and the mail a person chose to add to it: where the case stands, full-text search by page, any page word for word, the filings, hearings and mail in order, the court\'s orders with the notices of entry its list ties to them, and citations. It reads and never writes, and it does not reach the mailbox: only messages already added to a case.',
+		'The papers of a court case kept on this site, and the mail a person chose to add to it: where the case stands, full-text search by page, any page word for word, the filings, hearings and mail in order, the court\'s orders with the notices of entry its list ties to them, the Trial set, and citations. It reads and never writes, and it does not reach the mailbox: only messages already added to a case.',
 		LEXBUNKER_VERSION,
 		array( 'WP\\MCP\\Transport\\HttpTransport' ),
 		'WP\\MCP\\Infrastructure\\ErrorHandling\\ErrorLogMcpErrorHandler',

@@ -249,7 +249,7 @@ function releaseCheck() {
  * five tools and its MCP server, which only the release's own vendor/ gives.
  */
 async function releaseActivates( folder ) {
-	const row = { id: 'release-active', group: 'Install', name: 'The plugin in the release activates on a stock WordPress, with its table and its nine tools' };
+	const row = { id: 'release-active', group: 'Install', name: 'The plugin in the release activates on a stock WordPress, with its table and its ten tools' };
 	if ( ! folder ) {
 		return { ...row, status: 'todo', detail: 'There is no release to activate.' };
 	}
