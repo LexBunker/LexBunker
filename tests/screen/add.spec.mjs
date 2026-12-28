@@ -3,6 +3,8 @@
  * saved under names of the person's own, one read a file at a time, and the
  * site as it is before any case is added.
  */
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { test, expect, STEP_MS, ONE_FILE_A_READ, picture } from './site.mjs';
 
 /** How long a scan may take to be read in the browser. */
@@ -41,6 +43,51 @@ test( 'A case is added by opening its folder, with nothing typed', async ( { pag
 	await openFolder( page, mine );
 	await addIt( page, 8 );
 	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open && document.querySelectorAll( '.lexbunker-row' ).length === 8, undefined, { timeout: STEP_MS } );
+} );
+
+test( 'A case added by mistake comes out again from "Remove this case…" in the menu, after a question that names what goes and what stays, with the keyboard on keeping it; Escape keeps it; removed, its PDFs are still in their folder, and an application password may not remove a case', async ( { page, roe, site, copyFolder } ) => {
+	expect( roe.id, 'another case, for the screen to open once this one is removed' ).toBeGreaterThan( 0 );
+	const mine = copyFolder( 'pacer' );
+	const pdfs = readdirSync( resolve( site.cases, mine ) ).sort().join( ', ' );
+	await toCases( page );
+	await openFolder( page, mine );
+	await addIt( page, 8 );
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open && document.querySelectorAll( '.lexbunker-row' ).length === 8, undefined, { timeout: STEP_MS } );
+	const added = await page.evaluate( () => ( { id: Number( document.querySelector( '.lexbunker-case' ).value ), name: document.querySelector( '.lexbunker-case' ).selectedOptions[ 0 ].textContent } ) );
+	const removeIt = async () => {
+		await page.click( '.lexbunker-more' );
+		await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-menu button' ) ].find( ( b ) => b.textContent === 'Remove this case…' ).click() );
+		await page.waitForSelector( '.lexbunker-ask[open]', { timeout: STEP_MS } );
+		return page.evaluate( () => {
+			const ask = document.querySelector( '.lexbunker-ask' );
+			return { title: ask.querySelector( 'h2' ).textContent, about: ask.querySelector( '#lexbunker-ask-about' ).innerText.replace( /\s+/g, ' ' ), buttons: [ ...ask.querySelectorAll( 'button' ) ].map( ( b ) => b.textContent ).join( ', ' ), on: document.activeElement.textContent };
+		} );
+	};
+	const asked = await removeIt();
+	await picture( page, 'remove-case-ask' );
+	expect( { title: asked.title, buttons: asked.buttons, on: asked.on }, 'the question' ).toEqual( { title: `Remove “${ added.name.replace( / \(.*\)$/, '' ) }” from this site?`, buttons: 'Keep it, Remove the case', on: 'Keep it' } );
+	expect( asked.about, 'what the question says goes and stays' ).toMatch( /^Its 8 papers and their words leave this site, and so does any mail added to the case\. The PDFs stay in \/.+, and nothing in Apple Mail changes\. Adding the folder again brings the papers back\.$/ );
+	await page.keyboard.press( 'Escape' );
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-ask' ).open );
+	expect( await page.$$eval( '.lexbunker-case option', ( options, id ) => options.some( ( o ) => Number( o.value ) === id ), added.id ), 'the case after Escape' ).toBe( true );
+	// An agent's application password may not remove a case: only the screen's own signed requests may.
+	const byPassword = await page.evaluate( async ( id ) => {
+		const { rest, nonce } = window.lexbunker;
+		const made = await ( await fetch( window.lexbunker.connect.passwords, { method: 'POST', headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'application/json' }, body: JSON.stringify( { name: 'Remove test' } ) } ) ).json();
+		const user = window.lexbunker.connect.user;
+		const answer = await fetch( `${ rest }/cases/${ id }`, { method: 'DELETE', credentials: 'omit', headers: { Authorization: `Basic ${ btoa( `${ user }:${ made.password }` ) }` } } );
+		await fetch( `${ window.lexbunker.connect.passwords }/${ made.uuid }`, { method: 'DELETE', headers: { 'X-WP-Nonce': nonce } } );
+		return answer.status;
+	}, added.id );
+	expect( byPassword, 'what removing the case with an application password answered' ).toBe( 403 );
+	await removeIt();
+	await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-ask button' ) ].find( ( b ) => b.textContent === 'Remove the case' ).click() );
+	await page.waitForFunction( ( id ) => ! [ ...document.querySelectorAll( '.lexbunker-case option' ) ].some( ( o ) => Number( o.value ) === id ), added.id, { timeout: STEP_MS } );
+	// The new list is drawn first; the keyboard is put on the case picker once the case shown is loaded.
+	await page.waitForFunction( () => document.activeElement === document.querySelector( '.lexbunker-case' ), undefined, { timeout: STEP_MS } ).catch( () => {} );
+	const after = await page.evaluate( ( id ) => ( { on: document.activeElement.className, another: Number( document.querySelector( '.lexbunker-case' ).value ) > 0 && Number( document.querySelector( '.lexbunker-case' ).value ) !== id } ), added.id );
+	expect( after, 'the screen after the case is removed' ).toEqual( { on: 'lexbunker-case', another: true } );
+	expect( readdirSync( resolve( site.cases, mine ) ).sort().join( ', ' ), 'the PDFs in the folder after the case is removed' ).toBe( pdfs );
 } );
 
 test( 'A federal folder saved as "Doc 34.pdf", added on screen and read, is named with the case number on its headers, lists each paper by its number and filed date, and cites it as a federal case; its scan the court stamped is read in the browser, and search finds what its picture says; an attachment is listed under its own number after its entry, in a column wide enough for the number, opens as a paper of its own, and is found and cited by its number', async ( { page, roe, copyFolder } ) => {

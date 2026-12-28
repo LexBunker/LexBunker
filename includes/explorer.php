@@ -137,7 +137,28 @@ function lexbunker_can_import(): bool {
 	return current_user_can( 'manage_options' );
 }
 
-/** Registers the routes the file explorer lists, searches, shows a PDF and adds a case with. */
+/**
+ * Who may remove a case from the screen: an administrator, signed in to
+ * this site in a browser. The request must carry the mark the screen signs
+ * its own requests with, so an application password, which an agent signs
+ * in with, may not remove one. The command line (`wp lexbunker forget`)
+ * does not come through here.
+ *
+ * @param WP_REST_Request|null $request The request.
+ * @return bool|WP_Error
+ */
+function lexbunker_can_forget( $request = null ) {
+	if ( ! lexbunker_can_import() ) {
+		return false;
+	}
+	$mark = $request instanceof WP_REST_Request ? (string) $request->get_header( 'x_wp_nonce' ) : '';
+	if ( null !== rest_get_authenticated_app_password() || ! wp_verify_nonce( $mark, 'wp_rest' ) ) {
+		return new WP_Error( 'lexbunker_forget_in_person', __( 'A case is removed only by an administrator signed in to this site in a browser. An application password may not remove one.', 'lexbunker' ), array( 'status' => 403 ) );
+	}
+	return true;
+}
+
+/** Registers the routes the file explorer lists, searches, shows a PDF, adds a case and removes one with. */
 function lexbunker_register_routes(): void {
 	register_rest_route(
 		LEXBUNKER_REST,
@@ -146,6 +167,21 @@ function lexbunker_register_routes(): void {
 			'methods'             => 'GET',
 			'permission_callback' => 'lexbunker_can_read',
 			'callback'            => 'lexbunker_route_cases',
+		)
+	);
+	register_rest_route(
+		LEXBUNKER_REST,
+		'/cases/(?P<id>\d+)',
+		array(
+			'methods'             => 'DELETE',
+			'permission_callback' => 'lexbunker_can_forget',
+			'callback'            => 'lexbunker_route_forget',
+			'args'                => array(
+				'id' => array(
+					'type'        => 'integer',
+					'description' => 'The case, by id.',
+				),
+			),
 		)
 	);
 	register_rest_route(
@@ -247,6 +283,18 @@ function lexbunker_register_routes(): void {
 /** Every case on the site, by name, each with its court, case number, folder and how many papers it has. */
 function lexbunker_route_cases() {
 	return lexbunker_cases();
+}
+
+/**
+ * Removes a case from the site's record, as "Remove this case…" asks
+ * (lexbunker_forget_case()): its papers, their words, corrections and the
+ * mail added to it. The PDFs, their folder and Apple Mail are not touched.
+ * Answers with what was removed.
+ *
+ * @param WP_REST_Request $request The request, with the case's `id`.
+ */
+function lexbunker_route_forget( WP_REST_Request $request ) {
+	return lexbunker_forget_case( (int) $request['id'] );
 }
 
 /**

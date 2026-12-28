@@ -16,6 +16,8 @@ const LOCK = 'lexbunker-folder';
 
 /** The readings under way or waiting their turn, by case, so a case asked for twice is read once. */
 const readings = new Map();
+/** The cases whose reading is to stop after the answer it is waiting for, as before the case is removed. */
+const halted = new Set();
 let line = Promise.resolve();
 
 /**
@@ -28,16 +30,36 @@ let line = Promise.resolve();
 export function readFolder( caseId, onBatch ) {
 	if ( ! readings.has( caseId ) ) {
 		const reading = () => readCase( caseId, onBatch );
-		const run = line.then( () => ( navigator.locks ? navigator.locks.request( LOCK, reading ) : reading() ) ).finally( () => readings.delete( caseId ) );
+		const run = line.then( () => ( navigator.locks ? navigator.locks.request( LOCK, reading ) : reading() ) ).finally( () => {
+			readings.delete( caseId );
+			halted.delete( caseId );
+		} );
 		line = run.catch( () => {} );
 		readings.set( caseId, run );
 	}
 	return readings.get( caseId );
 }
 
+/**
+ * Stops the reading of a case's folder once the request under way has been answered, so nothing more is written for it.
+ *
+ * @param {number} caseId The case.
+ * @return {Promise} Settles when the case's folder is no longer being read.
+ */
+export function stopReading( caseId ) {
+	if ( ! readings.has( caseId ) ) {
+		return Promise.resolve();
+	}
+	halted.add( caseId );
+	return readings.get( caseId ).catch( () => {} );
+}
+
 async function readCase( caseId, onBatch ) {
 	let left = Infinity;
 	for ( ;; ) {
+		if ( halted.has( caseId ) ) {
+			return;
+		}
 		const batch = await call( '/import/read', { method: 'POST', body: JSON.stringify( { case: caseId } ) } );
 		// The screen takes in what was read before more is asked for, so an older answer never lands on a newer one.
 		await onBatch( { case: caseId, ...batch } );

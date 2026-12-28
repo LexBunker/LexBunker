@@ -17,7 +17,7 @@ import { el } from './dom.js';
 import { windowed } from './window.js';
 import { readScans } from './ocr.js';
 import { readAgain } from './read-again.js';
-import { readFolder } from './folder.js';
+import { readFolder, stopReading } from './folder.js';
 import { words, openWords, closeWords, finishWords, wordsOpen } from './words.js';
 import { connect, showConnect } from './connect.js';
 import { help, showHelp, versionLine } from './help.js';
@@ -29,7 +29,7 @@ import { moved } from './rove.js';
 import { tipText, watchTips } from './tip.js';
 import { voice, speak, speakProgress } from './speak.js';
 import { agentMark, reads, watchReads, setLive } from './reads.js';
-import { question } from './ask.js';
+import { question, ask as askFirst } from './ask.js';
 import { loginItem } from './login-item.js';
 import { kindSaid, kindGiven, kindFilter, kindSetter, shownBy, chosenName } from './kinds.js';
 import { TRIAL_SET, trialSaid, trialMarked, trialGiven, trialSetter } from './trial.js';
@@ -192,8 +192,10 @@ const moreButton = el( 'button', {
 } );
 const rereadItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Read this folder again' } );
 const addItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Add a case…' } );
+// A case added by mistake comes out again here, after a question: only the site's record goes, never the PDFs (WCAG 3.3.6).
+const removeItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Remove this case…' } );
 const seenItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Mark new mail as read' } );
-const menu = el( 'div', { className: 'lexbunker-menu', role: 'menu', hidden: true }, [ rereadItem, addItem ] );
+const menu = el( 'div', { className: 'lexbunker-menu', role: 'menu', hidden: true }, [ rereadItem, addItem, removeItem ] );
 if ( ! api.canImport ) {
 	menu.replaceChildren();
 }
@@ -1324,6 +1326,48 @@ chooser.querySelector( 'form' ).addEventListener( 'submit', async ( event ) => {
 		chooserGo.focus( { preventScroll: true } );
 	}
 } );
+
+/** Removes the open case from the site, once the person has said yes: its papers, their words and corrections, and the mail added to it. The PDFs and Apple Mail are not touched. */
+const removeCase = async () => {
+	const current = state.cases.find( ( c ) => c.id === state.caseId );
+	if ( ! current ) {
+		return;
+	}
+	const held = state.papersOf === current.id;
+	// The papers of its folder: a message added to the case is a paper too, and is said as mail.
+	const papers = held ? state.papers.filter( ( paper ) => ! paper.mail ) : [];
+	const corrected = correctedPages( papers.map( ( paper ) => paper.id ) );
+	const yes = await askFirst( {
+		title: `Remove “${ current.name }” from this site?`,
+		about: [
+			`Its ${ plural( held ? papers.length : current.papers, 'paper', 'papers' ) } and their words leave this site${ corrected ? `, with the ${ plural( corrected, 'page', 'pages' ) } you corrected` : '' }, and so does any mail added to the case.`,
+			`The PDFs stay in ${ current.folder }, and nothing in Apple Mail changes. Adding the folder again brings the papers back${ corrected ? ', but not your corrections' : '' }.`,
+		],
+		go: 'Remove the case',
+	} );
+	if ( ! yes || ! state.cases.some( ( c ) => c.id === current.id ) ) {
+		return;
+	}
+	// Nothing more is read or written for the case while it is being removed.
+	if ( current.id === state.caseId ) {
+		startScans( 0 );
+	}
+	await stopReading( current.id );
+	try {
+		await call( `/cases/${ current.id }`, { method: 'DELETE' } );
+	} catch ( error ) {
+		fail( reading, error.message );
+		return;
+	}
+	closePaper();
+	search.value = '';
+	state.query = '';
+	await loadCases( 0 );
+	speak( `Removed “${ current.name }” from this site. Its PDFs are still in their folder.` );
+	// The keyboard goes where the screen now begins: the next case, or the first visit's one button.
+	( state.cases.length ? picker : firstButton ).focus( { preventScroll: true } );
+};
+removeItem.addEventListener( 'click', () => removeCase().catch( listFailed ) );
 
 rereadItem.addEventListener( 'click', async () => {
 	closeWords();
