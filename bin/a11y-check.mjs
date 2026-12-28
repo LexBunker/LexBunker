@@ -403,6 +403,17 @@ try {
 		await outline( page, 'the words pane', [ /^h2 Words on page \d+ of \d+$/ ] );
 		await activate( '.lexbunker-text-open' );
 		report( 'axe: the words pane with its Text control open', await axeFinds( page ) );
+		// Each of the colours the words may be shown in, judged as drawn (1.4.6 and 1.4.8), then back to the screen's own.
+		const colourNames = await page.$$eval( '#lexbunker-text-colours option', ( options ) => options.map( ( option ) => option.textContent ) );
+		const colourFaults = [];
+		for ( const [ at, name ] of colourNames.entries() ) {
+			await page.select( '#lexbunker-text-colours', String( at ) );
+			await wait( SETTLE_MS );
+			const found = await axeFinds( page );
+			colourFaults.push( found ? `${ name }: ${ found }` : '' );
+		}
+		await page.select( '#lexbunker-text-colours', '0' );
+		report( `axe: the words in each of their ${ colourNames.length } colours`, colourNames.length < 2 ? 'the Text control offers no colours' : colourFaults.filter( Boolean ).join( '; ' ) );
 		// Escape puts away the control first, then the pane.
 		await press( 'Escape' );
 		const stillPane = await page.$eval( '.lexbunker-words', ( pane ) => ! pane.hidden );
@@ -569,7 +580,8 @@ try {
 		await activate( '.lexbunker-text-open' );
 		await page.click( '.lexbunker-text-panel button[aria-label="Larger text"]' );
 		await page.click( '.lexbunker-text-panel button[aria-label="Shorter lines"]' );
-		const size = () => page.$eval( '.lexbunker-words', ( pane ) => `${ pane.style.getPropertyValue( '--lexbunker-words-scale' ) } ${ pane.style.getPropertyValue( '--lexbunker-words-measure' ) }` );
+		await page.select( '#lexbunker-text-colours', '1' );
+		const size = () => page.$eval( '.lexbunker-words', ( pane ) => `${ pane.style.getPropertyValue( '--lexbunker-words-scale' ) } ${ pane.style.getPropertyValue( '--lexbunker-words-measure' ) } ${ pane.dataset.colours || '' }` );
 		const chosen = await size();
 		await page.setViewport( NARROW );
 		await wait( SETTLE_MS );
@@ -581,7 +593,7 @@ try {
 		await page.setViewport( VIEWPORT );
 		await fresh();
 		await openWords();
-		report( 'text: the size and line length chosen are kept across a reload', ( await size() ) === chosen && chosen !== '1 72ch' ? '' : `chose "${ chosen }", then had "${ await size() }"` );
+		report( 'text: the size, line length and colours chosen are kept across a reload', ( await size() ) === chosen && ! chosen.startsWith( '1 72ch' ) && ! chosen.endsWith( ' ' ) ? '' : `chose "${ chosen }", then had "${ await size() }"` );
 		await page.evaluate( () => localStorage.clear() );
 	} else {
 		report( 'text: the Text control', 'no paper offers the words to check' );

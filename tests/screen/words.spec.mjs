@@ -110,7 +110,8 @@ test( `A paper OCR read offers "Check the words" and a paper with the court's ow
 		const shown = await page.evaluate( () => {
 			const at = ( selector ) => document.querySelector( selector ).getBoundingClientRect();
 			const [ pane, panel, area ] = [ '.lexbunker-words', '.lexbunker-text-panel', '.lexbunker-words-box' ].map( at );
-			const rows = [ ...document.querySelectorAll( '.lexbunker-text-row' ) ].map( ( row ) => row.querySelector( 'button' ).getBoundingClientRect() );
+			// The rows of step buttons, size and line length; the colours' row has a select.
+			const rows = [ ...document.querySelectorAll( '.lexbunker-text-row' ) ].filter( ( row ) => row.querySelector( 'button' ) ).map( ( row ) => row.querySelector( 'button' ).getBoundingClientRect() );
 			return {
 				expanded: document.querySelector( '.lexbunker-text-open' ).ariaExpanded,
 				boxed: parseFloat( getComputedStyle( document.querySelector( '.lexbunker-text-open' ) ).borderTopWidth ) > 0,

@@ -21,6 +21,10 @@ export const TEXT_PAIRS = {
 	flag: [ 'surface', 'hover', 'chosen' ],
 	accent: [ 'surface', 'page' ],
 	'on-accent': [ 'accent', 'accent-strong' ],
+	// The colours a reader may choose for the words pane; the box's ring is drawn in the ink, so it passes as the text does.
+	'on-cream': [ 'cream' ],
+	'on-dusk': [ 'dusk' ],
+	'on-black': [ 'black' ],
 };
 
 /**

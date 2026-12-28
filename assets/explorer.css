@@ -120,6 +120,13 @@ body {
 	--lexbunker-on-accent: #fff;
 	--lexbunker-flag: #6b4700;
 	--lexbunker-mark: #fff2b3;
+	/* The colours a reader may choose for the words (assets/text-control.js), each ground with its ink at 7:1 or more (bin/contrast.mjs). They are the reader's choice, so they stay the same in the dark theme. */
+	--lexbunker-cream: #f7f0dc;
+	--lexbunker-on-cream: #2b2418;
+	--lexbunker-dusk: #1e1e1e;
+	--lexbunker-on-dusk: #e8e4dc;
+	--lexbunker-black: #000;
+	--lexbunker-on-black: #ffeb3b;
 
 	display: grid;
 	/* One column that may be narrower than its widest child wants, so the bar shrinks instead of pushing the page wide. */
@@ -656,6 +663,14 @@ body {
 	flex: 1 0 auto;
 }
 
+/* The colours' choice is a control of its own in the panel, so it has an edge as the buttons beside it do. */
+.lexbunker-text-colours {
+	border: 1px solid var(--lexbunker-line);
+	border-radius: var(--lexbunker-radius);
+	appearance: none;
+	cursor: pointer;
+}
+
 /* As wide as its longest value, so the two values begin in one column and nothing moves as they change. */
 .lexbunker-text-value {
 	min-width: var(--lexbunker-text-value-width);
@@ -725,6 +740,37 @@ body {
 	resize: none;
 	overflow-y: auto;
 	scrollbar-gutter: stable;
+}
+
+/* The colours a reader chose for the words: the box takes the ground and the ink, and its ring and a selection in it are drawn in the ink, which stands out from the ground as the text does. */
+.lexbunker-words[data-colours="cream"] {
+	--lexbunker-words-ground: var(--lexbunker-cream);
+	--lexbunker-words-ink: var(--lexbunker-on-cream);
+	--lexbunker-words-scheme: light;
+}
+
+.lexbunker-words[data-colours="dusk"] {
+	--lexbunker-words-ground: var(--lexbunker-dusk);
+	--lexbunker-words-ink: var(--lexbunker-on-dusk);
+	--lexbunker-words-scheme: dark;
+}
+
+.lexbunker-words[data-colours="black"] {
+	--lexbunker-words-ground: var(--lexbunker-black);
+	--lexbunker-words-ink: var(--lexbunker-on-black);
+	--lexbunker-words-scheme: dark;
+}
+
+.lexbunker-words[data-colours] > .lexbunker-words-box {
+	--lexbunker-accent: var(--lexbunker-words-ink);
+	background: var(--lexbunker-words-ground);
+	color: var(--lexbunker-words-ink);
+	color-scheme: var(--lexbunker-words-scheme);
+}
+
+.lexbunker-words[data-colours] > .lexbunker-words-box::selection {
+	background: var(--lexbunker-words-ink);
+	color: var(--lexbunker-words-ground);
 }
 
 /* The box is the whole pane, so its ring is drawn inside it. */
