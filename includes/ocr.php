@@ -263,7 +263,7 @@ function lexbunker_fill_page( int $paper_id, int $page, string $words ) {
 	global $wpdb;
 	$had = LEXBUNKER_PAPER === get_post_type( $paper_id ) ? lexbunker_page( $paper_id, $page ) : null;
 	if ( ! $had ) {
-		return new WP_Error( 'lexbunker_no_page', __( 'That page is no longer in the record. Reload the page to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_page', __( 'That page of the paper is no longer in the record. Reload LexBunker in your browser to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	if ( LEXBUNKER_READ_OCR !== $had['source'] && ! lexbunker_page_waits( $paper_id, $page, (string) $had['source'], (string) $had['body'] ) ) {
 		return new WP_Error( 'lexbunker_page_has_text', __( 'That page has its own text or a correction, so OCR does not replace it.', 'lexbunker' ), array( 'status' => 409 ) );

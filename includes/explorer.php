@@ -392,7 +392,7 @@ function lexbunker_route_file( WP_REST_Request $request ) {
 	$id   = (int) $request['id'];
 	$path = LEXBUNKER_PAPER === get_post_type( $id ) ? (string) get_post_meta( $id, '_lexbunker_path', true ) : '';
 	if ( '' === $path || 'pdf' !== strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) || ! is_readable( $path ) ) {
-		return new WP_Error( 'lexbunker_no_file', __( 'This PDF is no longer where it was when the case was read. Put it back in the case’s folder, or choose “Read this folder again”.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_file', __( 'This PDF is no longer where it was when the case was read. Put it back in the case’s folder to read it here.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$size = (int) filesize( $path );
 	// The browser keeps its copy and asks again only whether the file changed, so a paper opened twice is sent once.
@@ -499,7 +499,7 @@ function lexbunker_route_folders( WP_REST_Request $request ) {
 	}
 	$path = realpath( $in );
 	if ( ! $path || ! is_dir( $path ) || ! is_readable( $path ) ) {
-		return new WP_Error( 'lexbunker_no_folder', __( 'WordPress may not open that folder. Choose another one.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_folder', __( 'That folder cannot be opened: it is gone, or WordPress may not read it. Choose another one.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$folders = array();
 	foreach ( lexbunker_folder_names( $path ) as $name ) {

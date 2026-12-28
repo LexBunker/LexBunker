@@ -255,7 +255,7 @@ function lexbunker_correctable_page( int $paper_id, int $page ) {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; read once, just before the page is changed.
 	$row = LEXBUNKER_PAPER === get_post_type( $paper_id ) ? $wpdb->get_row( $wpdb->prepare( 'SELECT page, source, body, original FROM %i WHERE paper_id = %d AND page = %d', lexbunker_pages_table(), $paper_id, $page ), ARRAY_A ) : null;
 	if ( ! $row ) {
-		return new WP_Error( 'lexbunker_no_page', __( 'That page is no longer in the record. Reload the page to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
+		return new WP_Error( 'lexbunker_no_page', __( 'That page of the paper is no longer in the record. Reload LexBunker in your browser to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	if ( LEXBUNKER_READ_TEXT === $row['source'] ) {
 		return new WP_Error( 'lexbunker_page_has_text', __( 'That page has the court’s own text, which is not corrected here.', 'lexbunker' ), array( 'status' => 409 ) );

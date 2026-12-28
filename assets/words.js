@@ -130,7 +130,7 @@ const save = () => {
 			return true;
 		} catch ( error ) {
 			if ( shown( session, page ) ) {
-				say( 'Not saved. Your words are still here: press Done to try again.', true );
+				say( `Not saved, and your words are still here. ${ error.message }`, true );
 			}
 			return false;
 		} finally {
@@ -239,7 +239,7 @@ putBack.addEventListener( 'click', async () => {
 		}
 	} catch ( error ) {
 		if ( shown( session, page ) ) {
-			say( 'Not put back, and nothing was changed. Press “Put back what OCR read” to try again.', true );
+			say( `Not put back, and nothing was changed. ${ error.message }`, true );
 		}
 	}
 } );

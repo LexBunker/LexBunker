@@ -61,7 +61,7 @@ function lexbunker_import_folder( string $folder ) {
 function lexbunker_list_folder( string $folder ) {
 	$folder = realpath( $folder );
 	if ( ! $folder || ! is_dir( $folder ) ) {
-		return new WP_Error( 'lexbunker_no_folder', __( 'That folder is not on this computer, or WordPress may not read it. If it was moved, put it back, or add it again from where it is now.', 'lexbunker' ) );
+		return new WP_Error( 'lexbunker_no_folder', __( 'That folder is not on this computer, or WordPress may not read it. If it was moved or renamed, put it back as it was, then try again.', 'lexbunker' ) );
 	}
 	$files = lexbunker_folder_pdfs( $folder );
 	if ( ! $files ) {
@@ -131,7 +131,7 @@ function lexbunker_read_folder( int $case_id, float $box = 0.0, ?callable $ocr =
 	if ( ! $files && ! $waiting ) {
 		// A folder that gives up no PDF, emptied or closed to this site, does not say that its papers have been read.
 		return '' === $folder || ! is_dir( $folder )
-			? new WP_Error( 'lexbunker_no_folder', __( 'That folder is not on this computer, or WordPress may not read it. If it was moved, put it back, or add it again from where it is now.', 'lexbunker' ) )
+			? new WP_Error( 'lexbunker_no_folder', __( 'That folder is not on this computer, or WordPress may not read it. If it was moved or renamed, put it back as it was, then try again.', 'lexbunker' ) )
 			: new WP_Error( 'lexbunker_no_papers', __( 'That folder holds no PDFs. Choose the folder your case’s PDFs are in.', 'lexbunker' ) );
 	}
 	$tally = array(
