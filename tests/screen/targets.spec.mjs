@@ -14,7 +14,7 @@ const SETTLE_MS = 400;
 const OCR_WAIT_MS = 4 * 60 * 1000;
 const mailDialog = '.lexbunker-mail';
 
-test( `Every control a pointer presses measures ${ TARGET_PX } by ${ TARGET_PX } CSS pixels or more in each state of the screen (the list, passages found, a paper open, the list kept to one kind, the words pane and its Text control, the More menu, each dialog, messages found, the kept addresses and their question, a message open, the bar after an agent has read and the list of what it read), at ${ TARGET_WINDOWS.map( ( size ) => size.width ).join( ' and ' ) } wide; a link among a sentence's words is not measured, and a checkbox is measured as its label`, async ( { page, roe, quiet } ) => {
+test( `Every control a pointer presses measures ${ TARGET_PX } by ${ TARGET_PX } CSS pixels or more in each state of the screen (the list, passages found, a paper open, the list kept to one kind, the list kept to the Trial set, the words pane and its Text control, the More menu, each dialog, messages found, the kept addresses and their question, a message open, the bar after an agent has read and the list of what it read), at ${ TARGET_WINDOWS.map( ( size ) => size.width ).join( ' and ' ) } wide; a link among a sentence's words is not measured, and a checkbox is measured as its label`, async ( { page, roe, quiet } ) => {
 	const small = [];
 	const counted = [];
 	/** Measures the state the screen is in, in each window; `holds` is what must still be in sight there for the state to be the one named. */
