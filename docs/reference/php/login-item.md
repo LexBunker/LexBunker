@@ -70,6 +70,14 @@ const LEXBUNKER_PORT_MOST = 65535;
 
 The highest port number there is.
 
+### LEXBUNKER_BREW_PHP
+
+```php
+const LEXBUNKER_BREW_PHP = array( '/opt/homebrew/bin/php', '/opt/homebrew/opt/php/bin/php', '/opt/homebrew/opt/php@%s/bin/php', '/usr/local/bin/php', '/usr/local/opt/php/bin/php', '/usr/local/opt/php@%s/bin/php' );
+```
+
+Where Homebrew links the PHP it installs, outside the Cellar; `%s` is a version, as in `php@8.4`.
+
 ## Hooks
 
 ### lexbunker_login_item_facts
@@ -121,6 +129,22 @@ there is one: a router runs before every request, so the first file is
 the router even when a request names a PHP file that exists.
 
 - Returns `array<string, mixed>`
+
+### lexbunker_login_item_stable_php()
+
+```php
+function lexbunker_login_item_stable_php( string $php, callable $real ): string
+```
+
+The path to start PHP by that lasts through `brew upgrade`. PHP_BINARY is
+the real file, which for Homebrew's PHP is in its Cellar under the exact
+version (…/Cellar/php/8.5.10/bin/php), and an upgrade deletes it. When it
+is there, the path is the first of Homebrew's links that leads to the same
+file now; otherwise it is PHP_BINARY as it is. Homebrew's php.ini is in
+its etc folder, outside the Cellar, and needs nothing of the kind.
+
+- `string $php`: PHP_BINARY.
+- `callable $real`: What gives a path's real path, or false: realpath(), or a test's own.
 
 ### lexbunker_login_item_found()
 
