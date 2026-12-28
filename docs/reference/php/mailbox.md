@@ -172,11 +172,11 @@ Each message comes as lexbunker_mail_find() gives one, with these
 differences: its `id` is the short name lexbunker_mailbox_id() makes, its
 `box` is the file it was read from, `cc` counts who it is copied to,
 `on_disk` is always `whole`, and its `mark` is what the export carries of
-what was attached (lexbunker_mailbox_mark()). A program that exported a
-message before it had downloaded an attachment writes the attachment's
-part named and empty; the message is then added without it, and an
+what was attached (lexbunker_mailbox_mark()). A message whose export
+holds an attachment's part named and empty is added without it, and an
 update from a later export that carries it gives it the file
-(lexbunker_mailbox_complete()).
+(lexbunker_mailbox_complete()). Of a message the export holds twice, the
+first copy is the one read, here and there.
 
 Its `thread` is the short name of the earliest message of its
 conversation. A conversation is every message joined to another by what

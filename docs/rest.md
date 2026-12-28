@@ -274,7 +274,7 @@ Answered by `lexbunker_route_mail_unkeep()`.
 
 Adds one batch of the messages a case lacks for one saved address, and
 answers with `added`, `completed` (messages the case held that were given
-attachments Mail downloaded since), `kept`, `left_out`, `refused` and
+attachments they lacked, from Mail or the export), `kept`, `left_out`, `refused` and
 `failed` counts, `held` (the messages of the address the case already
 held, told on the first batch only), `next` (where the following request
 starts), `more`, and `papers`: the rows of the messages added, then of
