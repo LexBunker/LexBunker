@@ -3,7 +3,7 @@
  * case: one test from the offer to the page put back, since each step begins
  * from what the one before it left. By keys alone it is in keys.spec.mjs.
  */
-import { test, expect, STEP_MS, picture } from './site.mjs';
+import { test, expect, STEP_MS, picture, SET_ASIDE, SET_ASIDE_WORDS } from './site.mjs';
 import { mcp } from './agent.mjs';
 
 const WINDOW = { width: 1000, height: 560 };
@@ -20,7 +20,7 @@ const ROWS_APART_PX = 8;
 /** The width of the pane's border, which is all that stands between the box of words and the pane's edge. */
 const PANE_BORDER_PX = 1;
 
-test( `A paper OCR read offers "Check the words" and a paper with the court's own text does not; the words open in the list's place, moving nothing, and fit a ${ WINDOW.width }×${ WINDOW.height } window; the Text control opens in a row of its own above the words, which stay in view, and Escape puts it away; the arrow keys and "/" type in them; a corrected word is saved as it is typed and found by search; the document tool quotes it and says a person made it; and "Put back what OCR read" asks first, keeps the correction on Escape, then restores the page`, async ( { page, roe, quiet } ) => {
+test( `A paper OCR read offers "Check the words" and a paper with the court's own text does not; the words open in the list's place, moving nothing, and fit a ${ WINDOW.width }×${ WINDOW.height } window; the Text control opens in a row of its own above the words, which stay in view, and Escape puts it away; the arrow keys and "/" type in them; a corrected word is saved as it is typed and found by search; the document tool quotes it and says a person made it; and "Put back what OCR read" asks first, keeps the correction on Escape, then restores the page`, async ( { page, roe, quiet, site } ) => {
 	const text = ( selector ) => page.$eval( selector, ( n ) => n.textContent );
 	const rows = () => page.$$eval( '.lexbunker-row', ( nodes ) => nodes.map( ( n ) => n.innerText.replace( /\s+/g, ' ' ) ) );
 	/** Chooses a paper by its number and waits for the reader's line to name it. */
@@ -201,5 +201,30 @@ test( `A paper OCR read offers "Check the words" and a paper with the court's ow
 		await wordsShut();
 		expect( await readSaid() ).toBe( 'Read by OCR + Check the words' );
 		expect( await searchFor( MADE_UP ), 'pages found for the correction' ).toHaveLength( 0 );
+	} );
+
+	// A changed file read again without a correction sets it aside (bin/scorecard.php reads one); here one is set aside as that reading leaves it, and put back from the pane (WCAG 3.3.6).
+	await test.step( 'a correction set aside', async () => {
+		const id = await page.evaluate( async ( caseId ) => {
+			const { rest, nonce } = window.lexbunker;
+			const { papers } = await ( await fetch( `${ rest }/papers${ rest.includes( '?' ) ? '&' : '?' }case=${ caseId }`, { headers: { 'X-WP-Nonce': nonce } } ) ).json();
+			return papers.find( ( paper ) => paper.number === 9 ).id;
+		}, roe.id );
+		await page.goto( `${ site.url }/?${ SET_ASIDE }=${ id }:1`, { waitUntil: 'domcontentloaded' } );
+		await page.waitForSelector( '.lexbunker-row', { timeout: STEP_MS } );
+		await quiet();
+		await openPaper( 9 );
+		expect( await text( '.lexbunker-opened' ), 'the reader\'s line' ).toMatch( /^Read by OCR · 1 correction set aside · NYSCEF Doc\. No\. 9 ·/ );
+		await pressLink( '.lexbunker-read', 'Check the words' );
+		await wordsOpen();
+		expect( { box: await box(), said: await text( '.lexbunker-saved' ), restore: await offers( '.lexbunker-words', 'Put back my earlier correction' ), putBack: await offers( '.lexbunker-words', 'Put back what OCR read' ) }, 'the pane on the page whose correction was set aside' ).toEqual( { box: original, said: 'Your earlier correction is set aside.', restore: true, putBack: false } );
+		await picture( page, 'words-set-aside' );
+		await pressLink( '.lexbunker-words', 'Put back my earlier correction' );
+		await expect.poll( box, { message: 'the box after the earlier correction is put back', timeout: STEP_MS } ).toBe( SET_ASIDE_WORDS );
+		expect( { said: await text( '.lexbunker-saved' ), restore: await offers( '.lexbunker-words', 'Put back my earlier correction' ), putBack: await offers( '.lexbunker-words', 'Put back what OCR read' ), on: await page.evaluate( () => document.activeElement.className ) }, 'the pane after it is put back' ).toEqual( { said: 'Your earlier correction is back.', restore: false, putBack: true, on: 'lexbunker-words-box' } );
+		await pressLink( '.lexbunker-words', 'Done' );
+		await wordsShut();
+		expect( await readSaid() ).toBe( 'Corrected + Check the words' );
+		expect( await text( '.lexbunker-opened' ) ).not.toMatch( /set aside/ );
 	} );
 } );

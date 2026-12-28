@@ -739,7 +739,8 @@ function lexbunker_import_paper( string $path, int $case_id, int $paper_id, stri
 		return lexbunker_unopened_paper( $path, $case_id, $paper_id, $mark );
 	}
 	// A host with no tesseract has no reader to ask: its scanned pages wait for the browser.
-	$rows = lexbunker_page_rows( $path, $pages, $paper_id ? lexbunker_given_pages( $paper_id ) : array(), $same, $until, $ocr ?? ( lexbunker_ocr_lacks() ? null : 'lexbunker_ocr_page' ) );
+	$had  = $paper_id ? lexbunker_given_pages( $paper_id ) : array();
+	$rows = lexbunker_page_rows( $path, $pages, $had, $same, $until, $ocr ?? ( lexbunker_ocr_lacks() ? null : 'lexbunker_ocr_page' ) );
 	// The stamp is read from the first page as a reader left it: under a person's correction, from what OCR read there.
 	$first = $rows[0] ?? array( '', LEXBUNKER_READ_NONE, null );
 	$stamp = LEXBUNKER_READ_EDITED === $first[1] ? (string) $first[2] : $first[0];
@@ -790,6 +791,8 @@ function lexbunker_import_paper( string $path, int $case_id, int $paper_id, stri
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; nothing of it is kept in the cache, so there is nothing to clear.
 	$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE paper_id = %d AND page > %d', $table, $paper_id, count( $rows ) ) );
 	lexbunker_keep_settled( $paper_id, array_keys( array_filter( array_column( $rows, 3 ) ) ), true );
+	// A correction the file was read again without is kept, to be put back from the words pane.
+	lexbunker_set_aside_corrections( $paper_id, $had, $rows );
 	lexbunker_tally_paper( $paper_id );
 	// The file counts as read only now that its pages are kept: a reading cut short before this line is begun again the next time.
 	update_post_meta( $paper_id, '_lexbunker_hash', lexbunker_file_hash( $path ) );

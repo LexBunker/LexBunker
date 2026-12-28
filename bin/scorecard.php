@@ -818,8 +818,8 @@ $check(
 				}
 			}
 		}
-		// Adding mail to a case and taking it out again are guarded by something tighter still (the `mail-in-person` check), and so are saying what a paper is (the `kind-in-person` check) and whether the site starts with the Mac (the `login-item-route` check).
-		$loose = array_keys( array_filter( $writes, static fn ( $may ): bool => ! in_array( $may, array( 'lexbunker_can_write', 'lexbunker_can_import', 'lexbunker_can_mail', 'lexbunker_can_clear_reads', 'lexbunker_can_set_kind', 'lexbunker_can_set_trial', 'lexbunker_can_set_login_item' ), true ) ) );
+		// Adding mail to a case and taking it out again are guarded by something tighter still (the `mail-in-person` check), and so are saying what a paper is (the `kind-in-person` check) and whether the site starts with the Mac (the `login-item-route` check), and so is removing a case, which tests/screen/add.spec.mjs asks with an application password.
+		$loose = array_keys( array_filter( $writes, static fn ( $may ): bool => ! in_array( $may, array( 'lexbunker_can_write', 'lexbunker_can_import', 'lexbunker_can_mail', 'lexbunker_can_clear_reads', 'lexbunker_can_set_kind', 'lexbunker_can_set_trial', 'lexbunker_can_set_login_item', 'lexbunker_can_forget' ), true ) ) );
 		if ( $loose || count( $writes ) < 5 ) {
 			return $loose ? 'Guarded by something else: ' . implode( ', ', $loose ) . '.' : 'Only ' . count( $writes ) . ' writing routes were found.';
 		}
@@ -1509,6 +1509,76 @@ $check(
 			return array( SCORECARD_SCAN_PAGES ) === $asked && LEXBUNKER_READ_EDITED === $last['source'] && $typed === $last['body'] && SCORECARD_SCAN_PAGES - 1 === $now['unread']
 				? true
 				: 'With the file changed and no time to read it in, OCR was given pages ' . wp_json_encode( $asked ) . "; the corrected page is \"{$last['source']}\" and {$now['unread']} pages are unread.";
+		} finally {
+			file_put_contents( $scan, $bytes );
+			lexbunker_forget_case( $case );
+			// phpcs:enable WordPress.WP.AlternativeFunctions
+		}
+	}
+);
+
+$check(
+	'import-set-aside',
+	'Reading a case',
+	'A file read again that OCR now reads differently on a page a person corrected keeps the new reading there and sets the correction aside, counted on the paper and offered in the words pane, and putting it back makes it the page\'s correction again, over what OCR now reads',
+	static function () {
+		$folder = '/cases/scanned';
+		$scan   = $folder . '/Long scan.pdf';
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- the made-up scan is changed and put back as it was.
+		$bytes  = file_get_contents( $scan );
+		$listed = lexbunker_list_folder( $folder );
+		if ( is_wp_error( $listed ) ) {
+			return $listed->get_error_message();
+		}
+		$case = $listed['case'];
+		// Stands in for tesseract: a page reads as $said says until the file changes.
+		$said = 'as OCR reads it';
+		$ocr  = static function ( string $path, int $page ) use ( &$said ): string {
+			return "Page {$page} of the scan, {$said}.";
+		};
+		$read = static function () use ( $case, $ocr ) {
+			do {
+				$batch = lexbunker_read_folder( $case, SCORECARD_OCR_BOX * SCORECARD_SCAN_PAGES * 10, $ocr );
+			} while ( ! is_wp_error( $batch ) && $batch['left'] );
+			return $batch;
+		};
+		try {
+			$first = $read();
+			if ( is_wp_error( $first ) ) {
+				return $first->get_error_message();
+			}
+			$paper = lexbunker_papers_by_file( $case, 'Long scan.pdf' )[0];
+			$typed = 'Page 1 of the scan, as a person corrected it.';
+			$fix   = lexbunker_save_words( $paper['id'], 1, $typed );
+			if ( is_wp_error( $fix ) ) {
+				return $fix->get_error_message();
+			}
+			// The file changes, and OCR now reads the corrected page otherwise.
+			file_put_contents( $scan, "\n", FILE_APPEND );
+			clearstatcache();
+			$said  = 'as OCR reads the new file';
+			$again = lexbunker_list_folder( $folder );
+			$again = is_wp_error( $again ) ? $again : $read();
+			if ( is_wp_error( $again ) ) {
+				return $again->get_error_message();
+			}
+			$page  = lexbunker_page( $paper['id'], 1 );
+			$row   = lexbunker_paper_row( $paper['id'] );
+			$pane  = lexbunker_words( $paper['id'] );
+			$asked = is_wp_error( $pane ) ? null : ( array_column( $pane['words'], 'aside', 'page' )[1] ?? null );
+			if ( LEXBUNKER_READ_OCR !== $page['source'] || 'Page 1 of the scan, as OCR reads the new file.' !== $page['body'] || array( 1 => $typed ) !== lexbunker_set_aside( $paper['id'] ) || 1 !== $row['aside'] || $typed !== $asked ) {
+				return "Read again, the corrected page is \"{$page['source']}\": \"{$page['body']}\"; set aside: " . wp_json_encode( lexbunker_set_aside( $paper['id'] ) ) . "; the paper counts {$row['aside']}; the pane offers " . wp_json_encode( $asked ) . '.';
+			}
+			$back = lexbunker_restore_words( $paper['id'], 1 );
+			if ( is_wp_error( $back ) ) {
+				return $back->get_error_message();
+			}
+			$page = lexbunker_page( $paper['id'], 1 );
+			// What OCR now reads is kept under the correction, so it can be put back in its turn.
+			$page['original'] = lexbunker_given_pages( $paper['id'] )[1]['original'] ?? null;
+			return LEXBUNKER_READ_EDITED === $page['source'] && $typed === $page['body'] && 'Page 1 of the scan, as OCR reads the new file.' === $page['original'] && ! lexbunker_set_aside( $paper['id'] ) && 0 === $back['paper']['aside'] && null === $back['page']['aside']
+				? true
+				: "Put back, the page is \"{$page['source']}\": \"{$page['body']}\" over \"{$page['original']}\", with " . wp_json_encode( lexbunker_set_aside( $paper['id'] ) ) . ' still set aside.';
 		} finally {
 			file_put_contents( $scan, $bytes );
 			lexbunker_forget_case( $case );

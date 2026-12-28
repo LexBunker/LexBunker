@@ -30,6 +30,9 @@ const saved = el( 'span', { className: 'lexbunker-saved' } );
 const putBack = el( 'button', { className: 'lexbunker-link', type: 'button', textContent: 'Put back what OCR read', hidden: true } );
 // The one control in the pane that names OCR says what it is, to the pointer and the keyboard, in Help's words.
 tipText( putBack, means( 'OCR' ) );
+// A correction the page's file was read again without: OCR now reads the page otherwise, and the person's words can be put back over it.
+const restore = el( 'button', { className: 'lexbunker-link', type: 'button', textContent: 'Put back my earlier correction', hidden: true } );
+tipText( restore, 'You corrected this page before its PDF changed. OCR now reads it differently, so your correction was set aside. This puts it back, and “Put back what OCR read” takes it away again.' );
 const done = el( 'button', { className: 'lexbunker-link', type: 'button', textContent: 'Done' } );
 
 /** The pane itself, for the explorer to place. */
@@ -39,11 +42,19 @@ words.append(
 	el( 'div', { className: 'lexbunker-words-head' }, [ heading, paperName, reading.button, steps ] ),
 	reading.panel,
 	box,
-	el( 'div', { className: 'lexbunker-status' }, [ saved, el( 'span', { className: 'lexbunker-status-side' }, [ putBack, done ] ) ] )
+	el( 'div', { className: 'lexbunker-status' }, [ saved, el( 'span', { className: 'lexbunker-status-side' }, [ restore, putBack, done ] ) ] )
 );
 
 /** What the line under the box says once a page is as OCR read it again. */
 const PUT_BACK = 'Put back as OCR read it';
+/** What the line under the box says of a page whose correction was set aside, while it can be put back. */
+const SET_ASIDE = 'Your earlier correction is set aside.';
+
+/** Shows the page's two ways back: to what OCR read, under a correction; to the correction set aside, over what OCR now reads. */
+const showWaysBack = ( page ) => {
+	putBack.hidden = page.source !== EDITED;
+	restore.hidden = ! page.aside || page.source === EDITED;
+};
 
 /** The paper being corrected, its pages and which one is in the box; null while the pane is closed. */
 let open = null;
@@ -81,8 +92,8 @@ const show = () => {
 	box.setSelectionRange( 0, 0 );
 	box.scrollTop = 0;
 	page.typed = page.body;
-	putBack.hidden = page.source !== EDITED;
-	note( '' );
+	showWaysBack( page );
+	note( restore.hidden ? '' : SET_ASIDE );
 	open.onPage( page.page );
 };
 
@@ -111,7 +122,7 @@ const save = () => {
 			Object.assign( page, answer.page, { typed } );
 			session.onChange( answer.paper );
 			if ( shown( session, page ) ) {
-				putBack.hidden = page.source !== EDITED;
+				showWaysBack( page );
 				if ( box.value === typed ) {
 					say( 'Saved' );
 				}
@@ -168,7 +179,9 @@ const turn = async ( by ) => {
  * @param {Function} on.onClose  The pane has closed; told whether the keyboard was in it, and so has nowhere to be now.
  */
 export function openWords( paper, pages, startPage, on ) {
-	open = { paper, pages: pages.map( ( page ) => ( { ...page } ) ), at: Math.max( 0, pages.findIndex( ( page ) => page.page === startPage ) ), ...on };
+	// A correction set aside is what most wants a look: the pane opens on its page, unless the reader is on one.
+	const begin = pages.some( ( page ) => page.page === startPage && page.aside ) ? startPage : pages.find( ( page ) => page.aside )?.page ?? startPage;
+	open = { paper, pages: pages.map( ( page ) => ( { ...page } ) ), at: Math.max( 0, pages.findIndex( ( page ) => page.page === begin ) ), ...on };
 	words.hidden = false;
 	show();
 	box.focus( { preventScroll: true } );
@@ -220,13 +233,41 @@ putBack.addEventListener( 'click', async () => {
 		session.onChange( answer.paper );
 		if ( shown( session, page ) ) {
 			box.value = page.body;
-			putBack.hidden = true;
+			showWaysBack( page );
 			say( PUT_BACK );
 			box.focus( { preventScroll: true } );
 		}
 	} catch ( error ) {
 		if ( shown( session, page ) ) {
 			say( 'Not put back, and nothing was changed. Press “Put back what OCR read” to try again.', true );
+		}
+	}
+} );
+
+restore.addEventListener( 'click', async () => {
+	const session = open;
+	const page = session.pages[ session.at ];
+	// Nothing is lost: what OCR now reads is kept under the correction, and "Put back what OCR read" brings it back.
+	try {
+		// After any save still on its way: words typed meanwhile are a correction of the person's own, and the site then keeps the earlier one aside.
+		await save();
+		if ( page.source === EDITED ) {
+			showWaysBack( page );
+			return;
+		}
+		const answer = await call( `/papers/${ session.paper.id }/words/${ page.page }/restore`, { method: 'POST' } );
+		Object.assign( page, answer.page );
+		page.typed = page.body;
+		session.onChange( answer.paper );
+		if ( shown( session, page ) ) {
+			box.value = page.body;
+			showWaysBack( page );
+			say( 'Your earlier correction is back.' );
+			box.focus( { preventScroll: true } );
+		}
+	} catch ( error ) {
+		if ( shown( session, page ) ) {
+			say( error.message, true );
 		}
 	}
 } );

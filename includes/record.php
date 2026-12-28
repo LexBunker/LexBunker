@@ -445,6 +445,10 @@ function lexbunker_paper_meta(): array {
 			'type'        => 'integer',
 			'description' => 'How many of its pages a person corrected after OCR read them.',
 		),
+		LEXBUNKER_SET_ASIDE      => array(
+			'type'        => 'object',
+			'description' => 'Corrections the paper\'s file was read again without, by page number: the words a person typed, kept when a changed file left a corrected page to OCR again, so they can be put back (lexbunker_restore_words()). A page whose correction is put back leaves it.',
+		),
 		'_lexbunker_list'        => array(
 			'type'        => 'array',
 			'description' => 'Only on the court\'s own list of the case (a NYSCEF Document List or a federal docket sheet): what the list says of each paper, by document number.',
@@ -742,7 +746,8 @@ function lexbunker_meta_of( int $id ): Closure {
  * with no stamp (a scan) takes the day the court's list says it was received.
  * `unread`, `ocr` and `edited` count its pages by how they were read
  * (lexbunker_tally_paper()); a page counted in none of them has the court's
- * own text. `waiting` is a paper listed from its file's name whose file has
+ * own text. `aside` counts the corrections its file was read again without,
+ * which can be put back (lexbunker_set_aside()). `waiting` is a paper listed from its file's name whose file has
  * not been read as it now is (includes/import.php). `again` is a waiting
  * paper that has been read before, by an older reader than this one
  * (`LEXBUNKER_READER`): the pages it was given stay in the record, and are
@@ -773,7 +778,7 @@ function lexbunker_meta_of( int $id ): Closure {
  * @param int         $id    The paper.
  * @param string|null $court The court of its case, when the caller knows it; looked up otherwise.
  * @param array|null  $given What its case gives its papers' kinds (lexbunker_kind_given()), when the caller has it; looked up otherwise.
- * @return array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, paper_kind: string, kind_source: string, trial: bool|null, trial_source: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, waiting: bool, again: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}
+ * @return array{id: int, number: int|string|null, cite: string, title: string, filed: string, motion: int|null, filer: string, kind: string, paper_kind: string, kind_source: string, trial: bool|null, trial_source: string, hearing: string, dated: string, mail: array|null, mail_of: int, pages: int, unread: int, ocr: int, edited: int, aside: int, waiting: bool, again: bool, file: string, gone: bool, missing: bool, failed: bool, not_pdf: bool}
  */
 function lexbunker_paper_row( int $id, ?string $court = null, ?array $given = null ): array {
 	$meta   = lexbunker_meta_of( $id );
@@ -832,6 +837,7 @@ function lexbunker_paper_row( int $id, ?string $court = null, ?array $given = nu
 		'unread'       => (int) $meta( '_lexbunker_unread' ),
 		'ocr'          => (int) $meta( '_lexbunker_ocr' ),
 		'edited'       => (int) $meta( '_lexbunker_edited' ),
+		'aside'        => is_array( $meta( LEXBUNKER_SET_ASIDE ) ) ? count( $meta( LEXBUNKER_SET_ASIDE ) ) : 0,
 		'waiting'      => $wait,
 		// A paper never read has no pages yet, so only one read before can be waiting with pages.
 		'again'        => $wait && $pages > 0 && LEXBUNKER_READER !== (string) $meta( '_lexbunker_reader' ),

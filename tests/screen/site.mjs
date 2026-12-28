@@ -30,6 +30,9 @@ const QUIET_WAIT_MS = 30 * 1000;
 const SIGN_IN = { user: 'admin', password: 'password' };
 /** A page asked for with this in its address, set to a case's id, has every paper of that case marked as read by an older reader, as an update leaves them. */
 export const OLDER_READER = 'screen-older-reader';
+/** A query that sets aside, as a changed file read again does, a correction of one page: `<paper id>:<page>`. The words set aside are SET_ASIDE_WORDS. */
+export const SET_ASIDE = 'screen-set-aside';
+export const SET_ASIDE_WORDS = 'An earlier correction of this page, set aside.';
 /** A page asked for with this in its address is on a site where application passwords are turned off. */
 export const PASSWORDS_OFF = 'screen-passwords=off';
 /** While the browser holds a cookie of this name, one request reads one file of a folder, so a test can stand between two of them. */
@@ -117,6 +120,11 @@ export const test = base.extend( {
 						step: 'writeFile',
 						path: '/wordpress/wp-content/mu-plugins/screen-older-reader.php',
 						data: `<?php add_action( 'wp_loaded', static function () { foreach ( isset( $_GET['${ OLDER_READER }'] ) ? lexbunker_paper_ids( (int) $_GET['${ OLDER_READER }'] ) : array() as $id ) { update_post_meta( $id, '_lexbunker_reader', 'older' ); } } );`,
+					},
+					{
+						step: 'writeFile',
+						path: '/wordpress/wp-content/mu-plugins/screen-set-aside.php',
+						data: `<?php add_action( 'wp_loaded', static function () { if ( isset( $_GET['${ SET_ASIDE }'] ) ) { list( $id, $page ) = array_map( 'intval', explode( ':', (string) $_GET['${ SET_ASIDE }'] ) ); update_post_meta( $id, '_lexbunker_set_aside', array( $page => ${ JSON.stringify( SET_ASIDE_WORDS ) } ) ); } } );`,
 					},
 					{
 						step: 'writeFile',

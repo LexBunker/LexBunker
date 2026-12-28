@@ -811,7 +811,7 @@ const showOpen = () => {
 		? ''
 		: paper.mail
 			? [ `Email from ${ sender( paper ) }`, paper.filed, paper.title ].filter( Boolean ).join( ' · ' )
-			: [ paper.unread + paper.ocr + paper.edited ? readByWords( paper ) : '', paper.cite, paper.title, paper.pages ? plural( paper.pages, 'page', 'pages' ) : '', kindShown( paper ) && ! api.canWrite ? kindSaid( paper ) : '', trialMarked( paper ) ].filter( Boolean ).join( ' · ' );
+			: [ paper.unread + paper.ocr + paper.edited ? readByWords( paper ) : '', paper.aside ? plural( paper.aside, 'correction set aside', 'corrections set aside' ) : '', paper.cite, paper.title, paper.pages ? plural( paper.pages, 'page', 'pages' ) : '', kindShown( paper ) && ! api.canWrite ? kindSaid( paper ) : '', trialMarked( paper ) ].filter( Boolean ).join( ' · ' );
 	readTitle.textContent = paper && ! paper.mail ? [ paper.cite, paper.title ].filter( Boolean ).join( ', ' ) : '';
 	readTitle.hidden = ! readTitle.textContent;
 	// An account that may say what a paper is has the kind in the control that sets it; any other reads it in the line. A paper a person added to the Trial set or took out says so in the line to every account.
@@ -975,6 +975,8 @@ const readCaseScans = () => startScans( state.caseId );
 
 /** True while the folder's reading is only of papers read before, each waiting for the newer reader: the line then says so, not that a folder is being read for the first time. */
 let rereading = false;
+/** How many papers of the open case the reading under way has left with a correction set aside, said when it ends. */
+let setAside = 0;
 
 /** What one answer of the folder's reading brought: the line under the list says how far it has got, and the papers just read take their rows where they are. */
 const showBatch = async ( batch ) => {
@@ -992,9 +994,15 @@ const showBatch = async ( batch ) => {
 	if ( batch.case !== state.caseId ) {
 		return;
 	}
+	// A changed file read again without a person's correction: the correction is kept aside, and the reading says so when it ends (assets/words.js puts it back).
+	setAside += batch.papers.filter( ( paper ) => paper.aside > ( paperOf( paper.id )?.aside || 0 ) ).length;
 	showProgress( batch.left ? ( rereading ? READING_AGAIN : 'Reading the folder' ) : '', batch.total - batch.left, batch.total );
 	if ( ! batch.left ) {
 		speak( rereading ? PAPERS_READ_AGAIN : FOLDER_READ );
+		if ( setAside ) {
+			speak( `${ plural( setAside, 'paper has', 'papers have' ) } a correction set aside, because the PDF changed and OCR now reads the page differently. Open the paper and choose “Check the words” to put it back.` );
+			setAside = 0;
+		}
 	}
 	if ( batch.listed && read ) {
 		read.listed = true;

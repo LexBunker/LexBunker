@@ -17,6 +17,12 @@
  * court's stamp for all the text it has. The court's own text is not a
  * reading, so there is nothing in it to fix.
  *
+ * A file that changes is read again, and a correction stands over it only
+ * when OCR reads the page as it did before. Otherwise the page takes the
+ * new reading, since the correction was of other words, and the correction
+ * is set aside with the paper (lexbunker_set_aside_corrections()), so the
+ * person can put it back from the words pane (lexbunker_restore_words()).
+ *
  * @package LexBunker
  */
 
@@ -26,7 +32,10 @@ defined( 'ABSPATH' ) || exit;
 
 add_action( 'rest_api_init', 'lexbunker_register_words_routes' );
 
-/** Registers the three routes the words pane uses: a paper's correctable pages, a correction, and its putting back. */
+/** The paper's meta that holds the corrections its file was read again without, by page number. */
+const LEXBUNKER_SET_ASIDE = '_lexbunker_set_aside';
+
+/** Registers the four routes the words pane uses: a paper's correctable pages, a correction, its putting back, and a correction set aside put back. */
 function lexbunker_register_words_routes(): void {
 	$paper = array(
 		'type'        => 'integer',
@@ -61,6 +70,19 @@ function lexbunker_register_words_routes(): void {
 					'required'    => true,
 					'description' => 'The page\'s words as the person corrected them.',
 				),
+			),
+		)
+	);
+	register_rest_route(
+		LEXBUNKER_REST,
+		'/papers/(?P<id>\d+)/words/(?P<page>\d+)/restore',
+		array(
+			'methods'             => 'POST',
+			'permission_callback' => 'lexbunker_can_write',
+			'callback'            => 'lexbunker_route_restore_words',
+			'args'                => array(
+				'id'   => $paper,
+				'page' => $page,
 			),
 		)
 	);
@@ -111,11 +133,90 @@ function lexbunker_route_put_back_words( WP_REST_Request $request ) {
 }
 
 /**
- * The pages of a paper that can be corrected, in page order: its scans,
- * which no text layer gave their words. Asked for when the reader presses "Check the words".
+ * Puts back the correction a page's file was read again without, and
+ * answers with the page as it now is and its paper as the list shows it.
+ *
+ * @param WP_REST_Request $request The request, with the paper's `id` and the `page`.
+ */
+function lexbunker_route_restore_words( WP_REST_Request $request ) {
+	return lexbunker_restore_words( (int) $request['id'], (int) $request['page'] );
+}
+
+/**
+ * The corrections a paper's file was read again without, by page number:
+ * the words a person typed.
  *
  * @param int $paper_id The paper.
- * @return array{words: list<array{page: int, source: string, body: string}>}|WP_Error
+ * @return array<int, string>
+ */
+function lexbunker_set_aside( int $paper_id ): array {
+	$aside = get_post_meta( $paper_id, LEXBUNKER_SET_ASIDE, true );
+	return is_array( $aside ) ? $aside : array();
+}
+
+/**
+ * Sets aside each correction a paper's file was just read again without:
+ * a page a person corrected that is no longer kept as corrected, because
+ * the file changed and OCR now reads the page otherwise, or nothing here
+ * could read it. A correction set aside before stays, until it is put back.
+ * One is kept only for a page that is still a scan: a page the new file
+ * gives the court's own text has nothing to correct, and a page past its
+ * last is not there.
+ *
+ * @param int   $paper_id The paper.
+ * @param array $had      What its scanned pages were kept as before the reading, by page number (lexbunker_given_pages()).
+ * @param array $rows     What each page is kept as now, first page first (lexbunker_page_rows()).
+ */
+function lexbunker_set_aside_corrections( int $paper_id, array $had, array $rows ): void {
+	$aside = lexbunker_set_aside( $paper_id );
+	foreach ( $had as $page => $was ) {
+		if ( LEXBUNKER_READ_EDITED === $was['source'] && LEXBUNKER_READ_EDITED !== ( $rows[ $page - 1 ][1] ?? '' ) ) {
+			$aside[ $page ] = $was['body'];
+		}
+	}
+	$aside = array_filter( $aside, static fn ( int $page ): bool => isset( $rows[ $page - 1 ] ) && LEXBUNKER_READ_TEXT !== $rows[ $page - 1 ][1], ARRAY_FILTER_USE_KEY );
+	if ( $aside ) {
+		update_post_meta( $paper_id, LEXBUNKER_SET_ASIDE, wp_slash( $aside ) );
+	} else {
+		delete_post_meta( $paper_id, LEXBUNKER_SET_ASIDE );
+	}
+}
+
+/**
+ * Puts back a correction a page's file was read again without: its words
+ * become the page's correction over what OCR now reads, which can itself
+ * be put back (lexbunker_put_back_words()), and it leaves the corrections
+ * set aside.
+ *
+ * @param int $paper_id The paper.
+ * @param int $page     The page's number within the paper, the first being 1.
+ * @return array{page: array, paper: array}|WP_Error
+ */
+function lexbunker_restore_words( int $paper_id, int $page ) {
+	$aside = lexbunker_set_aside( $paper_id );
+	if ( ! isset( $aside[ $page ] ) ) {
+		return new WP_Error( 'lexbunker_nothing_set_aside', __( 'No correction of that page is set aside. Reload the page to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
+	}
+	$done = lexbunker_save_words( $paper_id, $page, $aside[ $page ] );
+	if ( is_wp_error( $done ) ) {
+		return $done;
+	}
+	unset( $aside[ $page ] );
+	if ( $aside ) {
+		update_post_meta( $paper_id, LEXBUNKER_SET_ASIDE, wp_slash( $aside ) );
+	} else {
+		delete_post_meta( $paper_id, LEXBUNKER_SET_ASIDE );
+	}
+	return lexbunker_words_answer( $paper_id, $page );
+}
+
+/**
+ * The pages of a paper that can be corrected, in page order: its scans,
+ * which no text layer gave their words. Asked for when the reader presses "Check the words".
+ * Each carries as `aside` the correction its file was read again without, or null.
+ *
+ * @param int $paper_id The paper.
+ * @return array{words: list<array{page: int, source: string, body: string, aside: string|null}>}|WP_Error
  */
 function lexbunker_words( int $paper_id ) {
 	global $wpdb;
@@ -123,8 +224,9 @@ function lexbunker_words( int $paper_id ) {
 		return new WP_Error( 'lexbunker_no_paper', __( 'That paper is no longer in the record. Reload the page to see the case as it is now.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the pages table is the plugin's own, and only $wpdb reaches it; asked once, when the words pane opens.
-	$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT page, source, body FROM %i WHERE paper_id = %d AND source <> %s ORDER BY page', lexbunker_pages_table(), $paper_id, LEXBUNKER_READ_TEXT ), ARRAY_A );
-	return array( 'words' => array_map( 'lexbunker_words_page', $rows ) );
+	$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT page, source, body FROM %i WHERE paper_id = %d AND source <> %s ORDER BY page', lexbunker_pages_table(), $paper_id, LEXBUNKER_READ_TEXT ), ARRAY_A );
+	$aside = lexbunker_set_aside( $paper_id );
+	return array( 'words' => array_map( static fn ( array $row ): array => lexbunker_words_page( $row ) + array( 'aside' => $aside[ (int) $row['page'] ] ?? null ), $rows ) );
 }
 
 /**
@@ -233,16 +335,17 @@ function lexbunker_put_back_words( int $paper_id, int $page ) {
 }
 
 /**
- * What a save or a put-back answers with: the page as it now is, and its
- * paper as the list shows it.
+ * What a save, a put-back or a restore answers with: the page as it now is,
+ * with any correction of it still set aside, and its paper as the list
+ * shows it.
  *
  * @param int $paper_id The paper.
  * @param int $page     The page's number within the paper, the first being 1.
- * @return array{page: array{page: int, source: string, body: string}, paper: array}
+ * @return array{page: array{page: int, source: string, body: string, aside: string|null}, paper: array}
  */
 function lexbunker_words_answer( int $paper_id, int $page ): array {
 	return array(
-		'page'  => lexbunker_words_page( array( 'page' => $page ) + (array) lexbunker_page( $paper_id, $page ) ),
+		'page'  => lexbunker_words_page( array( 'page' => $page ) + (array) lexbunker_page( $paper_id, $page ) ) + array( 'aside' => lexbunker_set_aside( $paper_id )[ $page ] ?? null ),
 		'paper' => lexbunker_paper_row( $paper_id ),
 	);
 }
