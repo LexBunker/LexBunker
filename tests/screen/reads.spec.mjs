@@ -208,7 +208,7 @@ test( "An answer given over MCP lights the mark's slots within one ask and write
 	expect( said ).toBe( true );
 } );
 
-test( 'Live updates can be turned off from the menu (WCAG 2.2.2): the screen then stops asking what the agent has read, the line beside the mark holds still as the way to the list, and the count under the list is left out; turned on again, it asks at once', async ( { page, roe } ) => {
+test( 'Live updates can be turned off from the menu (WCAG 2.2.2): the screen then stops asking what the agent has read and the line beside the mark holds still as the way to the list; turned on again, it asks at once', async ( { page, roe } ) => {
 	const said = await ( async () => {
 		await roe.open( 11 );
 		const item = () => page.$$eval( '.lexbunker-menu [role="menuitem"]', ( items ) => items.map( ( one ) => one.textContent ).find( ( text ) => /live updates/.test( text ) ) );

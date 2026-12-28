@@ -51,7 +51,7 @@ const LAST_CASE_KEY = 'lexbunker-case';
 const LAST_FOLDER_KEY = 'lexbunker-folder';
 /** Kept as `off` when the reader has turned the "/" key for search off (WCAG 2.1.4). */
 const SLASH_KEY = 'lexbunker-slash';
-/** Kept as `off` when the reader has turned off live updates: the line beside the mark and the count of what is being read then hold still (WCAG 2.2.2). */
+/** Kept as `off` when the reader has turned off live updates: the line beside the mark, the count of what is being read and the list's rows then hold still (WCAG 2.2.2). */
 const LIVE_KEY = 'lexbunker-live-reads';
 /** How a date is said aloud: "May 20, 2024". */
 const SPOKEN_DATE = { year: 'numeric', month: 'long', day: 'numeric' };
@@ -218,7 +218,7 @@ slashItem.addEventListener( 'click', () => {
 	showSlash();
 	speak( slashOn() ? 'The / key now goes to search.' : 'The / key no longer goes to search.' );
 } );
-// The line beside the mark and the count under the list change on their own, so they can be held still (WCAG 2.2.2). The site's own group: it is about the screen, not the agent.
+// The line beside the mark, the count under the list and the list's rows while a folder is read change on their own, so they can be held still (WCAG 2.2.2). The site's own group: it is about the screen, not the agent.
 const liveItem = el( 'button', { type: 'button', role: 'menuitem' } );
 const liveOn = () => kept( LIVE_KEY ) !== 'off';
 const showLive = () => {
@@ -229,7 +229,10 @@ liveItem.addEventListener( 'click', () => {
 	keep( LIVE_KEY, liveOn() ? 'off' : 'on' );
 	showLive();
 	setLive( liveOn() );
-	speak( liveOn() ? 'Live updates are on. The line beside the mark says what your agent reads, and the line under the list counts what is being read.' : 'Live updates are off. The line beside the mark and the line under the list hold still; the list of what your agent has read is still beside the mark.' );
+	if ( liveOn() ) {
+		showHeldRows();
+	}
+	speak( liveOn() ? 'Live updates are on. The line beside the mark says what your agent reads, and the line under the list counts what is being read.' : 'Live updates are off. The line beside the mark, the line under the list and the list itself hold still while something is read, and the list takes what was read when it ends. What your agent has read is still beside the mark.' );
 } );
 // Help is the first thing in the site's group, and is in no other place on the screen.
 const helpItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Help…' } );
@@ -459,7 +462,8 @@ const readingOf = ( paper ) => {
 	if ( paper.unread || paper.waiting ) {
 		return paper.id === state.reading ? 'being read now' : 'not read yet';
 	}
-	return paper.edited ? 'corrected' : paper.ocr ? 'read by OCR' : '';
+	const read = paper.edited ? 'corrected' : paper.ocr ? 'read by OCR' : '';
+	return paper.aside ? [ read, plural( paper.aside, 'correction set aside', 'corrections set aside' ) ].filter( Boolean ).join( ', ' ) : read;
 };
 
 /** Who a mail message is from, as a row names them: by name, or by address when the message gives none. */
@@ -521,6 +525,8 @@ const paperRow = ( paper ) =>
 			unopened( paper ) ? cell( 'lexbunker-flag', 'could not be opened' ) : '',
 			! paper.missing && ! unopened( paper ) && waitsAgain( paper ) ? againFlag() : '',
 			! paper.missing && ! paper.not_pdf && ! unopened( paper ) && ! waitsAgain( paper ) && ( paper.unread || paper.waiting ) ? cell( 'lexbunker-flag is-unread', paper.id === state.reading ? 'reading' : 'not read' ) : '',
+			// A correction its changed file was read again without waits to be put back from the words pane.
+			paper.aside ? cell( 'lexbunker-flag', 'correction set aside' ) : '',
 		] ) ),
 		gridcell( cell( 'lexbunker-pages', paper.pages ? `${ paper.pages } p.` : '' ) ),
 	] );
@@ -894,7 +900,8 @@ let asking = false;
 /** Says which page is being read, and marks its paper in the list. */
 const showReading = ( progress ) => {
 	const was = state.reading;
-	state.reading = progress ? progress.paper : 0;
+	// With live updates off no row is marked as the one being read, so the mark does not walk down the list.
+	state.reading = progress && liveOn() ? progress.paper : 0;
 	showProgress( progress ? 'Reading scanned pages' : '', progress?.at, progress?.of );
 	if ( was && ! progress && ! asking ) {
 		speak( SCANS_READ );
@@ -902,6 +909,20 @@ const showReading = ( progress ) => {
 	if ( was !== state.reading ) {
 		redrawPaper();
 	}
+	if ( ! progress ) {
+		showHeldRows();
+	}
+};
+
+/** Rows OCR has changed while live updates are off, by paper: shown once the reading ends or live updates are turned on. */
+const heldRows = new Map();
+/** A row the scans' reading has changed: shown now, or with live updates off held until the reading ends. */
+const showScanned = ( paper ) => ( liveOn() ? showPaper( paper ) : heldRows.set( paper.id, paper ) );
+/** Shows the rows held while live updates were off. */
+const showHeldRows = () => {
+	const rows = [ ...heldRows.values() ];
+	heldRows.clear();
+	rows.forEach( ( paper ) => showPaper( paper ) );
 };
 
 /** A paper whose pages have changed, by OCR or by a correction: its row, and the reader's line when it is the open paper, say what the record now does. */
@@ -966,7 +987,7 @@ const startScans = ( caseId ) => {
 		return;
 	}
 	asking = true;
-	readScans( caseId, showReading, showPaper );
+	readScans( caseId, showReading, showScanned );
 	asking = false;
 };
 const readCaseScans = () => startScans( state.caseId );
@@ -977,6 +998,8 @@ const readCaseScans = () => startScans( state.caseId );
 let rereading = false;
 /** How many papers of the open case the reading under way has left with a correction set aside, said when it ends. */
 let setAside = 0;
+/** Whether the folder's reading has read papers the list was not told of, while live updates were off: the list is asked for whole at its next answer. */
+let rowsHeld = false;
 
 /** What one answer of the folder's reading brought: the line under the list says how far it has got, and the papers just read take their rows where they are. */
 const showBatch = async ( batch ) => {
@@ -1007,8 +1030,14 @@ const showBatch = async ( batch ) => {
 	if ( batch.listed && read ) {
 		read.listed = true;
 	}
+	// With live updates off the rows hold still while the folder is read, and take what was read once it ends.
+	if ( ! liveOn() && batch.left ) {
+		rowsHeld = true;
+		return;
+	}
 	// The court's list titles and dates every paper, a case that has learned its court has every paper cited as that court's, and a paper that has learned its number takes another place: in each case the papers are asked for whole.
-	if ( batch.listed || learned || batch.papers.some( ( paper ) => paperOf( paper.id )?.number !== paper.number ) ) {
+	if ( rowsHeld || batch.listed || learned || batch.papers.some( ( paper ) => paperOf( paper.id )?.number !== paper.number ) ) {
+		rowsHeld = false;
 		const { papers } = await call( '/papers', {}, `case=${ batch.case }` );
 		if ( batch.case === state.caseId ) {
 			state.papers = papers;

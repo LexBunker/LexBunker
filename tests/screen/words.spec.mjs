@@ -213,6 +213,7 @@ test( `A paper OCR read offers "Check the words" and a paper with the court's ow
 		await page.goto( `${ site.url }/?${ SET_ASIDE }=${ id }:1`, { waitUntil: 'domcontentloaded' } );
 		await page.waitForSelector( '.lexbunker-row', { timeout: STEP_MS } );
 		await quiet();
+		expect( ( await rows() ).some( ( row ) => /^9 .*correction set aside/.test( row ) ), 'the list marks paper 9' ).toBe( true );
 		await openPaper( 9 );
 		expect( await text( '.lexbunker-opened' ), 'the reader\'s line' ).toMatch( /^Read by OCR · 1 correction set aside · NYSCEF Doc\. No\. 9 ·/ );
 		await pressLink( '.lexbunker-read', 'Check the words' );
