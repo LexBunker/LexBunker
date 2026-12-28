@@ -75,8 +75,9 @@ test( 'A paper is added to the Trial set and taken out again by the keyboard, sa
 
 test( 'An order taken out by the keyboard stays out, is said to be taken out by you, and goes back in by its kind', async ( { page, roe } ) => {
 	await openNumber( page, 5 );
+	// In by its kind, which the kind says: the line adds nothing of its own.
 	await expect( page.locator( BUTTON ) ).toHaveText( 'Take out of Trial set' );
-	await expect( page.locator( '.lexbunker-opened' ) ).toContainText( 'In the Trial set' );
+	await expect( page.locator( '.lexbunker-opened' ) ).not.toContainText( 'Trial set' );
 
 	await tabTo( page, BUTTON );
 	await page.keyboard.press( 'Enter' );
@@ -94,7 +95,8 @@ test( 'An order taken out by the keyboard stays out, is said to be taken out by 
 
 	await tabTo( page, BUTTON );
 	await page.keyboard.press( 'Enter' );
-	await expect( page.locator( '.lexbunker-opened' ) ).toContainText( 'In the Trial set' );
-	await expect( page.locator( '.lexbunker-opened' ) ).not.toContainText( 'by you' );
+	await expect( page.locator( BUTTON ) ).toHaveText( 'Take out of Trial set' );
+	await expect( page.locator( '.lexbunker-opened' ) ).not.toContainText( 'Trial set' );
+	expect( await said( page ) ).toContain( 'NYSCEF Doc. No. 5: In the Trial set.' );
 	expect( ( await trialParts( page, roe.id ) ).orders ).toContain( 5 );
 } );

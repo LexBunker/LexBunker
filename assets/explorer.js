@@ -32,7 +32,7 @@ import { agentMark, reads, watchReads } from './reads.js';
 import { question } from './ask.js';
 import { loginItem } from './login-item.js';
 import { kindSaid, kindGiven, kindFilter, kindSetter, shownBy, chosenName } from './kinds.js';
-import { TRIAL_SET, trialSaid, trialGiven, trialSetter } from './trial.js';
+import { TRIAL_SET, trialSaid, trialMarked, trialGiven, trialSetter } from './trial.js';
 
 const root = document.getElementById( 'lexbunker' );
 
@@ -782,8 +782,8 @@ const showOpen = () => {
 		? ''
 		: paper.mail
 			? [ `Email from ${ sender( paper ) }`, paper.filed, paper.title ].filter( Boolean ).join( ' · ' )
-			: [ paper.unread + paper.ocr + paper.edited ? readByWords( paper ) : '', paper.cite, paper.title, paper.pages ? plural( paper.pages, 'page', 'pages' ) : '', kindShown( paper ) && ! api.canWrite ? kindSaid( paper ) : '', trialSaid( paper ) ].filter( Boolean ).join( ' · ' );
-	// An account that may say what a paper is has the kind in the control that sets it; any other reads it in the line. Where the paper stands in the Trial set is said in the line to every account.
+			: [ paper.unread + paper.ocr + paper.edited ? readByWords( paper ) : '', paper.cite, paper.title, paper.pages ? plural( paper.pages, 'page', 'pages' ) : '', kindShown( paper ) && ! api.canWrite ? kindSaid( paper ) : '', trialMarked( paper ) ].filter( Boolean ).join( ' · ' );
+	// An account that may say what a paper is has the kind in the control that sets it; any other reads it in the line. A paper a person added to the Trial set or took out says so in the line to every account.
 	kindOf.show( paper && kindShown( paper ) && api.canWrite ? paper : null );
 	trialOf.show( paper && kindShown( paper ) && api.canWrite ? paper : null );
 	const wordsRead = paper && paper.unread + paper.ocr + paper.edited;
@@ -896,7 +896,7 @@ const showPaper = ( paper ) => {
 const setKind = ( id, kind ) => keepWord( id, `/papers/${ id }/kind`, { kind }, kindSaid );
 
 /** Adds the open paper to the Trial set or takes it out, and shows the paper as the site then has it, as setKind() does. */
-const setTrial = ( id, trial ) => keepWord( id, `/papers/${ id }/trial`, { trial }, ( paper ) => trialSaid( paper ) || 'Not in the Trial set' );
+const setTrial = ( id, trial ) => keepWord( id, `/papers/${ id }/trial`, { trial }, trialSaid );
 
 /** Sends a person's word on a paper to the route that keeps it, then shows and says the paper as the site has it; a refusal is written in the paper's line, or with another paper opened since, only said. */
 const keepWord = async ( id, route, body, said ) => {

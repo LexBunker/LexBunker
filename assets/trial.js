@@ -17,13 +17,16 @@ export const TRIAL_SET_NAME = 'Trial set';
 /** Whether a paper is in the Trial set. */
 export const inTrial = ( paper ) => paper.trial === true;
 
-/** Where a paper stands in the Trial set, in words, or nothing for a paper that is not in it and was not taken out. */
-export const trialSaid = ( paper ) => {
-	if ( paper.trial_source === 'person' ) {
-		return paper.trial ? 'In the Trial set, added by you' : 'Taken out of the Trial set by you';
+/** What a person said of a paper's place in the Trial set, in words, or nothing when they said nothing: a paper in by its kind is said by its kind, and the list kept to the set shows it. */
+export const trialMarked = ( paper ) => {
+	if ( paper.trial_source !== 'person' ) {
+		return '';
 	}
-	return paper.trial ? 'In the Trial set' : '';
+	return paper.trial ? 'In the Trial set, added by you' : 'Taken out of the Trial set by you';
 };
+
+/** Where a paper stands in the Trial set, in words, as it is said aloud once a person has added it or taken it out. */
+export const trialSaid = ( paper ) => trialMarked( paper ) || ( paper.trial ? 'In the Trial set' : 'Not in the Trial set' );
 
 /** A short mark for the row of a paper a person added, or nothing: a paper in by its kind already says its kind. */
 export const trialGiven = ( paper ) => ( paper.trial && paper.trial_source === 'person' ? 'Added to Trial set' : '' );
