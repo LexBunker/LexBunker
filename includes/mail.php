@@ -143,8 +143,9 @@ function lexbunker_is_mail_file( string $path ): bool {
  *         of); `absent` counts the absent ones.
  */
 function lexbunker_mail_envelope( int $paper_id ): array {
-	$list = static fn ( string $key ): array => array_values( array_filter( (array) get_post_meta( $paper_id, $key, true ), 'is_array' ) );
-	$from = (array) get_post_meta( $paper_id, '_lexbunker_from', true );
+	$meta = lexbunker_meta_of( $paper_id );
+	$list = static fn ( string $key ): array => array_values( array_filter( (array) $meta( $key ), 'is_array' ) );
+	$from = (array) $meta( '_lexbunker_from' );
 	return array(
 		'from'        => array(
 			'name'    => (string) ( $from['name'] ?? '' ),
@@ -152,9 +153,9 @@ function lexbunker_mail_envelope( int $paper_id ): array {
 		),
 		'to'          => $list( '_lexbunker_to' ),
 		'cc'          => $list( '_lexbunker_cc' ),
-		'sent'        => (string) get_post_meta( $paper_id, '_lexbunker_sent', true ),
+		'sent'        => (string) $meta( '_lexbunker_sent' ),
 		'attachments' => $list( '_lexbunker_attachments' ),
-		'absent'      => (int) get_post_meta( $paper_id, '_lexbunker_partial', true ),
+		'absent'      => (int) $meta( '_lexbunker_partial' ),
 	);
 }
 
