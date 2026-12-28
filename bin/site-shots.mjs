@@ -456,7 +456,12 @@ try {
 		await pressButton( page, 'Check the words' );
 		await page.waitForFunction( ( phrases ) => phrases.every( ( phrase ) => document.querySelector( '.lexbunker-words-box' ).value.includes( phrase ) ), { timeout: OCR_MS }, SCANNED.reads );
 		await wait( SETTLE_MS );
-		await page.evaluate( () => document.activeElement?.blur() );
+		// A narrow window brings the opened paper into view: the words' picture is taken from the top of the page.
+		await page.evaluate( () => {
+			document.activeElement?.blur();
+			window.scrollTo( 0, 0 );
+		} );
+		await wait( SETTLE_MS );
 		await shoot( page, `phone-words${ tail }`, await page.$eval( '.lexbunker-words', ( pane, most ) => ( { x: 0, y: 0, width: innerWidth, height: Math.min( most, Math.ceil( pane.getBoundingClientRect().bottom ) ) } ), PHONE_WORDS_HEIGHT ) );
 		await page.close();
 	}
