@@ -19,6 +19,22 @@ Only a scanned page can be corrected: one with no text layer, or with the
 court's stamp for all the text it has. The court's own text is not a
 reading, so there is nothing in it to fix.
 
+A file that changes is read again, and a correction stands over it only
+when OCR reads the page as it did before. Otherwise the page takes the
+new reading, since the correction was of other words, and the correction
+is set aside with the paper (lexbunker_set_aside_corrections()), so the
+person can put it back from the words pane (lexbunker_restore_words()).
+
+## Constants
+
+### LEXBUNKER_SET_ASIDE
+
+```php
+const LEXBUNKER_SET_ASIDE = '_lexbunker_set_aside';
+```
+
+The paper's meta that holds the corrections its file was read again without, by page number.
+
 ## Functions
 
 ### lexbunker_register_words_routes()
@@ -27,7 +43,7 @@ reading, so there is nothing in it to fix.
 function lexbunker_register_words_routes(): void
 ```
 
-Registers the three routes the words pane uses: a paper's correctable pages, a correction, and its putting back.
+Registers the four routes the words pane uses: a paper's correctable pages, a correction, its putting back, and a correction set aside put back.
 
 ### lexbunker_route_words()
 
@@ -63,6 +79,62 @@ it now is and its paper as the list shows it.
 
 - `WP_REST_Request $request`: The request, with the paper's `id` and the `page`.
 
+### lexbunker_route_restore_words()
+
+```php
+function lexbunker_route_restore_words( WP_REST_Request $request )
+```
+
+Puts back the correction a page's file was read again without, and
+answers with the page as it now is and its paper as the list shows it.
+
+- `WP_REST_Request $request`: The request, with the paper's `id` and the `page`.
+
+### lexbunker_set_aside()
+
+```php
+function lexbunker_set_aside( int $paper_id ): array
+```
+
+The corrections a paper's file was read again without, by page number:
+the words a person typed.
+
+- `int $paper_id`: The paper.
+- Returns `array<int, string>`
+
+### lexbunker_set_aside_corrections()
+
+```php
+function lexbunker_set_aside_corrections( int $paper_id, array $had, array $rows ): void
+```
+
+Sets aside each correction a paper's file was just read again without:
+a page a person corrected that is no longer kept as corrected, because
+the file changed and OCR now reads the page otherwise, or nothing here
+could read it. A correction set aside before stays, until it is put back.
+One is kept only for a page that is still a scan: a page the new file
+gives the court's own text has nothing to correct, and a page past its
+last is not there.
+
+- `int $paper_id`: The paper.
+- `array $had`: What its scanned pages were kept as before the reading, by page number (lexbunker_given_pages()).
+- `array $rows`: What each page is kept as now, first page first (lexbunker_page_rows()).
+
+### lexbunker_restore_words()
+
+```php
+function lexbunker_restore_words( int $paper_id, int $page )
+```
+
+Puts back a correction a page's file was read again without: its words
+become the page's correction over what OCR now reads, which can itself
+be put back (lexbunker_put_back_words()), and it leaves the corrections
+set aside.
+
+- `int $paper_id`: The paper.
+- `int $page`: The page's number within the paper, the first being 1.
+- Returns `array{page: array, paper: array}|WP_Error`
+
 ### lexbunker_words()
 
 ```php
@@ -71,9 +143,10 @@ function lexbunker_words( int $paper_id )
 
 The pages of a paper that can be corrected, in page order: its scans,
 which no text layer gave their words. Asked for when the reader presses "Check the words".
+Each carries as `aside` the correction its file was read again without, or null.
 
 - `int $paper_id`: The paper.
-- Returns `array{words: list<array{page: int, source: string, body: string}>}|WP_Error`
+- Returns `array{words: list<array{page: int, source: string, body: string, aside: string|null}>}|WP_Error`
 
 ### lexbunker_words_page()
 
@@ -133,10 +206,11 @@ A page OCR got nothing from, or had not reached, is unread again.
 function lexbunker_words_answer( int $paper_id, int $page ): array
 ```
 
-What a save or a put-back answers with: the page as it now is, and its
-paper as the list shows it.
+What a save, a put-back or a restore answers with: the page as it now is,
+with any correction of it still set aside, and its paper as the list
+shows it.
 
 - `int $paper_id`: The paper.
 - `int $page`: The page's number within the paper, the first being 1.
-- Returns `array{page: array{page: int, source: string, body: string}, paper: array}`
+- Returns `array{page: array{page: int, source: string, body: string, aside: string|null}, paper: array}`
 

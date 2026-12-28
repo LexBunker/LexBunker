@@ -30,7 +30,7 @@ The address of one of this plugin's routes, with a query. rest_url() may already
 async ask( url, options = {} )
 ```
 
-What an address on this site answers, asked as the person signed in, or an error that carries the sentence the site gave.
+What an address on this site answers, asked as the person signed in, or an error that carries a sentence saying what went wrong and what to do.
 
 ### call
 

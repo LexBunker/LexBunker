@@ -15,9 +15,16 @@ and nothing more to press.
 The slots' sweep is the one movement the screen has. It is the stylesheet's
 (explorer.css); here the mark is only told when it is being read and
 when it is not, and the sweep ends at the end of a pass, with every slot
-dark, so it never stops half-lit. The screen says "your agent" and names no
-maker of one: whichever agent the person connected is the one reading. Someone who asked their computer for
+dark, so it never stops half-lit. It makes two passes, under five seconds,
+and an agent that reads on past them has its slots lit and still. The
+screen says "your agent" and names no maker of one: whichever agent the
+person connected is the one reading. Someone who asked their computer for
 less movement sees the slots lit and still.
+
+The line changes on its own, so the person can turn that off (setLive(),
+from the explorer's menu): the site is then not asked, the mark stays
+dark, and the line says only "What your agent has read", the way to the
+list, which is filled fresh each time it is opened.
 
 ## Exports
 
@@ -48,14 +55,25 @@ async showReads()
 
 Opens the list over the explorer, filled, with the keyboard on Close. When it closes the browser puts the keyboard back on the line that opened it.
 
+### setLive
+
+```js
+setLive( on )
+```
+
+Keeps the line and the mark up to date as the agent reads, or stops.
+
+- `{boolean} on`: Whether they are kept up to date.
+
 ### watchReads
 
 ```js
-watchReads( open, current )
+watchReads( open, current, on = true )
 ```
 
 Starts watching for what an agent reads.
 
 - `{Function} open`: What opens a line that is one page of one paper, given the line.
 - `{Function} current`: What says which case is open, by its id.
+- `{boolean} on`: Whether the line and the mark are kept up to date (setLive()).
 

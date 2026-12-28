@@ -14,6 +14,21 @@ Takes no arguments.
 
 Answered by `lexbunker_route_cases()`.
 
+## DELETE `/lexbunker/v1/cases/<id>`
+
+Removes a case from the site's record, as "Remove this case…" asks
+(lexbunker_forget_case()): its papers, their words, corrections and the
+mail added to it. The PDFs, their folder and Apple Mail are not touched.
+Answers with what was removed.
+
+Permission: `lexbunker_can_forget()`. Who may remove a case from the screen: an administrator, signed in to this site in a browser.
+
+| Argument | Type | In the | Required | Default | What it is |
+| --- | --- | --- | --- | --- | --- |
+| `id` | integer | address |  |  | The case, by id. |
+
+Answered by `lexbunker_route_forget()`.
+
 ## GET `/lexbunker/v1/file/<id>`
 
 The PDF a paper stands for, sent as it is on disk: the whole file, or the
@@ -412,6 +427,20 @@ Permission: `lexbunker_can_write()`. Who may change the words the record keeps f
 | `page` | integer | address |  |  | The page's number within the paper. |
 
 Answered by `lexbunker_route_put_back_words()`.
+
+## POST `/lexbunker/v1/papers/<id>/words/<page>/restore`
+
+Puts back the correction a page's file was read again without, and
+answers with the page as it now is and its paper as the list shows it.
+
+Permission: `lexbunker_can_write()`. Who may change the words the record keeps for a page, by keeping what OCR read in their browser, correcting it or putting it back: someone signed in who can edit what others wrote, since a paper belongs to the site and not to whoever is reading it.
+
+| Argument | Type | In the | Required | Default | What it is |
+| --- | --- | --- | --- | --- | --- |
+| `id` | integer | address |  |  | The paper, by id. |
+| `page` | integer | address |  |  | The page's number within the paper. |
+
+Answered by `lexbunker_route_restore_words()`.
 
 ## GET `/lexbunker/v1/reads`
 

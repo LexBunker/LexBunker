@@ -26,3 +26,14 @@ Reads what is left of a case's folder, after any folder already being read.
 - `{Function} onBatch`: Told `{ case, total, left, listed, court, number, papers }` after each answer, and waited for: how many PDFs the folder holds, how many are still to read, whether the court's own list was just read, the case's court and number as they now stand, and the rows of the papers just read.
 - Returns `{Promise}`: Settles when nothing is left to read; rejects with the sentence the site gave when it could not read the folder.
 
+### stopReading
+
+```js
+stopReading( caseId )
+```
+
+Stops the reading of a case's folder once the request under way has been answered, so nothing more is written for it.
+
+- `{number} caseId`: The case.
+- Returns `{Promise}`: Settles when the case's folder is no longer being read.
+

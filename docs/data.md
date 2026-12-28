@@ -61,6 +61,7 @@ Kept as the post type `lexbunker_paper` (`LEXBUNKER_PAPER`), labelled "Papers". 
 | `_lexbunker_settled` | array | The numbers of its pages that carry the court's stamp and next to no other text, and on which OCR found nothing more: each is kept as its text layer, and is not read again while the file is the same. |
 | `_lexbunker_ocr` | integer | How many of its pages OCR read. |
 | `_lexbunker_edited` | integer | How many of its pages a person corrected after OCR read them. |
+| `_lexbunker_set_aside` | object | Corrections the paper's file was read again without, by page number: the words a person typed, kept when a changed file left a corrected page to OCR again, so they can be put back (lexbunker_restore_words()). A page whose correction is put back leaves it. |
 | `_lexbunker_list` | array | Only on the court's own list of the case (a NYSCEF Document List or a federal docket sheet): what the list says of each paper, by document number. |
 | `_lexbunker_from` | object | Only on a mail message: who it is from, as its From header names them: `name` and `address`. |
 | `_lexbunker_to` | array | Only on a mail message: the people it is to, in the order its To header names them, each a `name` and an `address`. |

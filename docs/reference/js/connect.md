@@ -15,6 +15,10 @@ asked over HTTP (includes/tools.php). The page is told the address, who
 is signed in and whether WordPress will make a password by
 includes/connect.php.
 
+Making settings again ends the ones made before, since each password made
+here removes the ones before it. The dialog says so beside the button, and
+when settings were made here before, it asks first (WCAG 3.3.6).
+
 The dialog is named by its heading, opens with the keyboard on the one
 thing to press, and says aloud what it writes beside its buttons.
 
