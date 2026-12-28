@@ -31,7 +31,8 @@ import { voice, speak, speakProgress } from './speak.js';
 import { agentMark, reads, watchReads } from './reads.js';
 import { question } from './ask.js';
 import { loginItem } from './login-item.js';
-import { KINDS, kindSaid, kindGiven, kindFilter, kindSetter } from './kinds.js';
+import { kindSaid, kindGiven, kindFilter, kindSetter, shownBy, chosenName } from './kinds.js';
+import { TRIAL_SET, trialSaid, trialGiven, trialSetter } from './trial.js';
 
 const root = document.getElementById( 'lexbunker' );
 
@@ -168,7 +169,9 @@ const again = readAgain( ( paper ) => showPaper( paper ) );
 const correct = el( 'span', { className: 'lexbunker-status-side', hidden: true }, [ again.node, check ] );
 // What the open paper is, for an account that may say otherwise: the same accounts that may correct its words.
 const kindOf = kindSetter( ( id, kind ) => setKind( id, kind ) );
-const readStatus = el( 'div', { className: 'lexbunker-status' }, [ opened, kindOf.node, correct ] );
+// Beside it, for the same accounts, the button that adds the paper to the Trial set or takes it out.
+const trialOf = trialSetter( ( id, said ) => setTrial( id, said ) );
+const readStatus = el( 'div', { className: 'lexbunker-status' }, [ opened, kindOf.node, trialOf.node, correct ] );
 
 // The controls used once a week live in a menu, not in the bar.
 const moreButton = el( 'button', {
@@ -449,6 +452,7 @@ const paperName = ( paper ) =>
 			paper.title,
 			paper.mail_of ? 'attached to an email' : '',
 			kindGiven( paper ) ? `${ kindGiven( paper ) }, set by you` : '',
+			trialGiven( paper ) ? 'added to the Trial set by you' : '',
 			paper.filed ? `filed ${ spokenDate( paper.filed ) }` : '',
 			paper.pages ? plural( paper.pages, 'page', 'pages' ) : '',
 			readingOf( paper ),
@@ -482,6 +486,7 @@ const paperRow = ( paper ) =>
 		gridcell( el( 'span', { className: 'lexbunker-title' }, [
 			paper.mail_of ? cell( 'lexbunker-tag', 'From email' ) : '',
 			kindGiven( paper ) ? cell( 'lexbunker-tag', kindGiven( paper ) ) : '',
+			trialGiven( paper ) ? cell( 'lexbunker-tag', trialGiven( paper ) ) : '',
 			tipped( el( 'span', { className: 'lexbunker-title-text', textContent: paper.title } ), paper.title ),
 			paper.missing ? cell( 'lexbunker-flag', 'file not found' ) : '',
 			! paper.missing && paper.not_pdf ? cell( 'lexbunker-flag', 'not a PDF' ) : '',
@@ -583,8 +588,8 @@ const drawRows = () => {
 	const files = state.papers.filter( ( paper ) => ! paper.mail ).length;
 	kinds.fill( state.papers, state.kind );
 	refreshNew();
-	// Kept to one kind, the line names it and says how many of the case's files are shown.
-	count.textContent = ( state.kind ? `${ KINDS[ state.kind ] }: ` : '' ) + ( searching
+	// Kept to one kind or the Trial set, the line names it and says how many of the case's files are shown.
+	count.textContent = ( state.kind ? `${ chosenName( state.kind ) }: ` : '' ) + ( searching
 		? plural( state.rows.length, 'page', 'pages' )
 		: state.kind
 			? `${ state.rows.length.toLocaleString() } of ${ plural( files, 'file', 'files' ) }`
@@ -592,12 +597,12 @@ const drawRows = () => {
 	showTip();
 };
 
-/** The case's papers the list shows: all of them, or those of the kind it is kept to. A kind no paper is of any longer keeps the list to nothing, so it is let go. */
+/** The case's papers the list shows: all of them, or those of the kind or the Trial set it is kept to. A choice no paper is among any longer keeps the list to nothing, so it is let go. */
 const listed = () => {
-	if ( state.kind && ! state.papers.some( ( paper ) => paper.paper_kind === state.kind ) ) {
+	if ( state.kind && ! state.papers.some( shownBy( state.kind ) ) ) {
 		state.kind = '';
 	}
-	return state.kind ? state.papers.filter( ( paper ) => paper.paper_kind === state.kind ) : state.papers;
+	return state.kind ? state.papers.filter( shownBy( state.kind ) ) : state.papers;
 };
 
 /** Makes a row the chosen one, or none of them, without moving the list or the reader. */
@@ -711,8 +716,8 @@ const openPaper = ( id, page = 1 ) => {
 		state.rows = listed();
 		draw();
 	}
-	// A list kept to a kind the paper is not of is given back whole, so the paper asked for is in it.
-	if ( state.kind && paperOf( id ) && paperOf( id ).paper_kind !== state.kind ) {
+	// A list kept to a kind the paper is not of, or to the Trial set it is not in, is given back whole, so the paper asked for is in it.
+	if ( state.kind && paperOf( id ) && ! shownBy( state.kind )( paperOf( id ) ) ) {
 		state.kind = '';
 		state.rows = listed();
 		draw();
@@ -777,9 +782,10 @@ const showOpen = () => {
 		? ''
 		: paper.mail
 			? [ `Email from ${ sender( paper ) }`, paper.filed, paper.title ].filter( Boolean ).join( ' · ' )
-			: [ paper.unread + paper.ocr + paper.edited ? readByWords( paper ) : '', paper.cite, paper.title, paper.pages ? plural( paper.pages, 'page', 'pages' ) : '', kindShown( paper ) && ! api.canWrite ? kindSaid( paper ) : '' ].filter( Boolean ).join( ' · ' );
-	// An account that may say what a paper is has the kind in the control that sets it; any other reads it in the line.
+			: [ paper.unread + paper.ocr + paper.edited ? readByWords( paper ) : '', paper.cite, paper.title, paper.pages ? plural( paper.pages, 'page', 'pages' ) : '', kindShown( paper ) && ! api.canWrite ? kindSaid( paper ) : '', trialSaid( paper ) ].filter( Boolean ).join( ' · ' );
+	// An account that may say what a paper is has the kind in the control that sets it; any other reads it in the line. Where the paper stands in the Trial set is said in the line to every account.
 	kindOf.show( paper && kindShown( paper ) && api.canWrite ? paper : null );
+	trialOf.show( paper && kindShown( paper ) && api.canWrite ? paper : null );
 	const wordsRead = paper && paper.unread + paper.ocr + paper.edited;
 	// A paper of the court's own text still offers reading again when an account may read it: a header over a scan is text too.
 	correct.hidden = ! ( paper && ! paper.mail && paper.pages && ( wordsRead || ( api.canWrite && api.ocr ) ) );
@@ -873,10 +879,10 @@ const showPaper = ( paper ) => {
 	if ( index < 0 ) {
 		return;
 	}
-	const was = state.papers[ index ].paper_kind;
+	const was = state.papers[ index ];
 	state.papers[ index ] = paper;
-	// A search kept to a kind this paper has come into or gone out of found the papers as they were: it is made again, kept to the kind if any paper is still of it.
-	if ( state.query && state.kind && was !== paper.paper_kind && [ was, paper.paper_kind ].includes( state.kind ) ) {
+	// A search kept to a kind or the Trial set this paper has come into or gone out of found the papers as they were: it is made again, kept to the choice if any paper is still among it.
+	if ( state.query && state.kind && shownBy( state.kind )( was ) !== shownBy( state.kind )( paper ) ) {
 		listed();
 		loadPapers().catch( listFailed );
 	}
@@ -887,14 +893,20 @@ const showPaper = ( paper ) => {
 };
 
 /** Keeps what a person says the open paper is, once they press "Set", or drops it, and shows the paper as the site then has it. A refusal is written in the paper's line and the control goes back to what stands. */
-const setKind = async ( id, kind ) => {
+const setKind = ( id, kind ) => keepWord( id, `/papers/${ id }/kind`, { kind }, kindSaid );
+
+/** Adds the open paper to the Trial set or takes it out, and shows the paper as the site then has it, as setKind() does. */
+const setTrial = ( id, trial ) => keepWord( id, `/papers/${ id }/trial`, { trial }, ( paper ) => trialSaid( paper ) || 'Not in the Trial set' );
+
+/** Sends a person's word on a paper to the route that keeps it, then shows and says the paper as the site has it; a refusal is written in the paper's line, or with another paper opened since, only said. */
+const keepWord = async ( id, route, body, said ) => {
 	try {
-		const { paper } = await call( `/papers/${ id }/kind`, { method: 'POST', body: JSON.stringify( { kind } ) } );
+		const { paper } = await call( route, { method: 'POST', body: JSON.stringify( body ) } );
 		const index = state.papers.findIndex( ( held ) => held.id === paper.id );
 		if ( index >= 0 ) {
 			state.papers[ index ] = paper;
 			if ( state.query ) {
-				// What a search found is of the papers as they were: it is made again, kept to the kind if any paper is still of it.
+				// What a search found is of the papers as they were: it is made again, kept to the kind or the Trial set if any paper is still among it.
 				listed();
 				loadPapers().catch( listFailed );
 			} else {
@@ -904,7 +916,7 @@ const setKind = async ( id, kind ) => {
 		if ( state.open?.id === paper.id ) {
 			showOpen();
 		}
-		speak( `${ paper.cite || paper.title }: ${ kindSaid( paper ) }.` );
+		speak( `${ paper.cite || paper.title }: ${ said( paper ) }.` );
 	} catch ( error ) {
 		// The refusal is written in the line of the paper it is about; with another paper opened since, it is only said.
 		if ( state.open?.id === id ) {
@@ -1033,7 +1045,8 @@ const loadPapers = async ( fresh = false ) => {
 		return draw();
 	}
 	// The papers are asked for whole, and kept to a kind here; a search is kept to it where it is made.
-	const ask = ( words ) => call( '/papers', {}, `case=${ caseId }&q=${ encodeURIComponent( words ) }${ words && kind ? `&paper_kind=${ kind }` : '' }` );
+	const keptTo = kind === TRIAL_SET ? '&trial=1' : `&paper_kind=${ kind }`;
+	const ask = ( words ) => call( '/papers', {}, `case=${ caseId }&q=${ encodeURIComponent( words ) }${ words && kind ? keptTo : '' }` );
 	const [ fetched, found ] = await Promise.all( [ held ? null : ask( '' ), query ? ask( query ) : null ] );
 	// A slower, older answer must not replace a newer one, nor one case's papers another's.
 	if ( caseId !== state.caseId ) {

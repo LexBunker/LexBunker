@@ -616,9 +616,10 @@ function lexbunker_search_scope( array $case, array $papers, array $input ) {
  * (lexbunker_tool_mail()).
  *
  * @param mixed $input The tool's input: `query`; `limit`, `offset` and `per_paper`; `papers_limit` and `papers_offset`; `kind`, `paper_kind`, `from`, `to`, and `number` or `file`; and `case` when the site holds more than one.
+ * @param bool  $trial Whether to look only in the papers of the Trial set (includes/trial.php), as the screen does with its list kept to it. The tool is not asked this: an ability is called with its input alone.
  * @return array|WP_Error
  */
-function lexbunker_tool_search( $input ) {
+function lexbunker_tool_search( $input, bool $trial = false ) {
 	$case = lexbunker_tool_case( $input );
 	if ( is_wp_error( $case ) ) {
 		return $case;
@@ -628,7 +629,9 @@ function lexbunker_tool_search( $input ) {
 	if ( ! $terms['phrases'] && ! $terms['words'] ) {
 		return new WP_Error( 'lexbunker_no_query', 'Say what to search for.' );
 	}
-	$scope = lexbunker_search_scope( $case, array_column( lexbunker_papers( $case['id'] ), null, 'id' ), $input );
+	$held  = lexbunker_papers( $case['id'] );
+	$held  = $trial ? array_filter( $held, static fn ( array $paper ): bool => true === $paper['trial'] ) : $held;
+	$scope = lexbunker_search_scope( $case, array_column( $held, null, 'id' ), $input );
 	if ( is_wp_error( $scope ) ) {
 		return $scope;
 	}

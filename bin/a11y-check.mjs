@@ -217,7 +217,8 @@ try {
 	const firstCase = await page.$eval( 'select.lexbunker-case', ( select ) => select.value ).catch( () => null );
 	const keepToKind = () => page.evaluate( () => {
 		const select = document.querySelector( '.lexbunker-filter select' );
-		const kind = [ ...( select?.options || [] ) ].find( ( option ) => option.value )?.value;
+		// A kind's own choice: the Trial set's begins with a colon, which no kind's name does.
+		const kind = [ ...( select?.options || [] ) ].find( ( option ) => option.value && ! option.value.startsWith( ':' ) )?.value;
 		if ( kind ) {
 			select.value = kind;
 			select.dispatchEvent( new Event( 'change' ) );
@@ -251,6 +252,18 @@ try {
 		keptTo = await page.evaluate( () => Boolean( document.querySelector( '.lexbunker-kind-of' )?.getClientRects().length ) );
 	}
 	report( 'axe: the list kept to one kind', keptTo ? await axeFinds( page ) : 'no case has a kind to keep the list to, or the open paper does not say what it is' );
+	// The same case's list kept to the Trial set, with the button beside the open paper's kind that adds it or takes it out.
+	const keptToTrial = keptTo && await page.evaluate( () => {
+		const select = document.querySelector( '.lexbunker-filter select' );
+		if ( ! [ ...select.options ].some( ( option ) => option.value === ':trial' ) ) {
+			return false;
+		}
+		select.value = ':trial';
+		select.dispatchEvent( new Event( 'change' ) );
+		return true;
+	} );
+	await wait( SETTLE_MS );
+	report( 'axe: the list kept to the Trial set', keptToTrial && await page.evaluate( () => Boolean( document.querySelector( '.lexbunker-trial-of' )?.getClientRects().length ) ) ? await axeFinds( page ) : 'the case has no Trial set, or the open paper has no button for it' );
 	await page.evaluate( () => {
 		const select = document.querySelector( '.lexbunker-filter select' );
 		if ( select ) {

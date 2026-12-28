@@ -69,6 +69,10 @@ test( `Every control a pointer presses measures ${ TARGET_PX } by ${ TARGET_PX }
 	await page.selectOption( '.lexbunker-filter select', 'order' );
 	await page.waitForFunction( () => /^Order: /.test( document.querySelector( '.lexbunker-count' ).textContent ), undefined, { timeout: STEP_MS } );
 	await measure( 'the list kept to one kind', '.lexbunker-kind-of' );
+	// The list kept to the Trial set, with the button that adds the open paper to it or takes it out.
+	await page.selectOption( '.lexbunker-filter select', ':trial' );
+	await page.waitForFunction( () => /^Trial set: /.test( document.querySelector( '.lexbunker-count' ).textContent ), undefined, { timeout: STEP_MS } );
+	await measure( 'the list kept to the Trial set', '.lexbunker-trial-of' );
 	await page.selectOption( '.lexbunker-filter select', '' );
 	await pressNamed( '.lexbunker-read', 'Check the words' );
 	await page.waitForFunction( () => document.querySelector( '.lexbunker-words-box' ).offsetParent, undefined, { timeout: STEP_MS } );

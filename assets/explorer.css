@@ -515,17 +515,23 @@ body {
 	width: 100%;
 }
 
-/* What the open paper is stands between what is said of it and its buttons: the choice, then the button that keeps it, each ruled off as the line's other buttons are and as tall as the line over the line's own padding. "Set" is one of those buttons; idle it is dimmed as every idle button is. */
-.lexbunker-kind-of {
+/* What the open paper is stands between what is said of it and its buttons: the choice, then the button that keeps it, each ruled off as the line's other buttons are and as tall as the line over the line's own padding. "Set" is one of those buttons; idle it is dimmed as every idle button is. The button that adds the paper to the Trial set or takes it out follows, ruled off the same way. */
+.lexbunker-kind-of,
+.lexbunker-trial-of {
 	display: flex;
 	flex: 0 1 auto;
 	align-self: stretch;
 	min-width: 0;
 	margin: calc(-1 * var(--lexbunker-nudge)) 0;
+}
+
+/* The choice has no rule of its own, so the part ruled off is the kind as a whole; the Trial set's button is ruled off by its own. */
+.lexbunker-kind-of {
 	border-left: 1px solid var(--lexbunker-line);
 }
 
-.lexbunker-kind-of[hidden] {
+.lexbunker-kind-of[hidden],
+.lexbunker-trial-of[hidden] {
 	display: none;
 }
 
@@ -1175,8 +1181,8 @@ body {
 	outline-offset: calc(-1 * var(--lexbunker-outline-width));
 }
 
-/* In a reader narrower than the line's parts side by side (56rem: what is said of the paper at its least width, the choice, "Set", the way back to the court's, "Read again" and "Check the words"), the line is rows that each reach both edges, ruled off above: what is said of the paper, then what the paper is and its buttons, which share a row where they fit and take one each where they do not. Each part begins a pixel before its place, so the rule at its start is seen between two parts and is cut off by the line's edge at the start of a row. */
-@container lexbunker-read (max-width: 56rem) {
+/* In a reader narrower than the line's parts side by side (67rem: what is said of the paper at its least width, the choice, "Set", the way back to the court's, "Take out of Trial set", "Read again" and "Check the words"), the line is rows that each reach both edges, ruled off above: what is said of the paper, then what the paper is and its buttons, which share a row where they fit and take one each where they do not. Each part begins a pixel before its place, so the rule at its start is seen between two parts and is cut off by the line's edge at the start of a row. */
+@container lexbunker-read (max-width: 67rem) {
 	.lexbunker-read > .lexbunker-status {
 		flex-wrap: wrap;
 		gap: 0;
@@ -1189,6 +1195,7 @@ body {
 	}
 
 	.lexbunker-kind-of,
+	.lexbunker-trial-of,
 	.lexbunker-read .lexbunker-status-side {
 		flex: 1 1 auto;
 		gap: 0;
@@ -1203,6 +1210,7 @@ body {
 	}
 
 	.lexbunker-kind-of > .lexbunker-select,
+	.lexbunker-trial-of > .lexbunker-segment,
 	.lexbunker-read .lexbunker-read-again,
 	.lexbunker-read .lexbunker-status-side > * {
 		flex: 1 1 auto;

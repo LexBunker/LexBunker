@@ -1,7 +1,8 @@
 /**
  * What a paper is: its kind, from the short fixed list the site reads the
  * court's document types into (includes/kind.php). Two controls: one over
- * the list that keeps it to the papers of one kind, and one under the open
+ * the list that keeps it to the papers of one kind, or of the Trial set
+ * (assets/trial.js), and one under the open
  * paper that says what it is and where that came from, and lets a person
  * say otherwise or go back to what the court gives.
  *
@@ -10,6 +11,7 @@
  */
 import { api } from './rest.js';
 import { el } from './dom.js';
+import { TRIAL_SET, TRIAL_SET_NAME, inTrial } from './trial.js';
 
 /** Each kind's name as a person reads it, in the site's order. */
 export const KINDS = api.kinds || {};
@@ -32,6 +34,12 @@ const FROM_SHORT = {
 const COURT = 'court';
 const NONE = 'none';
 
+/** Whether a paper is among those the list's choice keeps: of a kind, or in the Trial set. */
+export const shownBy = ( chosen ) => ( paper ) => ( chosen === TRIAL_SET ? inTrial( paper ) : paper.paper_kind === chosen );
+
+/** What the list's choice is called: a kind's name, or the Trial set's. */
+export const chosenName = ( chosen ) => ( chosen === TRIAL_SET ? TRIAL_SET_NAME : KINDS[ chosen ] );
+
 /** A paper's kind and where it came from, in words: "Order, from the court’s list". */
 export const kindSaid = ( paper ) => {
 	if ( ! paper.paper_kind ) {
@@ -52,9 +60,10 @@ const kindChoice = ( paper ) => {
 export const kindGiven = ( paper ) => ( paper.kind_source === 'person' && paper.paper_kind ? KINDS[ paper.paper_kind ] : '' );
 
 /**
- * The control over the list: every paper, or the papers of one kind. It
- * offers only the kinds the case has, each with how many papers are of it,
- * and is out of the page for a case that has none.
+ * The control over the list: every paper, the papers of the Trial set, or
+ * the papers of one kind. It offers the Trial set and the kinds only where
+ * the case has papers of them, each with how many, and is out of the page
+ * for a case that has none.
  *
  * @param {Function} chosen Called when a person chooses.
  * @return {Object} `node`; `fill( papers, kind )`, which offers what those papers have with `kind` chosen; and `value()`, the kind chosen, or '' for every paper.
@@ -67,13 +76,18 @@ export function kindFilter( chosen ) {
 	const fill = ( papers, kind ) => {
 		const counts = {};
 		let all = 0;
+		let trial = 0;
 		for ( const paper of papers ) {
 			all += paper.mail ? 0 : 1;
+			trial += inTrial( paper ) ? 1 : 0;
 			if ( paper.paper_kind ) {
 				counts[ paper.paper_kind ] = ( counts[ paper.paper_kind ] || 0 ) + 1;
 			}
 		}
 		const options = [ [ '', `All papers (${ all.toLocaleString() })` ] ];
+		if ( trial ) {
+			options.push( [ TRIAL_SET, `${ TRIAL_SET_NAME } (${ trial.toLocaleString() })` ] );
+		}
 		for ( const [ name, label ] of Object.entries( KINDS ) ) {
 			if ( counts[ name ] ) {
 				options.push( [ name, `${ label } (${ counts[ name ].toLocaleString() })` ] );

@@ -171,6 +171,11 @@ function lexbunker_register_routes(): void {
 					'default'     => '',
 					'description' => 'Only papers of this kind, or of these with commas between them (`LEXBUNKER_KINDS`); a kind there is none of is refused. With none, papers of every kind and of no kind.',
 				),
+				'trial'      => array(
+					'type'        => 'boolean',
+					'default'     => false,
+					'description' => 'With `q`, only the papers of the Trial set (includes/trial.php) are searched. The list of papers is always whole: each paper says whether it is in the set.',
+				),
 			),
 		)
 	);
@@ -297,7 +302,7 @@ function lexbunker_route_read( WP_REST_Request $request ) {
  * also queues the papers an older reader read to be read again
  * (lexbunker_queue_old_readers()), so they show as waiting.
  *
- * @param WP_REST_Request $request The request, with the `case`; to search it, `q`; and to keep to papers of some kinds, `paper_kind`.
+ * @param WP_REST_Request $request The request, with the `case`; to search it, `q`; and to keep a search to papers of some kinds, `paper_kind`, or to the Trial set, `trial`.
  */
 function lexbunker_route_papers( WP_REST_Request $request ) {
 	$case = lexbunker_find_case( (string) $request['case'] );
@@ -323,7 +328,8 @@ function lexbunker_route_papers( WP_REST_Request $request ) {
 			'paper_kind' => implode( ',', $kinds ),
 			// The list shows the best pages and asks for no more, so they are the best of the whole case, however many are of one paper.
 			'per_paper'  => 0,
-		)
+		),
+		(bool) $request['trial']
 	);
 }
 
