@@ -35,13 +35,21 @@ inTrial( paper )
 
 Whether a paper is in the Trial set.
 
+### trialMarked
+
+```js
+trialMarked( paper )
+```
+
+What a person said of a paper's place in the Trial set, in words, or nothing when they said nothing: a paper in by its kind is said by its kind, and the list kept to the set shows it.
+
 ### trialSaid
 
 ```js
 trialSaid( paper )
 ```
 
-Where a paper stands in the Trial set, in words, or nothing for a paper that is not in it and was not taken out.
+Where a paper stands in the Trial set, in words, as it is said aloud once a person has added it or taken it out.
 
 ### trialGiven
 

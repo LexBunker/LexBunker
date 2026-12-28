@@ -723,7 +723,8 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`TRIAL_SET`](js/trial.md#trial_set) | assets/trial.js | The list's choice for the Trial set. |
 | [`TRIAL_SET_NAME`](js/trial.md#trial_set_name) | assets/trial.js | The Trial set's name, as the list's choice and its count say it. |
 | [`trialGiven`](js/trial.md#trialgiven) | assets/trial.js | A short mark for the row of a paper a person added, or nothing: a paper in by its kind already says its kind. |
-| [`trialSaid`](js/trial.md#trialsaid) | assets/trial.js | Where a paper stands in the Trial set, in words, or nothing for a paper that is not in it and was not taken out. |
+| [`trialMarked`](js/trial.md#trialmarked) | assets/trial.js | What a person said of a paper's place in the Trial set, in words, or nothing when they said nothing: a paper in by its kind is said by its kind, and the list kept to the set shows it. |
+| [`trialSaid`](js/trial.md#trialsaid) | assets/trial.js | Where a paper stands in the Trial set, in words, as it is said aloud once a person has added it or taken it out. |
 | [`trialSetter`](js/trial.md#trialsetter) | assets/trial.js | The button beside the open paper's kind: "Add to Trial set" for a paper that is not in, "Take out of Trial set" for one that is. |
 | [`updateKept`](js/mail.md#updatekept) | assets/mail.js | Adds, without being asked, the mail of the kept addresses, when the site says it is time (includes/mail-keep.php). |
 | [`versionLine`](js/help.md#versionline) | assets/help.js | Which LexBunker this is (lexbunker_version_line() in includes/updates.php), in quiet words at the foot of the More menu and of Help, where someone asking for support looks: text to read, not a control. |
