@@ -671,6 +671,15 @@ body {
 	font-variant-numeric: tabular-nums;
 }
 
+/* The pane's heading, in the line's own size and the weight of bold text. */
+.lexbunker-words-title {
+	margin: 0;
+	color: inherit;
+	font-size: inherit;
+	font-weight: 700;
+	line-height: inherit;
+}
+
 .lexbunker-words-paper {
 	flex: 1;
 	min-width: 0;

@@ -355,8 +355,11 @@ const showChooser = () => {
 const bar = el( 'header', { className: 'lexbunker-bar' }, [ caseName, agentMark( logoMark() ), picker, searchWrap, mailButton, more ] );
 // Over the list, the kinds of paper it can be kept to.
 const kinds = kindFilter( () => showKind() );
-const browse = el( 'section', { className: 'lexbunker-browse', ariaLabel: 'Papers' }, [ kinds.node, list, status ] );
-const reader = el( 'section', { className: 'lexbunker-read', ariaLabel: 'Document' }, [ hint, viewer, message, readStatus ] );
+// Each pane opens with a heading, so a screen reader's list of headings goes from pane to pane (WCAG 2.4.10). They are not on screen, where the panes say the same in their own words: the list in the count under it, and in the kinds over it when the case has kinds, and the open paper in the line under it. A message open in the reader has its subject for its heading.
+const browseTitle = el( 'h2', { className: 'lexbunker-hidden', textContent: 'Papers' } );
+const readTitle = el( 'h2', { className: 'lexbunker-hidden', hidden: true } );
+const browse = el( 'section', { className: 'lexbunker-browse', ariaLabel: 'Papers' }, [ browseTitle, kinds.node, list, status ] );
+const reader = el( 'section', { className: 'lexbunker-read', ariaLabel: 'Document' }, [ readTitle, hint, viewer, message, readStatus ] );
 const panes = el( 'main', { className: 'lexbunker-panes' }, [
 	browse,
 	words,
@@ -583,6 +586,7 @@ const drawRows = () => {
 	list.role = state.rows.length ? 'grid' : 'group';
 	list.ariaRowCount = state.rows.length;
 	list.ariaLabel = searching ? 'Pages found' : 'Papers';
+	browseTitle.textContent = list.ariaLabel;
 	// Mail is counted by itself: a message is not a file of the folder.
 	const messages = searching ? 0 : state.rows.filter( ( paper ) => paper.mail ).length;
 	const files = state.papers.filter( ( paper ) => ! paper.mail ).length;
@@ -783,6 +787,8 @@ const showOpen = () => {
 		: paper.mail
 			? [ `Email from ${ sender( paper ) }`, paper.filed, paper.title ].filter( Boolean ).join( ' · ' )
 			: [ paper.unread + paper.ocr + paper.edited ? readByWords( paper ) : '', paper.cite, paper.title, paper.pages ? plural( paper.pages, 'page', 'pages' ) : '', kindShown( paper ) && ! api.canWrite ? kindSaid( paper ) : '', trialMarked( paper ) ].filter( Boolean ).join( ' · ' );
+	readTitle.textContent = paper && ! paper.mail ? [ paper.cite, paper.title ].filter( Boolean ).join( ', ' ) : '';
+	readTitle.hidden = ! readTitle.textContent;
 	// An account that may say what a paper is has the kind in the control that sets it; any other reads it in the line. A paper a person added to the Trial set or took out says so in the line to every account.
 	kindOf.show( paper && kindShown( paper ) && api.canWrite ? paper : null );
 	trialOf.show( paper && kindShown( paper ) && api.canWrite ? paper : null );

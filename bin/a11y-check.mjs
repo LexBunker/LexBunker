@@ -72,6 +72,28 @@ const SENSORY = /\b(above|below|to the (left|right)|on the (left|right)|at the (
 /** How far, in pixels, a block may sit above the one before it in the source and still be the same line of the layout. */
 const SAME_LINE = 4;
 
+/** Runs in the page: the headings a screen reader lists now, outside any dialog, as "h2 Papers". A heading kept off screen for a screen reader is listed too. */
+const headingsNow = () => [ ...document.querySelectorAll( 'h1, h2, h3, h4, h5, h6, [role="heading"]' ) ]
+	.filter( ( node ) => ! node.closest( '[hidden], [inert], dialog' ) && node.getClientRects().length )
+	.map( ( node ) => `h${ node.ariaLevel || node.tagName.slice( 1 ) } ${ node.textContent.replace( /\s+/g, ' ' ).trim() }` );
+/** What the headings list of a state lacks: one h1 first, no level skipped, and a heading of each section named. */
+const outlineFault = ( headings, wanted ) => {
+	const levels = headings.map( ( heading ) => Number( heading[ 1 ] ) );
+	const skipped = levels.findIndex( ( level, at ) => at > 0 && level > levels[ at - 1 ] + 1 );
+	return [
+		levels[ 0 ] !== 1 || levels.filter( ( level ) => level === 1 ).length !== 1 ? 'not one h1 first' : '',
+		skipped > 0 ? `${ headings[ skipped ] } skips a level` : '',
+		...wanted.filter( ( pattern ) => ! headings.some( ( heading ) => pattern.test( heading ) ) ).map( ( pattern ) => `no heading like ${ pattern }` ),
+	].filter( Boolean ).join( ', ' );
+};
+/** Each state's headings, and what is wrong with them, for the 2.4.10 item. */
+const outlines = [];
+const outline = async ( page, state, wanted ) => {
+	const headings = await page.evaluate( headingsNow );
+	const fault = outlineFault( headings, wanted );
+	outlines.push( fault ? `${ state }: ${ fault } (${ headings.join( ' | ' ).slice( 0, 160 ) })` : '' );
+};
+
 /** Runs in the page: what is on screen now, for the checks that read every state. */
 const sampleScreen = ( SAME_LINE ) => {
 	const shown = ( node ) => {
@@ -208,10 +230,26 @@ try {
 
 	// --- axe, state by state ---
 	report( 'axe: the list', await axeFinds( page ) );
+	await outline( page, 'the list', [ /^h2 Papers$/ ] );
 
 	await page.evaluate( () => document.querySelector( '.lexbunker-row' ).click() );
 	await wait( SETTLE_MS * 2 );
 	report( 'axe: a paper open', await axeFinds( page ) );
+	await outline( page, 'a paper open', [ /^h2 Papers$/, /^h2 (?!Papers$)\S/ ] );
+	// The found passages, from a word every made-up case uses.
+	await page.evaluate( () => {
+		const box = document.querySelector( '.lexbunker-search' );
+		box.value = 'court';
+		box.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+	} );
+	await page.waitForSelector( '.lexbunker-hit', { timeout: SETTLE_MS * 20 } ).catch( () => {} );
+	await outline( page, 'pages found', [ /^h2 Pages found$/ ] );
+	await page.evaluate( () => {
+		const box = document.querySelector( '.lexbunker-search' );
+		box.value = '';
+		box.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+	} );
+	await page.waitForSelector( '.lexbunker-row:not(.lexbunker-hit)', { timeout: SETTLE_MS * 20 } ).catch( () => {} );
 
 	// The list kept to one kind, in the first case that has one (a federal case has none): the control over the list and the one under the open paper are both in the page.
 	const firstCase = await page.$eval( 'select.lexbunker-case', ( select ) => select.value ).catch( () => null );
@@ -362,6 +400,7 @@ try {
 	};
 	const wordsFound = await openWords();
 	if ( wordsFound ) {
+		await outline( page, 'the words pane', [ /^h2 Words on page \d+ of \d+$/ ] );
 		await activate( '.lexbunker-text-open' );
 		report( 'axe: the words pane with its Text control open', await axeFinds( page ) );
 		// Escape puts away the control first, then the pane.
@@ -372,7 +411,9 @@ try {
 		report( 'keys: a second Escape closes the words pane', ( await page.$eval( '.lexbunker-words', ( pane ) => pane.hidden ) ) ? '' : 'the pane is still open' );
 	} else {
 		report( 'axe: the words pane', 'no paper of the made-up cases offers the words to check' );
+		outlines.push( 'the words pane: no paper offers the words to check' );
 	}
+	report( `2.4.10: in ${ outlines.length } states (the list, a paper open, pages found, the words pane) the headings list has one h1, skips no level, and holds a heading for each section`, outlines.filter( Boolean ).join( '; ' ) );
 
 	// --- the keyboard walk: the list alone, with a paper open, and with the words pane open ---
 	/** Tab from the top of the page round to where it began, with focus showing at each stop and every control reached. */

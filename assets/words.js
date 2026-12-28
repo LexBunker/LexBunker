@@ -19,7 +19,7 @@ const SAVE_PAUSE = 600;
 /** The source of a page a person has corrected. */
 const EDITED = 'edited';
 
-const heading = el( 'strong', { role: 'heading', ariaLevel: '2' } );
+const heading = el( 'h2', { className: 'lexbunker-words-title' } );
 const paperName = el( 'span', { className: 'lexbunker-words-paper' } );
 const previous = el( 'button', { className: 'lexbunker-step', type: 'button', textContent: '‹', ariaLabel: 'Previous page' } );
 const next = el( 'button', { className: 'lexbunker-step', type: 'button', textContent: '›', ariaLabel: 'Next page' } );
