@@ -778,9 +778,9 @@ class Lexbunker_CLI {
 	 *
 	 *     # Bring the case up to date from every address kept for it, as a scheduled job could.
 	 *     $ wp lexbunker mail I2099000123 --update
-	 *     counsel@example.com: 3 added, 5 already in the case, 1 left out, 0 refused, 0 failed.
-	 *     clerk@example.com: 0 added, 2 already in the case, 0 left out, 1 refused, 0 failed.
-	 *     Success: Jane Q Roe v. John Q Public: 3 messages added, 1 left out, 1 refused, 0 failed, from 2 addresses.
+	 *     counsel@example.com: 3 added, 1 completed with attachments Mail downloaded since, 5 already in the case, 1 left out, 0 refused, 0 failed.
+	 *     clerk@example.com: 0 added, 0 completed with attachments Mail downloaded since, 2 already in the case, 0 left out, 1 refused, 0 failed.
+	 *     Success: Jane Q Roe v. John Q Public: 3 messages added, 1 completed with attachments Mail downloaded since, 1 left out, 1 refused, 0 failed, from 2 addresses.
 	 *
 	 *     # Keep one address from a day on, leaving its older mail out, and add what it has sent since.
 	 *     $ wp lexbunker mail I2099000123 --keep=counsel@example.com --since=2031-03-01 --update
