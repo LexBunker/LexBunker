@@ -662,7 +662,7 @@ try {
 		await page.setViewport( VIEWPORT );
 		await fresh();
 		await openWords();
-		report( 'text: the size, line length and colours chosen are kept across a reload', ( await size() ) === chosen && ! chosen.startsWith( '1 72ch' ) && ! chosen.endsWith( ' ' ) ? '' : `chose "${ chosen }", then had "${ await size() }"` );
+		report( 'text: the size, line length and colours chosen are kept across a reload', ( await size() ) === chosen && ! chosen.startsWith( '1 calc(72 ' ) && ! chosen.endsWith( ' ' ) ? '' : `chose "${ chosen }", then had "${ await size() }"` );
 		// At the largest size the rows, the words and the bar still fit a 320px window: nothing scrolls sideways.
 		await activate( '.lexbunker-text-open' );
 		for ( let step = 0; step < MAX_TEXT_STEPS && ! ( await page.$eval( '.lexbunker-text-panel button[aria-label="Larger text"]', ( button ) => button.disabled ) ); step++ ) {

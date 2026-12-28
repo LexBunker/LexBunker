@@ -31,6 +31,8 @@ const COLOUR_KEY = 'lexbunker-words-colours';
 const WIDTH_KEY = 'lexbunker-words-width';
 const SCALE_VAR = '--lexbunker-reading-scale';
 const MEASURE_VAR = '--lexbunker-reading-measure';
+/** The width of a character of running text (assets/explorer.css), which a line's length is counted in. */
+const CHARACTER_VAR = '--lexbunker-character';
 
 const recall = ( key, count ) => {
 	try {
@@ -65,7 +67,7 @@ const views = new Set();
 const paint = () => {
 	if ( root ) {
 		root.style.setProperty( SCALE_VAR, String( SIZES[ chosen.size ] ) );
-		root.style.setProperty( MEASURE_VAR, `${ WIDTHS[ chosen.width ] }ch` );
+		root.style.setProperty( MEASURE_VAR, `calc(${ WIDTHS[ chosen.width ] } * var(${ CHARACTER_VAR }))` );
 		if ( COLOURS[ chosen.colours ][ 0 ] ) {
 			root.dataset.colours = COLOURS[ chosen.colours ][ 0 ];
 		} else {
