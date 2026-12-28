@@ -9,7 +9,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`agentMark`](js/reads.md#agentmark) | assets/reads.js | The mark as the bar holds it, with its slots and its line. |
 | [`api`](js/rest.md#api) | assets/rest.js | What the page was given to start with: where the routes are, and the nonce that signs a request. |
 | [`ask`](js/ask.md#ask) | assets/ask.js | Asks, and waits for the answer. |
-| [`ask`](js/rest.md#ask) | assets/rest.js | What an address on this site answers, asked as the person signed in, or an error that carries the sentence the site gave. |
+| [`ask`](js/rest.md#ask) | assets/rest.js | What an address on this site answers, asked as the person signed in, or an error that carries a sentence saying what went wrong and what to do. |
 | [`call`](js/rest.md#call) | assets/rest.js | The answer of one of this plugin's routes. |
 | [`chosenName`](js/kinds.md#chosenname) | assets/kinds.js | What the list's choice is called: a kind's name, or the Trial set's. |
 | [`clearNew`](js/mail-new.md#clearnew) | assets/mail-new.js | Lets go of messages: opened, or all of the case's. |
@@ -41,6 +41,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`LEXBUNKER_BREW_PHP`](php/login-item.md#lexbunker_brew_php) | includes/login-item.php | Where Homebrew links the PHP it installs, outside the Cellar; `%s` is a version, as in `php@8.4`. |
 | [`lexbunker_byte_range()`](php/explorer.md#lexbunker_byte_range) | includes/explorer.php | The run of bytes a Range header asks for in a file of a given size. |
 | [`lexbunker_can_clear_reads()`](php/reads.md#lexbunker_can_clear_reads) | includes/reads.php | Who may clear what an agent has read: someone who may change the record (lexbunker_can_write()), in person as lexbunker_can_see_reads() means it. |
+| [`lexbunker_can_forget()`](php/explorer.md#lexbunker_can_forget) | includes/explorer.php | Who may remove a case from the screen: an administrator, signed in to this site in a browser. |
 | [`lexbunker_can_import()`](php/explorer.md#lexbunker_can_import) | includes/explorer.php | Who may add a case or have a folder read: an administrator, since it names a folder on the server's own disk. |
 | [`lexbunker_can_mail()`](php/mail.md#lexbunker_can_mail) | includes/mail.php | Who may look through Mail and choose from it: an administrator, signed in to this site in a browser, and nobody else. |
 | [`lexbunker_can_read()`](php/tools.md#lexbunker_can_read) | includes/tools.php | Who may read a case: someone signed in who can edit posts, or the command line. |
@@ -531,21 +532,23 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_register_ocr_routes()`](php/ocr.md#lexbunker_register_ocr_routes) | includes/ocr.php | Registers the routes the browser's OCR uses: which pages of a case are unread, which pages of one paper need reading, and the words read from one. |
 | [`lexbunker_register_reads_routes()`](php/reads.md#lexbunker_register_reads_routes) | includes/reads.php | Registers the two routes the screen asks: the lines, and clearing them. |
 | [`lexbunker_register_record()`](php/record.md#lexbunker_register_record) | includes/record.php | Tells WordPress what the record is made of: the paper post type, the case taxonomy, and the meta keys of each with what they hold. |
-| [`lexbunker_register_routes()`](php/explorer.md#lexbunker_register_routes) | includes/explorer.php | Registers the routes the file explorer lists, searches, shows a PDF and adds a case with. |
+| [`lexbunker_register_routes()`](php/explorer.md#lexbunker_register_routes) | includes/explorer.php | Registers the routes the file explorer lists, searches, shows a PDF, adds a case and removes one with. |
 | [`lexbunker_register_tool_category()`](php/tools.md#lexbunker_register_tool_category) | includes/tools.php | Registers the category the abilities are filed under. |
 | [`lexbunker_register_tools()`](php/tools.md#lexbunker_register_tools) | includes/tools.php | Registers the tools as WordPress abilities. |
 | [`lexbunker_register_trial_routes()`](php/trial.md#lexbunker_register_trial_routes) | includes/trial.php | Registers the route the screen adds a paper to the Trial set by, or takes one out. |
-| [`lexbunker_register_words_routes()`](php/words.md#lexbunker_register_words_routes) | includes/words.php | Registers the three routes the words pane uses: a paper's correctable pages, a correction, and its putting back. |
+| [`lexbunker_register_words_routes()`](php/words.md#lexbunker_register_words_routes) | includes/words.php | Registers the four routes the words pane uses: a paper's correctable pages, a correction, its putting back, and a correction set aside put back. |
 | [`lexbunker_remove_mail()`](php/mail.md#lexbunker_remove_mail) | includes/mail.php | Takes a message out of a case: its paper, its page, the papers of the PDFs that came with it, and the copies the site kept. |
 | [`lexbunker_render_front()`](php/explorer.md#lexbunker_render_front) | includes/explorer.php | Serves the explorer as the front page, as a document of its own: no theme, no admin bar, nothing of WordPress on screen. |
 | [`lexbunker_reread_cases()`](php/import.md#lexbunker_reread_cases) | includes/import.php | Reads again every paper on the site that an older reader read, case by case, for as long as the time box lasts. |
 | [`LEXBUNKER_REST`](php/explorer.md#lexbunker_rest) | includes/explorer.php | The plugin's REST routes, which the file explorer is built on, all live under this namespace. |
+| [`lexbunker_restore_words()`](php/words.md#lexbunker_restore_words) | includes/words.php | Puts back a correction a page's file was read again without: its words become the page's correction over what OCR now reads, which can itself be put back (lexbunker_put_back_words()), and it leaves the corrections set aside. |
 | [`lexbunker_retitle_from_names()`](php/import.md#lexbunker_retitle_from_names) | includes/import.php | Gives a case and its papers the names their downloads give them now that the folder says where the defendant ends: a folder that has grown past LEXBUNKER_SHARED_NAMES_MIN names, or a case read before the folder was asked. |
 | [`lexbunker_route_cases()`](php/explorer.md#lexbunker_route_cases) | includes/explorer.php | Every case on the site, by name, each with its court, case number, folder and how many papers it has. |
 | [`lexbunker_route_clear_reads()`](php/reads.md#lexbunker_route_clear_reads) | includes/reads.php | Clears the lines, and says how many there were. |
 | [`lexbunker_route_file()`](php/explorer.md#lexbunker_route_file) | includes/explorer.php | The PDF a paper stands for, sent as it is on disk: the whole file, or the one run of bytes a viewer asks for, so a long file starts to show before all of it has arrived. |
 | [`lexbunker_route_fill_page()`](php/ocr.md#lexbunker_route_fill_page) | includes/ocr.php | Keeps the words the browser's OCR read from one page, and answers with the paper as the list now shows it. |
 | [`lexbunker_route_folders()`](php/explorer.md#lexbunker_route_folders) | includes/explorer.php | One folder on this computer for the folder chooser: the folders inside it and how many PDFs each holds, so the case's folder is recognisable before it is opened. |
+| [`lexbunker_route_forget()`](php/explorer.md#lexbunker_route_forget) | includes/explorer.php | Removes a case from the site's record, as "Remove this case…" asks (lexbunker_forget_case()): its papers, their words, corrections and the mail added to it. |
 | [`lexbunker_route_import()`](php/explorer.md#lexbunker_route_import) | includes/explorer.php | Lists a folder as its case, making the case the first time, and answers with the case, how many PDFs the folder holds and how many are still to read. |
 | [`lexbunker_route_login_item()`](php/login-item.md#lexbunker_route_login_item) | includes/login-item.php | Turns the login item on or off, and answers with its status after. |
 | [`lexbunker_route_login_item_status()`](php/login-item.md#lexbunker_route_login_item_status) | includes/login-item.php | Answers with the login item's status (lexbunker_login_item_status()). |
@@ -565,6 +568,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_route_put_back_words()`](php/words.md#lexbunker_route_put_back_words) | includes/words.php | Puts back what OCR read on a corrected page, and answers with the page as it now is and its paper as the list shows it. |
 | [`lexbunker_route_read()`](php/explorer.md#lexbunker_route_read) | includes/explorer.php | Reads a case's folder for as long as one request may, and answers with how far the reading has got and the papers just gone through as the list shows them, one whose file could not be opened among them (`failed`). |
 | [`lexbunker_route_reads()`](php/reads.md#lexbunker_route_reads) | includes/reads.php | Answers the screen: `last`, the newest line or null; `ago`, the seconds since it by this site's own clock, or null; `kept`, how many lines there are; and `rows`, the newest of them, as many as were asked for. |
+| [`lexbunker_route_restore_words()`](php/words.md#lexbunker_route_restore_words) | includes/words.php | Puts back the correction a page's file was read again without, and answers with the page as it now is and its paper as the list shows it. |
 | [`lexbunker_route_save_words()`](php/words.md#lexbunker_route_save_words) | includes/words.php | Keeps a person's correction of one page, and answers with the page as it now is and its paper as the list shows it. |
 | [`lexbunker_route_set_kind()`](php/kind.md#lexbunker_route_set_kind) | includes/kind.php | Keeps what a person at the screen says a paper is (lexbunker_set_paper_kind()), and answers with the paper as it now is. |
 | [`lexbunker_route_set_trial()`](php/trial.md#lexbunker_route_set_trial) | includes/trial.php | Keeps what a person at the screen says of a paper's place in the Trial set (lexbunker_set_paper_trial()), and answers with the paper as it now is. |
@@ -610,6 +614,9 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_search_title()`](php/search.md#lexbunker_search_title) | includes/search.php | Whether a title holds every phrase and every word of a query. |
 | [`lexbunker_send_bytes()`](php/explorer.md#lexbunker_send_bytes) | includes/explorer.php | Sends a file's bytes, first to last, a chunk at a time. |
 | [`lexbunker_service_after()`](php/orders.md#lexbunker_service_after) | includes/orders.php | The papers of service the court's list puts under a notice's motion number and received on or after the notice's day, as rows. |
+| [`LEXBUNKER_SET_ASIDE`](php/words.md#lexbunker_set_aside) | includes/words.php | The paper's meta that holds the corrections its file was read again without, by page number. |
+| [`lexbunker_set_aside()`](php/words.md#lexbunker_set_aside-1) | includes/words.php | The corrections a paper's file was read again without, by page number: the words a person typed. |
+| [`lexbunker_set_aside_corrections()`](php/words.md#lexbunker_set_aside_corrections) | includes/words.php | Sets aside each correction a paper's file was just read again without: a page a person corrected that is no longer kept as corrected, because the file changed and OCR now reads the page otherwise, or nothing here could read it. |
 | [`lexbunker_set_mail_mine()`](php/mailbox.md#lexbunker_set_mail_mine) | includes/mailbox.php | Keeps the person's own addresses for a case, in place of any kept before. |
 | [`lexbunker_set_paper_kind()`](php/kind.md#lexbunker_set_paper_kind) | includes/kind.php | Keeps what a person says a paper is, or drops what they said. |
 | [`lexbunker_set_paper_trial()`](php/trial.md#lexbunker_set_paper_trial) | includes/trial.php | Keeps what a person says of a paper's place in the Trial set. |
@@ -686,7 +693,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_version_line()`](php/updates.md#lexbunker_version_line) | includes/updates.php | The line that says which LexBunker this is, as the foot of the More menu and of Help show it: the version, and the short commit when the plugin runs from a git checkout, so someone running it from source can tell which code is live. |
 | [`lexbunker_without_stamps()`](php/read.md#lexbunker_without_stamps) | includes/read.php | A page's text without what the court's system printed on it: NYSCEF's filing stamp and document line, or the CM/ECF header, in either of the shapes lexbunker_read_stamp() reads, and its page count. |
 | [`lexbunker_words()`](php/words.md#lexbunker_words) | includes/words.php | The pages of a paper that can be corrected, in page order: its scans, which no text layer gave their words. |
-| [`lexbunker_words_answer()`](php/words.md#lexbunker_words_answer) | includes/words.php | What a save or a put-back answers with: the page as it now is, and its paper as the list shows it. |
+| [`lexbunker_words_answer()`](php/words.md#lexbunker_words_answer) | includes/words.php | What a save, a put-back or a restore answers with: the page as it now is, with any correction of it still set aside, and its paper as the list shows it. |
 | [`lexbunker_words_page()`](php/words.md#lexbunker_words_page) | includes/words.php | A page's row as the words pane is given it. |
 | [`lexbunker_write_page()`](php/record.md#lexbunker_write_page) | includes/record.php | Writes a page, and with its words the copy of them a search looks through (lexbunker_fold()). |
 | [`lexbunker_written_days()`](php/transcript.md#lexbunker_written_days) | includes/transcript.php | Every day written on a page, in the order written, each as yyyy-mm-dd: "March 10, 2031", "Mar. 10th, 2031", "the 10th day of March, 2031" and "3/10/2031". |
@@ -709,6 +716,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`readPaperPages`](js/ocr.md#readpaperpages) | assets/ocr.js | Reads the given pages of one paper on request, after any reading already under way has stopped, and resolves when it has finished or been stopped. |
 | [`reads`](js/reads.md#reads) | assets/reads.js | The list, as a dialog for the explorer to place. |
 | [`readScans`](js/ocr.md#readscans) | assets/ocr.js | Starts reading a case's unread pages, after any reading already under way has stopped. |
+| [`setLive`](js/reads.md#setlive) | assets/reads.js | Keeps the line and the mark up to date as the agent reads, or stops. |
 | [`showConnect`](js/connect.md#showconnect) | assets/connect.js | Opens the dialog over the explorer, with the keyboard on its one button, or on Close where there is nothing to make. |
 | [`showHelp`](js/help.md#showhelp) | assets/help.js | Opens the dialog over the explorer at the start of its text, with the keyboard on the text so the keys that scroll move through it. |
 | [`showMail`](js/mail.md#showmail) | assets/mail.js | Opens the dialog for a case, with the keyboard in the address and the address and choices the case was last searched with, when the site kept them. |
@@ -717,6 +725,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`showReads`](js/reads.md#showreads) | assets/reads.js | Opens the list over the explorer, filled, with the keyboard on Close. |
 | [`speak`](js/speak.md#speak) | assets/speak.js | Says a message: when the screen reader is next free, or at once. |
 | [`speakProgress`](js/speak.md#speakprogress) | assets/speak.js | Says a line of progress, unless one of its kind was said a moment ago: a reading that counts every page on screen is spoken only every so often. |
+| [`stopReading`](js/folder.md#stopreading) | assets/folder.js | Stops the reading of a case's folder once the request under way has been answered, so nothing more is written for it. |
 | [`TERMS`](js/terms.md#terms) | assets/terms.js | Each word as the screen writes it, then what it means here. |
 | [`textControl`](js/text-control.md#textcontrol) | assets/text-control.js | Makes the control for a box of words. |
 | [`tipText`](js/tip.md#tiptext) | assets/tip.js | Gives a thing a tip, or takes it away with empty text. |

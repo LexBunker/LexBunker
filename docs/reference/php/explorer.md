@@ -122,13 +122,28 @@ Who may add a case or have a folder read: an administrator, since it names a fol
 
 - Returns `bool`
 
+### lexbunker_can_forget()
+
+```php
+function lexbunker_can_forget( $request = null )
+```
+
+Who may remove a case from the screen: an administrator, signed in to
+this site in a browser. The request must carry the mark the screen signs
+its own requests with, so an application password, which an agent signs
+in with, may not remove one. The command line (`wp lexbunker forget`)
+does not come through here.
+
+- `WP_REST_Request|null $request`: The request.
+- Returns `bool|WP_Error`
+
 ### lexbunker_register_routes()
 
 ```php
 function lexbunker_register_routes(): void
 ```
 
-Registers the routes the file explorer lists, searches, shows a PDF and adds a case with.
+Registers the routes the file explorer lists, searches, shows a PDF, adds a case and removes one with.
 
 ### lexbunker_route_cases()
 
@@ -137,6 +152,19 @@ function lexbunker_route_cases()
 ```
 
 Every case on the site, by name, each with its court, case number, folder and how many papers it has.
+
+### lexbunker_route_forget()
+
+```php
+function lexbunker_route_forget( WP_REST_Request $request )
+```
+
+Removes a case from the site's record, as "Remove this case…" asks
+(lexbunker_forget_case()): its papers, their words, corrections and the
+mail added to it. The PDFs, their folder and Apple Mail are not touched.
+Answers with what was removed.
+
+- `WP_REST_Request $request`: The request, with the case's `id`.
 
 ### lexbunker_route_import()
 
