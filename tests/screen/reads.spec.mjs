@@ -107,7 +107,7 @@ test( "An answer given over MCP lights the mark's slots within one ask and write
 			return `${ READS_DARK_MS / 1000 } s after the answer the mark is still lit.`;
 		}
 		const dark = await bar();
-		if ( dark.line !== 'Your agent last read less than a minute ago' || dark.lit !== '0 0 0' ) {
+		if ( dark.line !== 'Your agent last read just now' || dark.lit !== '0 0 0' ) {
 			return `After the reading stopped the bar is ${ JSON.stringify( dark ) }.`;
 		}
 		// The line is a button: Enter on it opens the list, named by its heading, with the keyboard on Close.

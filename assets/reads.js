@@ -112,12 +112,12 @@ const say = ( text, failed = false ) => {
 	speak( text, failed );
 };
 
-/** How long ago, in words: "less than a minute ago", "3 minutes ago", "2 hours ago", or the day. */
+/** How long ago, in words: "just now", "3 minutes ago", "2 hours ago", or the day. Each is short enough for the line beside the mark to hold whole. */
 const ago = ( seconds, at ) => {
 	const minutes = Math.floor( seconds / 60 );
 	const hours = Math.floor( minutes / 60 );
 	if ( minutes < 1 ) {
-		return 'less than a minute ago';
+		return 'just now';
 	}
 	if ( hours < 1 ) {
 		return minutes === 1 ? 'a minute ago' : `${ minutes } minutes ago`;

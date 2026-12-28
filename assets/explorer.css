@@ -93,10 +93,10 @@ body {
 	--lexbunker-rule-over-more: calc(var(--lexbunker-outline-width) - 1px);
 	--lexbunker-mark-size: 32px;
 	--lexbunker-mark-large: 56px;
-	/* An agent reading: the lit slots' red, how long one pass of them takes, and how much of the bar the line beside the mark may take. */
+	/* An agent reading: the lit slots' red, how long one pass of them takes, and the width of the line beside the mark, which holds the longest thing it says while nothing is being read ("Your agent last read 48 minutes ago"). */
 	--lexbunker-agent: #9a2f29;
 	--lexbunker-sweep: 1.8s;
-	--lexbunker-agent-line: clamp(27ch, 40vw - 12.5rem, 36ch);
+	--lexbunker-agent-line: 28ch;
 	--lexbunker-glyph-size: 14px;
 	/* The tip's room: the window's edge it keeps off, and the widest it grows. */
 	--lexbunker-layer: 10;
@@ -1957,7 +1957,7 @@ body {
 	}
 }
 
-/* The line beside the mark: a button that reads as words. It keeps one width whatever it says, so the bar beside it stays where it is as the words change, and is cut short where they do not fit. It is as tall as the bar's other controls, which leaves the bar as tall as it was. The width is the window's to set and never the words': 27ch, which holds "Your agent last read 2 hours ago", where the line first shows, and up to 36ch, which holds the longest thing it says while nothing is being read, in a window with the room. */
+/* The line beside the mark: a button that reads as words. It keeps one width whatever it says and in every window wide enough to show it, so the bar beside it stays where it is as the words change. The width holds what it says while nothing is being read, so none of it lies empty beside the case's name; what the agent is reading is cut short there, and its tip says it whole. It is as tall as the bar's other controls, which leaves the bar as tall as it was. */
 .lexbunker-agent-line {
 	width: var(--lexbunker-agent-line);
 	min-height: var(--lexbunker-control-height);
