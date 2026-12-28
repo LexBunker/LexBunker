@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.5.1
+Stable tag: 0.5.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -93,6 +93,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.5.2 =
+Search and the list of papers are faster, a later mailbox export fills in missing attachments, and the login item's log no longer grows without end.
+
 = 0.5.1 =
 The case's name has more room once an agent has read, an attachment that cannot be added is said once, and an update that only adds attachments says so.
 
@@ -130,6 +133,12 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.5.2 =
+* Search, the list of papers and the tools that list them are faster, with the same answers.
+* An Update from a later mailbox export gives a message the attachment an earlier export lacked.
+* An attachment that cannot be written is said once, and tried again only when Mail has something new of its message.
+* The login item's log is cut to its newest 64 KB once it grows past 256 KB.
 
 = 0.5.1 =
 * The case's name in the bar has more room once an agent has read something.
