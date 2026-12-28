@@ -621,6 +621,49 @@ function lexbunker_paper_ids( int $case_id, string $meta_key = '' ): array {
 }
 
 /**
+ * Fetches papers of a case and all their meta into WordPress's own caches,
+ * as _prime_post_caches() does with its meta, so a list of the case's papers
+ * asks the site nothing more. The rows are found by the case's term, not by
+ * a list of the papers' ids: on the SQLite database WordPress runs on in
+ * Playground, a list of hundreds of ids took longer to read than the rows
+ * did. What is cached is what core would cache, in the same shape, so every
+ * later get_post() and get_post_meta() answers as it would, and core clears
+ * it on every write to a paper.
+ *
+ * @param int   $case_id The case.
+ * @param int[] $ids     Its papers to fetch, as lexbunker_paper_ids() gives them.
+ */
+function lexbunker_prime_papers( int $case_id, array $ids ): void {
+	global $wpdb;
+	$term = get_term( $case_id, LEXBUNKER_CASE );
+	// Something that changes how meta is cached gets core's own way of fetching it.
+	if ( ! $term instanceof WP_Term || has_filter( 'update_post_metadata_cache' ) ) {
+		_prime_post_caches( $ids, false, true );
+		return;
+	}
+	$posts = array_flip( _get_non_cached_ids( $ids, 'posts' ) );
+	if ( $posts ) {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- fills the posts cache itself, as _prime_post_caches() does, with the rows it would fetch.
+		$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT p.* FROM %i p INNER JOIN %i r ON r.object_id = p.ID WHERE r.term_taxonomy_id = %d', $wpdb->posts, $wpdb->term_relationships, $term->term_taxonomy_id ) );
+		$fresh = array_values( array_filter( $rows, static fn ( object $row ): bool => isset( $posts[ (int) $row->ID ] ) ) );
+		update_post_cache( $fresh );
+	}
+	$metas = array_flip( _get_non_cached_ids( $ids, 'post_meta' ) );
+	if ( ! $metas ) {
+		return;
+	}
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- fills the meta cache itself, as update_meta_cache() does, with the rows it would fetch in the order it would fetch them.
+	$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT m.post_id, m.meta_key, m.meta_value FROM %i m INNER JOIN %i r ON r.object_id = m.post_id WHERE r.term_taxonomy_id = %d ORDER BY m.meta_id ASC', $wpdb->postmeta, $wpdb->term_relationships, $term->term_taxonomy_id ), ARRAY_A );
+	$cache = array_fill_keys( array_keys( $metas ), array() );
+	foreach ( $rows as $row ) {
+		if ( isset( $metas[ (int) $row['post_id'] ] ) ) {
+			$cache[ (int) $row['post_id'] ][ $row['meta_key'] ][] = $row['meta_value'];
+		}
+	}
+	wp_cache_add_multiple( $cache, 'post_meta' );
+}
+
+/**
  * A case's papers in the court's order: numbered papers by number, an
  * attachment after the entry it is attached to, then the folder's other
  * files by name, then the mail added to the case, oldest first. The papers are those the folder holds: one whose file had
@@ -635,7 +678,7 @@ function lexbunker_paper_ids( int $case_id, string $meta_key = '' ): array {
  */
 function lexbunker_papers( int $case_id, bool $gone = false ): array {
 	$ids = lexbunker_paper_ids( $case_id );
-	_prime_post_caches( $ids, false, true );
+	lexbunker_prime_papers( $case_id, $ids );
 	$court = (string) get_term_meta( $case_id, 'court', true );
 	// What the kinds are read from is fetched once, not for each paper.
 	$given = lexbunker_kind_given( $case_id, $ids );
