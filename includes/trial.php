@@ -55,7 +55,10 @@ const LEXBUNKER_TRIAL_SAYS = 'These are papers of the kinds a trial commonly res
  * Whether a paper is in the Trial set, and why: null for a paper that has
  * no place in it (a mail message, a PDF that came with one, or any paper of
  * a federal case); otherwise in or not, with `person` when a person said so
- * and `kind` when its kind puts it in.
+ * and `kind` when its kind puts it in. A word a person kept that the
+ * paper's kind has since come to agree with, as when a Document List saved
+ * later names a paper they added an order, is the kind's: the word is still
+ * kept, and speaks again if the kind changes back.
  *
  * @param string $court      The court of its case.
  * @param array  $paper      The paper: its `paper_kind`, `mail` and `mail_of`, as lexbunker_paper_row() gives them.
@@ -66,10 +69,11 @@ function lexbunker_trial_of( string $court, array $paper, string $said ): array 
 	if ( $paper['mail'] || $paper['mail_of'] || 'pacer' === $court ) {
 		return array( null, '' );
 	}
-	if ( LEXBUNKER_TRIAL_IN === $said || LEXBUNKER_TRIAL_OUT === $said ) {
+	$by_kind = lexbunker_trial_kind( $paper['paper_kind'] );
+	if ( ( LEXBUNKER_TRIAL_IN === $said && ! $by_kind ) || ( LEXBUNKER_TRIAL_OUT === $said && $by_kind ) ) {
 		return array( LEXBUNKER_TRIAL_IN === $said, 'person' );
 	}
-	return lexbunker_trial_kind( $paper['paper_kind'] ) ? array( true, 'kind' ) : array( false, '' );
+	return $by_kind ? array( true, 'kind' ) : array( false, '' );
 }
 
 /**

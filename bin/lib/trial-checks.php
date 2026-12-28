@@ -172,6 +172,26 @@ $check(
 		if ( array( '[true,"person"]', '[false,"person"]', '[true,"kind"]', '[false,""]' ) !== array( $row( 41 ), $row( 44 ), $row( 5 ), $row( 4 ) ) ) {
 			return 'The papers\' rows said ' . implode( ', ', array( $row( 41 ), $row( 44 ), $row( 5 ), $row( 4 ) ) ) . '.';
 		}
+		// A paper added that its kind comes to put in is in by its kind, and added again once the kind no longer does.
+		lexbunker_set_paper_kind( $trial_id( 41 ), 'order' );
+		$agreed = $trial_parts( $trial_run( $trial_name ) );
+		lexbunker_set_paper_kind( $trial_id( 41 ), LEXBUNKER_KIND_COURT );
+		$again = $trial_parts( $trial_run( $trial_name ) );
+		if ( array( '3 list', '5 list', '41 person' ) !== $agreed['orders'] || array() !== $agreed['added'] || array( '41 person' ) !== $again['added'] ) {
+			return 'With its kind made an order the paper added was listed as ' . wp_json_encode( $agreed ) . ', and with the kind dropped as ' . wp_json_encode( $again ) . '.';
+		}
+		// The screen's search, kept to the Trial set, looks only in its papers.
+		$found = static function ( bool $trial ) use ( $trial_case ): array {
+			$request = new WP_REST_Request( 'GET', '/' . LEXBUNKER_REST . '/papers' );
+			$request->set_query_params( array( 'case' => $trial_case, 'q' => 'ORDER' ) + ( $trial ? array( 'trial' => true ) : array() ) );
+			$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+			$numbers = array_column( rest_do_request( $request )->get_data()['titles'] ?? array(), 'number' );
+			sort( $numbers );
+			return $numbers;
+		};
+		if ( array( 3, 5 ) !== $found( true ) || array( 3, 4, 5, 44, 50 ) !== $found( false ) ) {
+			return 'Searched for ORDER, the screen found ' . wp_json_encode( $found( true ) ) . ' kept to the Trial set and ' . wp_json_encode( $found( false ) ) . ' in every paper.';
+		}
 		// Back as they were: a word that matches the kind is dropped, not kept.
 		lexbunker_set_paper_trial( $trial_id( 41 ), LEXBUNKER_TRIAL_OUT );
 		$back = lexbunker_set_paper_trial( $trial_id( 44 ), LEXBUNKER_TRIAL_IN );
