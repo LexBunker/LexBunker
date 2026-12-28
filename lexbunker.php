@@ -18,7 +18,7 @@
  * adds to the case from Apple Mail (includes/mail.php, mail-store.php,
  * mime.php), and it shows that record
  * two ways: to a person as a file explorer (includes/explorer.php) and to
- * an agent as MCP tools (includes/tools.php, mail-tools.php, orders.php), which
+ * an agent as MCP tools (includes/tools.php, mail-tools.php, orders.php, trial.php), which
  * includes/connect.php helps an agent reach and includes/reads.php keeps a
  * line of, so a person sees what the agent has read. The command line asks the same
  * questions the tools answer (includes/class-lexbunker-cli.php,
@@ -66,6 +66,7 @@ require_once __DIR__ . '/includes/mail-update.php';
 require_once __DIR__ . '/includes/mail-tools.php';
 require_once __DIR__ . '/includes/missing.php';
 require_once __DIR__ . '/includes/orders.php';
+require_once __DIR__ . '/includes/trial.php';
 require_once __DIR__ . '/includes/pdf-write.php';
 require_once __DIR__ . '/includes/mail-export.php';
 require_once __DIR__ . '/includes/search.php';

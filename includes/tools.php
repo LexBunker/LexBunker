@@ -267,7 +267,7 @@ function lexbunker_tools(): array {
 			'execute_callback' => 'lexbunker_tool_cite',
 		),
 	);
-	return $tools + lexbunker_order_tools( $case ) + lexbunker_mail_tools( $case );
+	return $tools + lexbunker_order_tools( $case ) + lexbunker_trial_tools( $case ) + lexbunker_mail_tools( $case );
 }
 
 /**

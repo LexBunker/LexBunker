@@ -336,6 +336,9 @@ function lexbunker_read_line( string $tool, array $input, array $answer ): ?arra
 		case 'email-coverage':
 			$line['said'] = 'asked how much mail the case holds';
 			break;
+		case 'trial':
+			$line['said'] = 'listed the Trial set';
+			break;
 		default:
 			return null;
 	}

@@ -238,6 +238,83 @@ class Lexbunker_CLI {
 	}
 
 	/**
+	 * Lists the Trial set: the papers a trial commonly rests on, and why each is in.
+	 *
+	 * Every order and every order to show cause not marked proposed, every
+	 * statement of net worth, by filer, with each filer's latest by filing day
+	 * and the older ones superseded, and the papers of the kinds a trial or a
+	 * hearing gives, then the papers a person added at the screen and those a
+	 * person took out, which stay out. What a paper is comes from the court's
+	 * Document List, the name of the court's download, a transcript's pages or
+	 * a person; no paper's words are read. The last lines say how far the
+	 * court's list runs, and what the set is not. It is the answer of the
+	 * trial tool. A federal case has no Trial set yet.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [<case>]
+	 * : The case: its name, case number, slug or id. Not needed when the site holds one case.
+	 *
+	 * [--format=<format>]
+	 * : The set as lines to read, or the whole answer as the tool gives it.
+	 * ---
+	 * default: card
+	 * options:
+	 *   - card
+	 *   - json
+	 *   - yaml
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     $ wp lexbunker trial I2099000123
+	 *     Orders and orders to show cause (1):
+	 *       NYSCEF Doc. No. 5, DECISION + ORDER ON MOTION, filed 2099-05-20. Its kind is order, from the court's Document List.
+	 *     Statements of net worth (2):
+	 *       NYSCEF Doc. No. 12, STATEMENT OF NET WORTH, filed 2099-03-01 by Roe, Jane: superseded by NYSCEF Doc. No. 31.
+	 *       NYSCEF Doc. No. 31, STATEMENT OF NET WORTH, filed 2099-08-01 by Roe, Jane: latest.
+	 *     Trial papers (1):
+	 *       NYSCEF Doc. No. 48, TRIAL/HEARING MINUTES, filed 2099-09-20. Its kind is trial-minutes, from the court's Document List.
+	 *     Added by a person (none).
+	 *     Taken out by a person (none).
+	 *     The court's Document List runs to NYSCEF Doc. No. 48, its newest entry dated 2099-09-20, and knows nothing filed after it. Trial papers may lie past it: …
+	 *
+	 * @param array $args       The case, when given.
+	 * @param array $assoc_args The format.
+	 */
+	public function trial( array $args, array $assoc_args ): void {
+		$trial  = self::answer( lexbunker_tool_trial( array( 'case' => $args[0] ?? '' ) ) );
+		$format = $assoc_args['format'] ?? 'card';
+		if ( 'card' !== $format ) {
+			WP_CLI::print_value( $trial, array( 'format' => $format ) );
+			return;
+		}
+		if ( $trial['federal'] ) {
+			WP_CLI::line( $trial['say'] );
+			return;
+		}
+		$parts = array(
+			'orders'       => 'Orders and orders to show cause',
+			'net_worth'    => 'Statements of net worth',
+			'trial_papers' => 'Trial papers',
+			'added'        => 'Added by a person',
+			'taken_out'    => 'Taken out by a person',
+		);
+		foreach ( $parts as $part => $heading ) {
+			WP_CLI::line( $trial[ $part ] ? sprintf( '%s (%d):', $heading, count( $trial[ $part ] ) ) : "{$heading} (none)." );
+			foreach ( $trial[ $part ] as $row ) {
+				$standing = isset( $row['status'] ) ? ': ' . str_replace( '_', ' ', $row['status'] ) . ( empty( $row['superseded_by'] ) ? '' : ' by ' . implode( ', ', $row['superseded_by'] ) ) . '.' : '. ' . $row['why'];
+				WP_CLI::line( '  ' . self::paper_line( $row ) . ( 'net_worth' === $part && '' !== $row['filer'] ? " by {$row['filer']}" : '' ) . $standing );
+			}
+		}
+		WP_CLI::line( $trial['looked_in']['say'] );
+		WP_CLI::line( $trial['say'] );
+		if ( $trial['more'] ) {
+			WP_CLI::warning( sprintf( 'Something was left out: each part of the set is cut at %d papers.', LEXBUNKER_TRIAL_LIMIT ) );
+		}
+	}
+
+	/**
 	 * Lists a case's papers in the court's order.
 	 *
 	 * Numbered papers by document number, then the folder's other files by
@@ -342,16 +419,10 @@ class Lexbunker_CLI {
 		if ( '' !== $set ) {
 			$paper = self::answer( lexbunker_set_paper_kind( $paper['id'], $set ) );
 		}
-		$from = array(
-			'person' => 'set by a person',
-			'list'   => 'from the court\'s Document List',
-			'name'   => 'from the name of the court\'s download',
-			'pages'  => 'told by its pages',
-		);
 		$cite = lexbunker_tool_cite_of( $case, $paper );
 		$said = '' === $paper['paper_kind']
 			? ( 'person' === $paper['kind_source'] ? "{$cite} has no kind, set by a person." : "{$cite} has no kind." )
-			: "{$cite} is {$paper['paper_kind']}, {$from[ $paper['kind_source'] ]}.";
+			: "{$cite} is {$paper['paper_kind']}, " . LEXBUNKER_KIND_SOURCE_SAYS[ $paper['kind_source'] ] . '.';
 		if ( '' !== $set ) {
 			WP_CLI::success( $said );
 		} else {
@@ -1392,13 +1463,7 @@ class Lexbunker_CLI {
 	 * @return list<string>
 	 */
 	private static function orders_card( array $orders ): array {
-		// A paper the folder lacks is named as the list names it, never cited as if it were held.
-		$paper  = static function ( array $row ): string {
-			if ( ! $row['in_folder'] ) {
-				return "Doc. No. {$row['number']} (not in the folder; on {$row['source']}), {$row['title']}" . ( '' === $row['received'] ? '' : ", received {$row['received']}" );
-			}
-			return "{$row['cite']}, {$row['title']}" . ( '' === $row['filed'] ? '' : ", filed {$row['filed']}" );
-		};
+		$paper  = array( self::class, 'paper_line' );
 		$notice = static function ( array $row, string $lead ) use ( $paper ): array {
 			$lines = array( '  ' . $lead . $paper( $row ) . ( '' === $row['filer'] ? '' : " by {$row['filer']}" ) . ( null === $row['motion'] ? '' : ( isset( $row['tied_by'] ) ? " (tied by motion {$row['motion']})" : ", under motion {$row['motion']}" ) ) );
 			foreach ( $row['service_after'] as $service ) {
@@ -1430,6 +1495,20 @@ class Lexbunker_CLI {
 		}
 		$lines[] = $orders['looked_in']['say'];
 		return $lines;
+	}
+
+	/**
+	 * A paper of the orders or trial tool's answer as a line: its citation,
+	 * title and day. A paper the folder lacks is named as the list names it,
+	 * never cited as if it were held.
+	 *
+	 * @param array $row The paper, as lexbunker_order_row() gives it.
+	 */
+	private static function paper_line( array $row ): string {
+		if ( ! $row['in_folder'] ) {
+			return "Doc. No. {$row['number']} (not in the folder; on {$row['source']}), {$row['title']}" . ( '' === $row['received'] ? '' : ", received {$row['received']}" );
+		}
+		return "{$row['cite']}, {$row['title']}" . ( '' === $row['filed'] ? '' : ", filed {$row['filed']}" );
 	}
 
 	/**

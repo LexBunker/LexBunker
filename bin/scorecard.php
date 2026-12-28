@@ -41,6 +41,7 @@ const SCORECARD_TOOLS = array(
 	'lexbunker/orders',
 	'lexbunker/search',
 	'lexbunker/timeline',
+	'lexbunker/trial',
 );
 
 $checks = array();
@@ -3214,7 +3215,7 @@ $check(
 		if ( array_filter( lexbunker_papers( $mail_case ), static fn ( array $paper ): bool => (bool) $paper['mail'] ) ) {
 			return 'A refused request added a message.';
 		}
-		// The tools are the nine there are, which only read: none takes the ids of messages to add or names the store.
+		// The tools are the ten there are, which only read: none takes the ids of messages to add or names the store.
 		$tools = lexbunker_tools();
 		$takes = array_merge( ...array_values( array_map( static fn ( array $tool ): array => array_keys( $tool['input_schema']['properties'] ?? array() ), $tools ) ) );
 		$named = array_keys( $tools );
@@ -3585,6 +3586,8 @@ require __DIR__ . '/lib/missing-checks.php';
 // The court's orders and the notices of entry its list ties to them.
 require __DIR__ . '/lib/orders-checks.php';
 require __DIR__ . '/lib/kind-checks.php';
+// The Trial set, by kind and by a person's word.
+require __DIR__ . '/lib/trial-checks.php';
 // Starting the site with the Mac, on made-up facts and folders of the checks' own.
 require __DIR__ . '/lib/login-item-checks.php';
 

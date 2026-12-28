@@ -1,0 +1,321 @@
+<?php
+/**
+ * The scorecard's checks of the Trial set (includes/trial.php), required by
+ * bin/scorecard.php after the kinds' checks: `$check`, `$wp` and `$rows` are
+ * its, and scorecard_orders_case() and `$orders_row` are the orders checks'.
+ * The cases are their own, made here from invented papers and invented rows
+ * of the court's Document List, and gone when the checks end.
+ *
+ * @package LexBunker
+ */
+
+$trial_name = 'Roe v. Roe (trial)';
+$trial_rows = array(
+	3  => $orders_row( 'ORDER TO SHOW CAUSE', '2099-03-01', 1, 'Processed', 'Court User' ),
+	4  => $orders_row( 'ORDER TO SHOW CAUSE ( PROPOSED )', '2099-03-02', 1 ),
+	5  => $orders_row( 'DECISION + ORDER ON MOTION', '2099-05-20', 1, 'Processed', 'Court User' ),
+	12 => $orders_row( 'STATEMENT OF NET WORTH', '2099-03-10', 0 ),
+	20 => $orders_row( 'STATEMENT OF NET WORTH', '2099-04-01', 0, 'Processed', 'Public, John Q' ),
+	31 => $orders_row( 'STATEMENT OF NET WORTH', '2099-08-01', 0 ),
+	33 => $orders_row( 'STATEMENT OF NET WORTH', '2099-08-03', 0, 'Returned For Correction', 'Public, John Q' ),
+	40 => $orders_row( 'TRIAL - EXHIBIT LIST', '2099-09-01', 0, 'Processed', 'Public, John Q' ),
+	41 => $orders_row( 'NOTICE OF MOTION', '2099-09-02', 2 ),
+	44 => $orders_row( 'ORDER', '2099-09-10', 2, 'Processed', 'Court User' ),
+	48 => $orders_row( 'TRIAL/HEARING MINUTES', '2099-09-20', 0, 'Processed', 'Court User' ),
+);
+// The folder holds every number the list names but the minutes (48), and one order filed after the list was saved (50).
+$trial_case = scorecard_orders_case(
+	$trial_name,
+	'nyscef',
+	array_merge(
+		array_map( static fn ( int $number, array $row ): array => array( $number, $row['title'], $row['filed'] ), array_diff( array_keys( $trial_rows ), array( 48 ) ), array_diff_key( $trial_rows, array( 48 => true ) ) ),
+		array( array( 50, 'ORDER', '2099-10-01' ) )
+	),
+	$trial_rows
+);
+// A file the court gave no number, which its pages said is a transcript, and a PDF that came with a message.
+$trial_loose = array();
+foreach ( array(
+	'Trial volume' => array( '_lexbunker_kind' => LEXBUNKER_KIND_TRANSCRIPT ),
+	'Attachment'   => array( '_lexbunker_mail_of' => 1 ),
+) as $trial_title => $trial_meta ) {
+	$trial_loose[ $trial_title ] = wp_insert_post(
+		array(
+			'post_type'   => LEXBUNKER_PAPER,
+			'post_status' => 'publish',
+			'post_title'  => $trial_title,
+			'meta_input'  => array( '_lexbunker_path' => "/cases/trial/{$trial_title}.pdf" ) + $trial_meta,
+		)
+	);
+	wp_set_object_terms( $trial_loose[ $trial_title ], $trial_case, LEXBUNKER_CASE );
+}
+$trial_id  = static fn ( int $number ): int => (int) lexbunker_paper_by_number( $trial_case, $number )['id'];
+$trial_run = static fn ( string $name ) => wp_get_ability( 'lexbunker/trial' )->execute( array( 'case' => $name ) );
+// Each part of the set as the papers in it: by number, by file for a paper with none, and marked when the folder lacks it.
+$trial_parts = static function ( $answer ): array {
+	if ( ! is_array( $answer ) ) {
+		return array( is_wp_error( $answer ) ? $answer->get_error_message() : 'no answer' );
+	}
+	$parts = array();
+	foreach ( array( 'orders', 'net_worth', 'trial_papers', 'added', 'taken_out' ) as $part ) {
+		$parts[ $part ] = array_map( static fn ( array $row ): string => ( $row['number'] ?? $row['cite'] ) . ( $row['in_folder'] ? '' : ' not in the folder' ) . ' ' . $row['from'], $answer[ $part ] ?? array() );
+	}
+	return $parts;
+};
+
+$check(
+	'trial-tool',
+	'Trial set',
+	'The trial tool lists every order and order to show cause not marked proposed, every statement of net worth, the trial\'s own papers by kind (one the folder lacks from the court\'s list, a transcript told by its pages), each with why and where from; it says how far the list runs and that trial papers may lie past it, and never that anything is in the record or in evidence',
+	static function () use ( $trial_case, $trial_name, $trial_run, $trial_parts ) {
+		if ( ! $trial_case ) {
+			return 'The case could not be made.';
+		}
+		$answer = $trial_run( $trial_name );
+		$want   = array(
+			'orders'       => array( '3 list', '5 list', '44 list' ),
+			'net_worth'    => array( '20 list', '33 list', '12 list', '31 list' ),
+			'trial_papers' => array( '40 list', '48 not in the folder list', 'Trial volume.pdf pages' ),
+			'added'        => array(),
+			'taken_out'    => array(),
+		);
+		if ( $want !== $trial_parts( $answer ) ) {
+			return 'The set was ' . wp_json_encode( $trial_parts( $answer ) ) . '.';
+		}
+		$first = $answer['orders'][0];
+		if ( 'NYSCEF Doc. No. 3' !== $first['cite'] || 'Its kind is order-to-show-cause, from the court\'s Document List.' !== $first['why'] || 'Its kind is transcript, told by its pages.' !== $answer['trial_papers'][2]['why'] ) {
+			return 'An order to show cause and the transcript were listed as ' . wp_json_encode( array( $first, $answer['trial_papers'][2] ) ) . '.';
+		}
+		$looked = $answer['looked_in'];
+		if ( array( 'list', 48, '2099-09-20', 1 ) !== array( $looked['source'], $looked['runs_to'], $looked['latest'], $looked['past'] ) || ! str_contains( $looked['say'], 'NYSCEF Doc. No. 48' ) || ! str_contains( $looked['say'], 'Trial papers may lie past it' ) || ! str_contains( $looked['say'], 'one paper numbered past it' ) ) {
+			return 'How far the list runs was said as ' . wp_json_encode( $looked ) . '.';
+		}
+		// What the set will not say, in the tool's words to an agent and in its answer.
+		$said = strtolower( wp_get_ability( 'lexbunker/trial' )->get_description() . wp_json_encode( $answer ) );
+		foreach ( array( 'in the record', 'in evidence', 'into evidence' ) as $overstated ) {
+			if ( str_contains( $said, $overstated ) ) {
+				return "The tool says \"{$overstated}\".";
+			}
+		}
+		// A list whose file has left the folder is no longer the folder's: the set then rests on the downloads' names alone.
+		$lists = lexbunker_paper_ids( $trial_case, '_lexbunker_list' );
+		array_map( static fn ( int $list ): bool => (bool) update_post_meta( $list, '_lexbunker_gone', true ), $lists );
+		$bare = $trial_run( $trial_name );
+		array_map( static fn ( int $list ): bool => delete_post_meta( $list, '_lexbunker_gone' ), $lists );
+		return is_array( $bare ) && 'folder' === $bare['looked_in']['source'] && str_contains( $bare['looked_in']['say'], 'may be missing here' ) ? true : 'With no list the set rested on ' . wp_json_encode( is_array( $bare ) ? $bare['looked_in'] : $bare ) . '.';
+	}
+);
+
+$check(
+	'trial-net-worth',
+	'Trial set',
+	'Of each filer\'s statements of net worth the latest by filing day is told, the older are listed as superseded by it and not dropped, one the court sent back supersedes nothing, and two on one day leave which came later unknown',
+	static function () use ( $trial_name, $trial_run, $trial_id ) {
+		$standing = static function () use ( $trial_name, $trial_run ): array {
+			$said = array();
+			foreach ( $trial_run( $trial_name )['net_worth'] ?? array() as $row ) {
+				$said[ $row['number'] ] = trim( $row['filer'] . ' ' . $row['status'] . ' ' . implode( ', ', $row['superseded_by'] ?? array() ) );
+			}
+			return $said;
+		};
+		$said = $standing();
+		$want = array(
+			20 => 'Public, John Q latest',
+			33 => 'Public, John Q returned',
+			12 => 'Roe, Jane superseded NYSCEF Doc. No. 31',
+			31 => 'Roe, Jane latest',
+		);
+		if ( $want !== $said ) {
+			return 'The statements stood as ' . wp_json_encode( $said ) . '.';
+		}
+		// The latest taken out is still the latest filing: the older is not made the latest by it.
+		lexbunker_set_paper_trial( $trial_id( 31 ), LEXBUNKER_TRIAL_OUT );
+		$out = $trial_run( $trial_name );
+		lexbunker_set_paper_trial( $trial_id( 31 ), LEXBUNKER_TRIAL_IN );
+		$out_said = array(
+			array_column( $out['net_worth'], 'status', 'number' ),
+			array_column( $out['taken_out'], 'status', 'number' ),
+		);
+		if ( array( array( 20 => 'latest', 33 => 'returned', 12 => 'superseded' ), array( 31 => 'latest' ) ) !== $out_said ) {
+			return 'With the latest taken out the statements stood as ' . wp_json_encode( $out_said ) . '.';
+		}
+		// Two on one day, by the stamps on their first pages: neither is said to be the later.
+		update_post_meta( $trial_id( 12 ), '_lexbunker_filed', '2099-08-01' );
+		$same = $standing();
+		update_post_meta( $trial_id( 12 ), '_lexbunker_filed', '2099-03-10' );
+		return array( 'Roe, Jane same_day', 'Roe, Jane same_day' ) === array( $same[12] ?? '', $same[31] ?? '' ) ? true : 'Two filed on one day stood as ' . wp_json_encode( $same ) . '.';
+	}
+);
+
+$check(
+	'trial-person',
+	'Trial set',
+	'A person can add any paper of the folder and take out any, an automatic member taken out stays out and is listed as taken out by a person when the list is read again, and a word that matches the paper\'s kind is not kept',
+	static function () use ( $trial_case, $trial_name, $trial_run, $trial_parts, $trial_id ) {
+		$added = lexbunker_set_paper_trial( $trial_id( 41 ), LEXBUNKER_TRIAL_IN );
+		$out   = lexbunker_set_paper_trial( $trial_id( 44 ), LEXBUNKER_TRIAL_OUT );
+		if ( is_wp_error( $added ) || is_wp_error( $out ) || array( true, 'person', false, 'person' ) !== array( $added['trial'], $added['trial_source'], $out['trial'], $out['trial_source'] ) ) {
+			return 'Adding and taking out answered ' . wp_json_encode( array( $added, $out ) ) . '.';
+		}
+		lexbunker_apply_court_list( $trial_case );
+		$answer = $trial_run( $trial_name );
+		$parts  = $trial_parts( $answer );
+		if ( array( '3 list', '5 list' ) !== $parts['orders'] || array( '41 person' ) !== $parts['added'] || array( '44 person' ) !== $parts['taken_out'] ) {
+			return 'With one added and one taken out the set was ' . wp_json_encode( $parts ) . '.';
+		}
+		if ( 'Taken out by a person at the screen, which keeps it out, though its kind, order, would put it in.' !== $answer['taken_out'][0]['why'] || 'Added by a person at the screen.' !== $answer['added'][0]['why'] ) {
+			return 'Why they were added and taken out was said as ' . wp_json_encode( array( $answer['added'][0]['why'], $answer['taken_out'][0]['why'] ) ) . '.';
+		}
+		// The screen's own list says the same of each paper.
+		$rows = array_column( lexbunker_papers( $trial_case ), null, 'number' );
+		$row  = static fn ( int $number ): string => wp_json_encode( array( $rows[ $number ]['trial'], $rows[ $number ]['trial_source'] ) );
+		if ( array( '[true,"person"]', '[false,"person"]', '[true,"kind"]', '[false,""]' ) !== array( $row( 41 ), $row( 44 ), $row( 5 ), $row( 4 ) ) ) {
+			return 'The papers\' rows said ' . implode( ', ', array( $row( 41 ), $row( 44 ), $row( 5 ), $row( 4 ) ) ) . '.';
+		}
+		// Back as they were: a word that matches the kind is dropped, not kept.
+		lexbunker_set_paper_trial( $trial_id( 41 ), LEXBUNKER_TRIAL_OUT );
+		$back = lexbunker_set_paper_trial( $trial_id( 44 ), LEXBUNKER_TRIAL_IN );
+		$kept = array_filter( array( 41, 44 ), static fn ( int $number ): bool => metadata_exists( 'post', $trial_id( $number ), LEXBUNKER_TRIAL_SET_KEY ) );
+		if ( $kept || array( true, 'kind' ) !== array( $back['trial'], $back['trial_source'] ) ) {
+			return 'Put back, the papers kept a word: ' . wp_json_encode( $kept ) . ', and the order is ' . wp_json_encode( array( $back['trial'], $back['trial_source'] ) ) . '.';
+		}
+		$wrong = lexbunker_set_paper_trial( $trial_id( 41 ), 'maybe' );
+		return is_wp_error( $wrong ) && 'lexbunker_trial_said' === $wrong->get_error_code() ? true : 'A word that is neither in nor out answered ' . wp_json_encode( $wrong ) . '.';
+	}
+);
+
+// Asks the screen's route to add a paper to the Trial set or take it out, signed as the screen signs its requests or not.
+$trial_ask = static function ( int $paper, string $said, bool $signed = true ): WP_REST_Response {
+	$request = new WP_REST_Request( 'POST', '/' . LEXBUNKER_REST . "/papers/{$paper}/trial" );
+	$request->set_body_params( array( 'trial' => $said ) );
+	if ( $signed ) {
+		$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+	}
+	return rest_do_request( $request );
+};
+
+$check(
+	'trial-in-person',
+	'Trial set',
+	'A paper is added to the Trial set or taken out by a person at the screen: the route has its guard, an application password, an account that may not change the record and a request the screen did not sign are refused, and the trial tool only reads',
+	static function () use ( $trial_id, $trial_ask, $trial_loose ) {
+		global $wp_rest_application_password_uuid;
+		$guards = array();
+		foreach ( rest_get_server()->get_routes( LEXBUNKER_REST ) as $route => $handlers ) {
+			foreach ( str_ends_with( $route, '/trial' ) ? $handlers : array() as $handler ) {
+				$guards[] = $route . ' ' . implode( '+', array_keys( $handler['methods'] ) ) . ' ' . $handler['permission_callback'];
+			}
+		}
+		if ( array( '/' . LEXBUNKER_REST . '/papers/(?P<id>\d+)/trial POST lexbunker_can_set_trial' ) !== $guards ) {
+			return 'The trial route and its guard are: ' . implode( '; ', $guards ) . '.';
+		}
+		$tool = wp_get_ability( 'lexbunker/trial' );
+		if ( ! $tool || true !== ( $tool->get_meta()['annotations']['readonly'] ?? false ) || array( 'case' ) !== array_keys( $tool->get_input_schema()['properties'] ?? array() ) ) {
+			return 'The trial tool is not one that only reads and takes only the case.';
+		}
+		$paper = $trial_id( 41 );
+		$said  = array();
+		try {
+			// As WordPress marks a request that signed in with an application password, which is what an agent has.
+			$wp_rest_application_password_uuid = 'scorecard';
+			$said['application password']      = $trial_ask( $paper, 'in' )->get_status();
+		} finally {
+			$wp_rest_application_password_uuid = null;
+		}
+		$said['not signed'] = $trial_ask( $paper, 'in', false )->get_status();
+		$author             = wp_insert_user(
+			array(
+				'user_login' => 'trial-author',
+				'user_pass'  => wp_generate_password(),
+				'role'       => 'author',
+			)
+		);
+		wp_set_current_user( (int) $author );
+		$said['an author'] = $trial_ask( $paper, 'in' )->get_status();
+		wp_set_current_user( 1 );
+		wp_delete_user( (int) $author );
+		$said['kept after those'] = metadata_exists( 'post', $paper, LEXBUNKER_TRIAL_SET_KEY );
+		$said['signed']           = array_intersect_key( (array) ( $trial_ask( $paper, 'in' )->get_data()['paper'] ?? array() ), array_flip( array( 'number', 'trial', 'trial_source' ) ) );
+		$said['signed, out']      = $trial_ask( $paper, 'out' )->get_data()['paper']['trial'] ?? 'no answer';
+		$said['signed, wrong']    = $trial_ask( $paper, 'maybe' )->get_status();
+		$said['a mail PDF']       = $trial_ask( $trial_loose['Attachment'], 'in' )->get_status();
+		$want                     = array(
+			'application password' => 403,
+			'not signed'           => 403,
+			'an author'            => 403,
+			'kept after those'     => false,
+			'signed'               => array(
+				'number'       => 41,
+				'trial'        => true,
+				'trial_source' => 'person',
+			),
+			'signed, out'          => false,
+			'signed, wrong'        => 400,
+			'a mail PDF'           => 400,
+		);
+		return $want === $said ? true : 'The route answered ' . wp_json_encode( $said ) . '.';
+	}
+);
+
+$check(
+	'trial-federal',
+	'Trial set',
+	'A federal case is answered plainly that it has no Trial set yet, by the tool and the command line, and none of its papers can be added',
+	static function () use ( $wp, $trial_ask ) {
+		$federal = scorecard_orders_case( 'Roe v. Roe (trial, federal)', 'pacer', array( array( 5, 'ORDER', '2099-02-10' ) ) );
+		$answer  = wp_get_ability( 'lexbunker/trial' )->execute( array( 'case' => 'Roe v. Roe (trial, federal)' ) );
+		$paper   = lexbunker_papers( $federal )[0];
+		$route   = $trial_ask( $paper['id'], 'in' );
+		$ran     = $wp( 'trial "Roe v. Roe (trial, federal)"' );
+		lexbunker_forget_case( $federal );
+		$said = array(
+			'federal' => is_array( $answer ) ? $answer['federal'] : $answer,
+			'say'     => is_array( $answer ) ? $answer['say'] : '',
+			'orders'  => is_array( $answer ) ? $answer['orders'] : 'no answer',
+			'row'     => $paper['trial'],
+			'route'   => $route->get_status() . ' ' . ( $route->get_data()['message'] ?? '' ),
+			'command' => $ran->return_code . ' ' . trim( $ran->stdout ),
+		);
+		$want = array(
+			'federal' => true,
+			'say'     => LEXBUNKER_TRIAL_FEDERAL,
+			'orders'  => null,
+			'row'     => null,
+			'route'   => '400 A federal case has no Trial set yet.',
+			'command' => '0 ' . LEXBUNKER_TRIAL_FEDERAL,
+		);
+		return $want === $said ? true : 'A federal case was answered with ' . wp_json_encode( array_diff_assoc( array_map( 'wp_json_encode', $said ), array_map( 'wp_json_encode', $want ) ) ) . '.';
+	}
+);
+
+$check(
+	'cli-trial',
+	'Command line',
+	'wp lexbunker trial lists the Trial set part by part, each paper with why it is in, and ends with how far the court\'s list runs; with --format=json it is the tool\'s answer',
+	static function () use ( $wp, $rows, $trial_name, $trial_run, $trial_id ) {
+		lexbunker_set_paper_trial( $trial_id( 44 ), LEXBUNKER_TRIAL_OUT );
+		$ran  = $wp( 'trial "' . $trial_name . '"' );
+		$json = $rows( 'trial "' . $trial_name . '" --format=json' );
+		$tool = $trial_run( $trial_name );
+		lexbunker_set_paper_trial( $trial_id( 44 ), LEXBUNKER_TRIAL_IN );
+		$lines = explode( "\n", trim( (string) $ran->stdout ) );
+		$want  = array(
+			'Orders and orders to show cause (2):',
+			'  NYSCEF Doc. No. 3, ORDER TO SHOW CAUSE, filed 2099-03-01. Its kind is order-to-show-cause, from the court\'s Document List.',
+			'  NYSCEF Doc. No. 12, STATEMENT OF NET WORTH, filed 2099-03-10 by Roe, Jane: superseded by NYSCEF Doc. No. 31.',
+			'  Doc. No. 48 (not in the folder; on the court\'s Document List), TRIAL/HEARING MINUTES, received 2099-09-20. Its kind is trial-minutes, from the court\'s Document List.',
+			'Added by a person (none).',
+			'Taken out by a person (1):',
+			'  NYSCEF Doc. No. 44, ORDER, filed 2099-09-10. Taken out by a person at the screen, which keeps it out, though its kind, order, would put it in.',
+		);
+		$missing = array_diff( $want, $lines );
+		if ( 0 !== $ran->return_code || $missing || ! str_starts_with( (string) end( $lines ), 'These are papers of the kinds' ) ) {
+			return 'It printed ' . wp_json_encode( $lines ) . ( $missing ? ', without ' . wp_json_encode( array_values( $missing ) ) : '' ) . '.';
+		}
+		return $json === $tool ? true : 'Its JSON was not the tool\'s answer: ' . substr( wp_json_encode( $json ), 0, 200 );
+	}
+);
+
+if ( $trial_case ) {
+	lexbunker_forget_case( $trial_case );
+}
