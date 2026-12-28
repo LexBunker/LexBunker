@@ -151,11 +151,7 @@ function lexbunker_can_forget( $request = null ) {
 	if ( ! lexbunker_can_import() ) {
 		return false;
 	}
-	$mark = $request instanceof WP_REST_Request ? (string) $request->get_header( 'x_wp_nonce' ) : '';
-	if ( null !== rest_get_authenticated_app_password() || ! wp_verify_nonce( $mark, 'wp_rest' ) ) {
-		return new WP_Error( 'lexbunker_forget_in_person', __( 'A case is removed only by an administrator signed in to this site in a browser. An application password may not remove one.', 'lexbunker' ), array( 'status' => 403 ) );
-	}
-	return true;
+	return lexbunker_in_person( $request, new WP_Error( 'lexbunker_forget_in_person', __( 'A case is removed only by an administrator signed in to this site in a browser. An application password may not remove one.', 'lexbunker' ), array( 'status' => 403 ) ) );
 }
 
 /** Registers the routes the file explorer lists, searches, shows a PDF, adds a case and removes one with. */
