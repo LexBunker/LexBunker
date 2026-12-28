@@ -41,7 +41,7 @@ body {
 	--lexbunker-status-words-min: 16rem;
 	--lexbunker-step-size: var(--lexbunker-target);
 	--lexbunker-words-leading: 1.6;
-	/* The size of the text that is read (the words, the found passages, the list's rows, a message and Help) and the length of its running lines: the reader's choice sets them on .lexbunker (assets/text-control.js). */
+	/* The size of the running text that is read (the words, a message and Help) and the length of its lines (those and the found passages): the reader's choice sets them on .lexbunker (assets/text-control.js). The list's rows are one-line labels of a fixed height, which the browser's own text size enlarges. */
 	--lexbunker-reading-scale: 1;
 	/* A character of running text, for line lengths: about the width of an average letter or space of English prose in the system font, so a line N characters long holds about N of them (a line of capitals holds fewer). The ch unit is the width of a zero, wider than most letters: 72ch holds about 96. */
 	--lexbunker-character: 0.47em;
@@ -654,8 +654,6 @@ body {
 .lexbunker-list {
 	overflow-y: auto;
 	scrollbar-gutter: stable;
-	/* The rows' text at the reader's size. Their heights are in em, so they grow with it, and the list measures them in itself (tokenPx() in explorer.js). */
-	font-size: calc(1em * var(--lexbunker-reading-scale));
 }
 
 /* As tall as every row together, which gives the scrollbar its true length; the rows in the page sit inside it, moved down to their place. */

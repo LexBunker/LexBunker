@@ -3,9 +3,9 @@
  * settings give (WCAG 1.4.8): how large the text that is read is, how long
  * its running lines are, and the colours of the whole screen. The choice is
  * kept in the browser and set on the screen's root, where assets/explorer.css
- * takes it up in the words, the list's rows and found passages, a message and
- * Help. The court's PDF is shown by the browser's own viewer, which keeps its
- * colours.
+ * takes it up: the colours everywhere, the size in the words, a message and
+ * Help, and the line length in those and the found passages. The court's PDF
+ * is shown by the browser's own viewer, which keeps its colours.
  *
  * One choice, offered in two places: the words pane's Text button opens it in
  * the pane, beside the words it changes, and "Text and colours…" in the More
@@ -57,13 +57,12 @@ const chosen = {
 const sizeSaid = () => `${ Math.round( SIZES[ chosen.size ] * 100 ) }%`;
 const widthSaid = () => `${ WIDTHS[ chosen.width ] } characters`;
 
-/** Where the choice is set (readOn()), and what is told when it changes. */
+/** Where the choice is set (readOn()). */
 let root = null;
-let told = () => {};
 /** Each control's way of showing the choice as it now is. */
 const views = new Set();
 
-/** Sets the choice on the screen, shows it in every control, and tells the screen. */
+/** Sets the choice on the screen and shows it in every control. */
 const paint = () => {
 	if ( root ) {
 		root.style.setProperty( SCALE_VAR, String( SIZES[ chosen.size ] ) );
@@ -75,18 +74,15 @@ const paint = () => {
 		}
 	}
 	views.forEach( ( show ) => show() );
-	told();
 };
 
 /**
  * Sets the choice on the screen's root, now and on every change.
  *
- * @param {HTMLElement} node    The screen's root.
- * @param {Function}    changed Called after each change, once it is drawn: the list measures its rows again.
+ * @param {HTMLElement} node The screen's root.
  */
-export function readOn( node, changed ) {
+export function readOn( node ) {
 	root = node;
-	told = changed;
 	paint();
 }
 

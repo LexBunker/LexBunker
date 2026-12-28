@@ -1419,17 +1419,17 @@ rereadItem.addEventListener( 'click', async () => {
 	}
 } );
 
-// A narrow window gives a paper's row two lines (explorer.css), and the reader's text size makes every row taller or shorter: when either changes the height of a row, the list is laid out again at it, with the chosen row in view.
-const relayRows = () => {
+// A narrow window gives a paper's row two lines (explorer.css): when the window's width changes the height of a row, the list is laid out again at it, with the chosen row in view.
+window.addEventListener( 'resize', () => {
 	if ( state.rows.length && tokenPx( state.query ? HIT_HEIGHT : ROW_HEIGHT ) !== rowsTall ) {
 		drawRows();
 		if ( state.chosen >= 0 ) {
 			rows.reveal( state.chosen );
 		}
 	}
-};
-window.addEventListener( 'resize', relayRows );
-readOn( root, relayRows );
+} );
+// The reader's text size, line length and colours (assets/text-control.js).
+readOn( root );
 
 loadCases( 0 ).catch( listFailed );
 
