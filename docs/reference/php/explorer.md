@@ -98,6 +98,7 @@ The address of one of the plugin's own assets, marked with the moment the
 file last changed, so a browser never shows its old copy of a changed file.
 
 - `string $file`: The file's name inside assets/.
+- Returns `string`
 
 ### lexbunker_module_map()
 
@@ -118,6 +119,8 @@ function lexbunker_can_import(): bool
 ```
 
 Who may add a case or have a folder read: an administrator, since it names a folder on the server's own disk.
+
+- Returns `bool`
 
 ### lexbunker_register_routes()
 
@@ -246,4 +249,5 @@ function lexbunker_count_pdfs( string $folder ): int
 PDFs directly inside a folder.
 
 - `string $folder`: The folder's path.
+- Returns `int`
 

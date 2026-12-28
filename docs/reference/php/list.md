@@ -35,6 +35,7 @@ federal paper has no title and a New York paper no motion, and the screen
 says what would supply them.
 
 - `int $case_id`: The case.
+- Returns `bool`
 
 ### lexbunker_apply_court_list()
 

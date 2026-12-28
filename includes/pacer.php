@@ -85,6 +85,8 @@ const LEXBUNKER_PACER_OUTCOMES_RE = 'GRANTED|DENIED|DISMISSED|WITHDRAWN|MOOT|SUS
  * Whether a PDF's text is a CM/ECF docket sheet, by the case PACER heads one with.
  *
  * @param string $text The words on the PDF's first page.
+ *
+ * @return bool
  */
 function lexbunker_is_pacer_docket( string $text ): bool {
 	return 1 === preg_match( '/Bankruptcy Petition\s*#|DOCKET FOR CASE\s*#|Adversary Proceeding\s*#/i', $text );
@@ -359,6 +361,8 @@ function lexbunker_pacer_filed( array $rows, array $loose ): array {
  * One space for any run of whitespace, trimmed.
  *
  * @param string $text The text.
+ *
+ * @return string
  */
 function lexbunker_pacer_flat( string $text ): string {
 	return trim( (string) preg_replace( '/\s+/', ' ', $text ) );
@@ -373,6 +377,8 @@ function lexbunker_pacer_flat( string $text ): string {
  *
  * @param string                                  $text    The entry's docket text.
  * @param list<array{role: string, name: string}> $parties From the sheet's head.
+ *
+ * @return string
  */
 function lexbunker_pacer_entry_type( string $text, array $parties = array() ): string {
 	$text = lexbunker_pacer_flat( $text );
@@ -449,6 +455,8 @@ function lexbunker_pacer_related( string $text, int $number ): array {
  * @param string                         $type    What the entry is, as lexbunker_pacer_entry_type() gives it.
  * @param int[]                          $related The entries it relates to.
  * @param array<int, array{motion: int}> $entries The entries before it, their motions set.
+ *
+ * @return int
  */
 function lexbunker_pacer_motion( int $number, string $type, array $related, array $entries ): int {
 	if ( preg_match( '/^(?:(?:EMERGENCY|EXPEDITED|EX PARTE|RENEWED|JOINT|CONSENT)\s+)*(?:MOTION|APPLICATION)\b/i', $type ) || lexbunker_pacer_amends_motion( $type ) ) {
@@ -469,6 +477,8 @@ function lexbunker_pacer_motion( int $number, string $type, array $related, arra
  * motion, or brings one without saying what for ("Amended Motion").
  *
  * @param string $type What the entry is, as lexbunker_pacer_entry_type() gives it.
+ *
+ * @return string
  */
 function lexbunker_pacer_motion_relief( string $type ): string {
 	$rest = (string) preg_replace( '/^(?:(?:' . LEXBUNKER_PACER_MOTION_QUALIFIERS_RE . ')\s+)*(?:MOTION|APPLICATION)\b/i', '', trim( $type ), 1, $opens );
@@ -482,6 +492,8 @@ function lexbunker_pacer_motion_relief( string $type ): string {
  * was filed again, and stays in the thread of the motion it amends.
  *
  * @param string $type What the entry is, as lexbunker_pacer_entry_type() gives it.
+ *
+ * @return bool
  */
 function lexbunker_pacer_amends_motion( string $type ): bool {
 	return (bool) preg_match( '/^(?:(?:' . LEXBUNKER_PACER_ORDINALS_RE . ')\s+)?AMENDED\s+(?:MOTION|APPLICATION)\b/i', trim( $type ) )

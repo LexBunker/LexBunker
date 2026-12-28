@@ -242,6 +242,8 @@ function lexbunker_service_after( array $case, array $notice, array $service ): 
  *
  * @param array $case  The case, as lexbunker_case_row() gives it.
  * @param array $entry The number, as lexbunker_order_entries() gives it.
+ *
+ * @return array
  */
 function lexbunker_order_row( array $case, array $entry ): array {
 	if ( $entry['paper'] ) {

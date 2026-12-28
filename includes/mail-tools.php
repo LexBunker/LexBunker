@@ -164,6 +164,8 @@ function lexbunker_mail_row_people( array $row, array $roles ): array {
  * @param array    $row   The message, as lexbunker_mail_case_index() gives it.
  * @param string[] $who   The addresses and domains, as lexbunker_mail_who() gives them.
  * @param string[] $roles `from`, `to`, `cc`, and `bcc`.
+ *
+ * @return bool
  */
 function lexbunker_mail_row_has( array $row, array $who, array $roles ): bool {
 	foreach ( lexbunker_mail_row_people( $row, $roles ) as $person ) {
@@ -183,6 +185,8 @@ function lexbunker_mail_row_has( array $row, array $who, array $roles ): bool {
  * @param array    $row   The message, as lexbunker_mail_case_index() gives it.
  * @param string[] $words The words of the name, in small letters.
  * @param string[] $roles `from`, `to`, `cc`, and `bcc`.
+ *
+ * @return bool
  */
 function lexbunker_mail_row_names( array $row, array $words, array $roles ): bool {
 	foreach ( lexbunker_mail_row_people( $row, $roles ) as $person ) {

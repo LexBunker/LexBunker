@@ -210,6 +210,7 @@ each only as a whole word.
 - `string $words`: The words, in order, apart by spaces.
 - `bool $numbered`: Whether a number may start a line between them.
 - `array<string, list<string>> $forms`: The other forms to find of each word that has any (lexbunker_search_forms()).
+- Returns `string`
 
 ### lexbunker_search_page()
 
@@ -256,6 +257,7 @@ Whether a title holds every phrase and every word of a query.
 
 - `string $title`: The paper's title.
 - `array $terms`: The query, as lexbunker_search_terms() gives it.
+- Returns `bool`
 
 ### lexbunker_search_pages()
 

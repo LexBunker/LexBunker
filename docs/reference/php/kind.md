@@ -115,6 +115,7 @@ space. "ORDER ( PROPOSED )", "ORDER (PROPOSED)" and the download name's
 "ORDER PROPOSED" all read "ORDER PROPOSED".
 
 - `string $type`: The type, as the court's list or the download's name gives it.
+- Returns `string`
 
 ### lexbunker_type_begins()
 
@@ -128,6 +129,7 @@ ENTRY (AMENDED)" and not "NOTICE OF ENTRYWAY".
 
 - `string $title`: The type, as the court's list or the download's name gives it.
 - `string[] $types`: The types.
+- Returns `bool`
 
 ### lexbunker_type_begun()
 
@@ -155,6 +157,7 @@ fixed table alone, so each type is worked out once a request: a case's
 papers come under far fewer types than there are papers.
 
 - `string $type`: The type, as the court's list or the download's name gives it.
+- Returns `string`
 
 ### lexbunker_type_could_go_on()
 
@@ -171,6 +174,7 @@ on as nothing else.
 
 - `string $kind`: The kind the type begins as.
 - `string $begun`: The table's type, as lexbunker_type_begun() gives it.
+- Returns `bool`
 
 ### lexbunker_name_kind()
 
@@ -200,6 +204,7 @@ nothing.
 
 - `string $title`: The type as the name gives it, underscores read as spaces.
 - `int $length`: How many characters the type has in the name itself.
+- Returns `string`
 
 ### lexbunker_kind_given()
 
@@ -279,6 +284,8 @@ function lexbunker_kind_filter_says(): string
 ```
 
 What a tool's `paper_kind` filter says of itself, the kinds listed.
+
+- Returns `string`
 
 ### lexbunker_set_paper_kind()
 

@@ -106,6 +106,8 @@ function lexbunker_render_front(): void {
  * file last changed, so a browser never shows its old copy of a changed file.
  *
  * @param string $file The file's name inside assets/.
+ *
+ * @return string
  */
 function lexbunker_asset_url( string $file ): string {
 	return plugins_url( 'assets/' . $file, LEXBUNKER_FILE ) . '?ver=' . filemtime( dirname( LEXBUNKER_FILE ) . '/assets/' . $file );
@@ -126,7 +128,11 @@ function lexbunker_module_map(): array {
 	return $map;
 }
 
-/** Who may add a case or have a folder read: an administrator, since it names a folder on the server's own disk. */
+/**
+ * Who may add a case or have a folder read: an administrator, since it names a folder on the server's own disk.
+ *
+ * @return bool
+ */
 function lexbunker_can_import(): bool {
 	return current_user_can( 'manage_options' );
 }
@@ -476,6 +482,8 @@ function lexbunker_folder_names( string $folder ): array {
  * PDFs directly inside a folder.
  *
  * @param string $folder The folder's path.
+ *
+ * @return int
  */
 function lexbunker_count_pdfs( string $folder ): int {
 	return count( array_filter( lexbunker_folder_names( $folder ), static fn ( string $name ): bool => (bool) preg_match( '/\.pdf$/i', $name ) ) );

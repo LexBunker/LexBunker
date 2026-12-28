@@ -40,6 +40,8 @@ function lexbunker_court_list( int $case_id, ?array $ids = null ): array {
  * says what would supply them.
  *
  * @param int $case_id The case.
+ *
+ * @return bool
  */
 function lexbunker_case_has_list( int $case_id ): bool {
 	return (bool) get_posts(

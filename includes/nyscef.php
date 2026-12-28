@@ -44,6 +44,8 @@ const LEXBUNKER_NYSCEF_HEADING_LINES = 14;
  * behind, which a paper that only mentions the list does not have.
  *
  * @param string $text The words on the PDF's first page.
+ *
+ * @return bool
  */
 function lexbunker_is_nyscef_list( string $text ): bool {
 	if ( 1 === preg_match( '/^\s*NYSCEF\s+Document List\s*$/mi', $text ) ) {
@@ -238,6 +240,8 @@ function lexbunker_nyscef_parts( string $entry ): array {
  * when the note names no motion, or more than one.
  *
  * @param string $note The note printed under an entry's type.
+ *
+ * @return int
  */
 function lexbunker_nyscef_noted_motion( string $note ): int {
 	preg_match_all( '/\bMotion\s*#\s*(\d+)\b/i', $note, $m );
@@ -257,6 +261,8 @@ function lexbunker_nyscef_noted_motion( string $note ): int {
  *
  * @param string $line One line of the list.
  * @param int    $col  Where the "Filed By" column starts, in characters; 0 when the text has no columns.
+ *
+ * @return string
  */
 function lexbunker_nyscef_filer_piece( string $line, int $col ): string {
 	if ( $col > 0 ) {
@@ -282,6 +288,8 @@ function lexbunker_nyscef_filer_piece( string $line, int $col ): string {
  * correction marks come off.
  *
  * @param string $title An entry's lines joined into one.
+ *
+ * @return string
  */
 function lexbunker_nyscef_type( string $title ): string {
 	$type = (string) preg_replace( array( '/\s*\(Motion\s*#\s*\d+\)\s*/i', '/\*\s*Corrected\s*\*/i' ), ' ', $title );
@@ -306,6 +314,8 @@ function lexbunker_nyscef_type( string $title ): string {
  * @param string $filer  The filer as the list printed it.
  * @param string $status The entry's status when it is "Returned For Correction"; '' otherwise.
  * @param string $title  An entry's lines joined into one.
+ *
+ * @return string
  */
 function lexbunker_nyscef_filer( string $filer, string $status, string $title ): string {
 	if ( LEXBUNKER_NYSCEF_COURT_USER === strtolower( $filer ) && 'Returned For Correction' === $status ) {

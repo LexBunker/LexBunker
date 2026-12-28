@@ -44,6 +44,8 @@ function lexbunker_mail_ids_in( string $header ): array {
  * @param array<string, string> $headers The message's headers, as lexbunker_mime_read() gives them.
  * @param string                $from    The sender's address.
  * @param string                $subject The subject.
+ *
+ * @return bool
  */
 function lexbunker_mail_is_automated( array $headers, string $from, string $subject ): bool {
 	$auto = strtolower( trim( explode( ';', $headers['auto-submitted'] ?? '' )[0] ) );
@@ -69,6 +71,8 @@ function lexbunker_mail_is_automated( array $headers, string $from, string $subj
  * Whether a machine sent a message, from the message as it was sent.
  *
  * @param string $raw The message.
+ *
+ * @return bool
  */
 function lexbunker_mail_raw_is_automated( string $raw ): bool {
 	$headers = lexbunker_mime_read( $raw )['headers'];

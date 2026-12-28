@@ -37,7 +37,11 @@ const LEXBUNKER_OCR_VENDOR = 'assets/vendor/';
 
 add_action( 'rest_api_init', 'lexbunker_register_ocr_routes' );
 
-/** Where the browser loads the OCR engine from: this plugin's own folder. '' when the engine was not shipped with it. */
+/**
+ * Where the browser loads the OCR engine from: this plugin's own folder. '' when the engine was not shipped with it.
+ *
+ * @return string
+ */
 function lexbunker_ocr_vendor_url(): string {
 	return is_readable( dirname( LEXBUNKER_FILE ) . '/' . LEXBUNKER_OCR_VENDOR . 'tesseract/worker.min.js' )
 		? plugins_url( LEXBUNKER_OCR_VENDOR, LEXBUNKER_FILE )
@@ -204,6 +208,8 @@ function lexbunker_route_paper_unread( WP_REST_Request $request ) {
  * @param int    $page     The page's number, the first being 1.
  * @param string $source   How the page is kept (LEXBUNKER_READ_*).
  * @param string $body     The page's words.
+ *
+ * @return bool
  */
 function lexbunker_page_waits( int $paper_id, int $page, string $source, string $body ): bool {
 	if ( LEXBUNKER_READ_NONE === $source ) {
@@ -374,6 +380,8 @@ function lexbunker_refresh_paper( int $paper_id, int $page ): void {
  * Text as a page's words are kept: valid UTF-8, lines ending in a newline, no control characters.
  *
  * @param string $text The text as it arrived.
+ *
+ * @return string
  */
 function lexbunker_plain_text( string $text ): string {
 	$text = wp_check_invalid_utf8( $text, true );

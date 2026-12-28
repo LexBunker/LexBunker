@@ -101,6 +101,8 @@ function lexbunker_update_check_enabled(): bool
 
 Whether the update check is on: the repository is named and the site has not turned it off.
 
+- Returns `bool`
+
 ### lexbunker_latest_release()
 
 ```php
@@ -159,6 +161,8 @@ The line that says which LexBunker this is, as the foot of the More menu
 and of Help show it: the version, and the short commit when the plugin
 runs from a git checkout, so someone running it from source can tell
 which code is live.
+
+- Returns `string`
 
 ### lexbunker_commit()
 

@@ -63,6 +63,8 @@ function lexbunker_reads_table(): string
 
 The name of the reads table on this site.
 
+- Returns `string`
+
 ### lexbunker_reads_maybe_install()
 
 ```php
@@ -118,6 +120,7 @@ since it by this site's own clock, or null; `kept`, how many lines there
 are; and `rows`, the newest of them, as many as were asked for.
 
 - `WP_REST_Request $request`: The request.
+- Returns `array`
 
 ### lexbunker_route_clear_reads()
 
@@ -126,6 +129,8 @@ function lexbunker_route_clear_reads(): array
 ```
 
 Clears the lines, and says how many there were.
+
+- Returns `array`
 
 ### lexbunker_reads()
 
@@ -146,6 +151,8 @@ function lexbunker_reads_count(): int
 ```
 
 How many lines are kept.
+
+- Returns `int`
 
 ### lexbunker_clear_reads()
 
@@ -181,6 +188,7 @@ function lexbunker_read_words( string $text ): string
 A search or a citation cut to what a line keeps, with its spaces evened.
 
 - `string $text`: The words.
+- Returns `string`
 
 ### lexbunker_read_line()
 

@@ -81,6 +81,7 @@ Whether any of the addresses is on a list.
 
 - `string[] $addresses`: The addresses, in small letters.
 - `string[] $refuse`: The list, as lexbunker_mail_who() gives it.
+- Returns `bool`
 
 ### lexbunker_mail_mark_refused()
 

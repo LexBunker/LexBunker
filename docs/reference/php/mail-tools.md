@@ -97,6 +97,7 @@ Whether one of the addresses is on a message in one of the roles.
 - `array $row`: The message, as lexbunker_mail_case_index() gives it.
 - `string[] $who`: The addresses and domains, as lexbunker_mail_who() gives them.
 - `string[] $roles`: `from`, `to`, `cc`, and `bcc`.
+- Returns `bool`
 
 ### lexbunker_mail_row_names()
 
@@ -112,6 +113,7 @@ letter: "Sam Poe" is found in "Samuel R. Poe, Esq." and in
 - `array $row`: The message, as lexbunker_mail_case_index() gives it.
 - `string[] $words`: The words of the name, in small letters.
 - `string[] $roles`: `from`, `to`, `cc`, and `bcc`.
+- Returns `bool`
 
 ### lexbunker_mail_tool_row()
 

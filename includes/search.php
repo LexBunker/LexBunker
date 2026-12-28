@@ -217,6 +217,8 @@ function lexbunker_search_forms( string $word ): array {
  * @param string                      $words    The words, in order, apart by spaces.
  * @param bool                        $numbered Whether a number may start a line between them.
  * @param array<string, list<string>> $forms    The other forms to find of each word that has any (lexbunker_search_forms()).
+ *
+ * @return string
  */
 function lexbunker_search_pattern( string $words, bool $numbered, array $forms = array() ): string {
 	// What starts a line besides its words: the marks of a quoted reply, and a transcript's line number.
@@ -359,6 +361,8 @@ function lexbunker_search_page_as( string $body, array $terms, bool $numbered, a
  *
  * @param string $title The paper's title.
  * @param array  $terms The query, as lexbunker_search_terms() gives it.
+ *
+ * @return bool
  */
 function lexbunker_search_title( string $title, array $terms ): bool {
 	foreach ( array_merge( $terms['phrases'], $terms['words'] ) as $words ) {

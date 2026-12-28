@@ -69,6 +69,8 @@ function lexbunker_doctor(): array {
  *
  * @param string $name   The program's name.
  * @param string $absent What to say when this computer does not have it.
+ *
+ * @return string
  */
 function lexbunker_doctor_program( string $name, string $absent ): string {
 	$path = lexbunker_program( $name );

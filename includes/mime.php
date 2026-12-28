@@ -84,6 +84,8 @@ function lexbunker_mime_read( string $raw ): array {
  *
  * @param string $raw   The message as it was sent.
  * @param string $known The Message-ID a mail program's index gave it, when it gave one.
+ *
+ * @return string
  */
 function lexbunker_mime_key( string $raw, string $known = '' ): string {
 	$key = trim( $known, " \t<>" );
@@ -247,6 +249,8 @@ function lexbunker_mime_value( string $header ): array {
  *
  * @param string $body     The body as sent.
  * @param string $encoding What its Content-Transfer-Encoding says, in small letters.
+ *
+ * @return string
  */
 function lexbunker_mime_unpack( string $body, string $encoding ): string {
 	if ( 'base64' === $encoding ) {
@@ -264,6 +268,8 @@ function lexbunker_mime_unpack( string $body, string $encoding ): string {
  *
  * @param string $bytes   The bytes.
  * @param string $charset The alphabet they are said to be in.
+ *
+ * @return string
  */
 function lexbunker_mime_utf8( string $bytes, string $charset ): string {
 	$charset = strtolower( trim( $charset, " \t\"'" ) );
@@ -294,6 +300,8 @@ function lexbunker_mime_utf8( string $bytes, string $charset ): string {
  * word was cut, and goes.
  *
  * @param string $value The header's value as written.
+ *
+ * @return string
  */
 function lexbunker_mime_words( string $value ): string {
 	$word  = '=\?([^?\s]+)\?([BbQq])\?([^?\s]*)\?=';
@@ -349,6 +357,8 @@ function lexbunker_mime_people( string $header ): array {
  * The moment a Date header gives, or null when it gives none that can be read.
  *
  * @param string $header The header as written: "Mon, 10 Mar 2031 14:32:05 -0400 (EDT)".
+ *
+ * @return ?DateTimeImmutable
  */
 function lexbunker_mime_moment( string $header ): ?DateTimeImmutable {
 	$header = trim( (string) preg_replace( '/\([^)]*\)/', '', $header ) );
@@ -368,6 +378,8 @@ function lexbunker_mime_moment( string $header ): ?DateTimeImmutable {
  * or put in another order.
  *
  * @param string $html The HTML.
+ *
+ * @return string
  */
 function lexbunker_html_text( string $html ): string {
 	if ( '' === trim( $html ) ) {
@@ -390,6 +402,8 @@ function lexbunker_html_text( string $html ): string {
  * and their order stay the sender's.
  *
  * @param string $text The words.
+ *
+ * @return string
  */
 function lexbunker_mime_tidy( string $text ): string {
 	$text = str_replace( array( "\r\n", "\r" ), "\n", $text );

@@ -52,7 +52,11 @@ add_action( 'init', 'lexbunker_register_record' );
 add_action( 'plugins_loaded', 'lexbunker_maybe_install' );
 add_action( 'before_delete_post', 'lexbunker_forget_pages' );
 
-/** The name of the table that holds the words on each page, with this site's prefix. */
+/**
+ * The name of the table that holds the words on each page, with this site's prefix.
+ *
+ * @return string
+ */
 function lexbunker_pages_table(): string {
 	global $wpdb;
 	return $wpdb->prefix . 'lexbunker_pages';
@@ -149,6 +153,8 @@ function lexbunker_maybe_install(): void {
  * version's shape, so the column is there, and PHP can fold a letter's case
  * (the mbstring extension itself; a stand-in for it has no simple folding).
  * Where it is false a search looks through the pages as they are.
+ *
+ * @return bool
  */
 function lexbunker_folds(): bool {
 	return defined( 'MB_CASE_FOLD_SIMPLE' ) && LEXBUNKER_SCHEMA === get_option( 'lexbunker_schema' );
@@ -183,6 +189,8 @@ const LEXBUNKER_FOLD_NUMBER = '\d{1,2}(?=\s)';
  * in what this gives.
  *
  * @param string $body The page's words.
+ *
+ * @return string
  */
 function lexbunker_fold( string $body ): string {
 	$plain = mb_convert_case( $body, MB_CASE_FOLD_SIMPLE, 'UTF-8' );
@@ -821,6 +829,8 @@ function lexbunker_paper_row( int $id, ?string $court = null, ?array $given = nu
  * The court of the case a paper is in: 'nyscef', 'pacer', or '' when neither its folder's names nor a header on its papers said.
  *
  * @param int $paper_id The paper.
+ *
+ * @return string
  */
 function lexbunker_paper_court( int $paper_id ): string {
 	$cases = wp_get_object_terms( $paper_id, LEXBUNKER_CASE, array( 'fields' => 'ids' ) );
@@ -855,6 +865,8 @@ function lexbunker_tally_paper( int $paper_id ): int {
  * `ocr` when OCR read one, else `text`, the court's own text throughout.
  *
  * @param array $paper The paper, as lexbunker_paper_row() gives it.
+ *
+ * @return string
  */
 function lexbunker_read_by( array $paper ): string {
 	if ( $paper['unread'] ) {
@@ -953,6 +965,8 @@ function lexbunker_page_bodies( int $paper_id ): array {
  * @param string     $court  The court of the paper's case: 'pacer' for a federal one, anything else for New York.
  * @param int|string $number The paper's document number, as lexbunker_number() gives it.
  * @param int        $page   A page to pin the citation to; 0 for the paper as a whole.
+ *
+ * @return string
  */
 function lexbunker_cite( string $court, int|string $number, int $page = 0 ): string {
 	$cite = ( 'pacer' === $court ? 'ECF No. ' : 'NYSCEF Doc. No. ' ) . $number;

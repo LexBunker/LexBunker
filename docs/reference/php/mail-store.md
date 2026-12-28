@@ -104,6 +104,8 @@ function lexbunker_mail_shut(): WP_Error
 
 What is said when macOS will not let this program read Mail's folder, with what to do about it.
 
+- Returns `WP_Error`
+
 ### lexbunker_mail_index()
 
 ```php
@@ -124,6 +126,8 @@ function lexbunker_mail_zone(): DateTimeZone
 The clock mail is dated by: this site's own when a timezone has been set
 for it, and otherwise this computer's, which is the one Mail shows a
 message's day by.
+
+- Returns `DateTimeZone`
 
 ### lexbunker_mail_find()
 

@@ -194,6 +194,7 @@ function lexbunker_is_pacer_docket( string $text ): bool
 Whether a PDF's text is a CM/ECF docket sheet, by the case PACER heads one with.
 
 - `string $text`: The words on the PDF's first page.
+- Returns `bool`
 
 ### lexbunker_read_pacer_docket()
 
@@ -322,6 +323,7 @@ function lexbunker_pacer_flat( string $text ): string
 One space for any run of whitespace, trimmed.
 
 - `string $text`: The text.
+- Returns `string`
 
 ### lexbunker_pacer_entry_type()
 
@@ -337,6 +339,7 @@ ends a type only before the name of one of the docket's parties.
 
 - `string $text`: The entry's docket text.
 - `list<array{role: string, name: string}> $parties`: From the sheet's head.
+- Returns `string`
 
 ### lexbunker_pacer_related()
 
@@ -372,6 +375,7 @@ docket stands on its own.
 - `string $type`: What the entry is, as lexbunker_pacer_entry_type() gives it.
 - `int[] $related`: The entries it relates to.
 - `array<int, array{motion: int}> $entries`: The entries before it, their motions set.
+- Returns `int`
 
 ### lexbunker_pacer_motion_relief()
 
@@ -385,6 +389,7 @@ to Dismiss" both come to "to dismiss". Empty when the type brings no
 motion, or brings one without saying what for ("Amended Motion").
 
 - `string $type`: What the entry is, as lexbunker_pacer_entry_type() gives it.
+- Returns `string`
 
 ### lexbunker_pacer_amends_motion()
 
@@ -398,4 +403,5 @@ that names no relief of its own ("Amended Motion") says only that a paper
 was filed again, and stays in the thread of the motion it amends.
 
 - `string $type`: What the entry is, as lexbunker_pacer_entry_type() gives it.
+- Returns `bool`
 

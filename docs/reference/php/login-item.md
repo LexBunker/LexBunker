@@ -161,6 +161,7 @@ its etc folder, outside the Cellar, and needs nothing of the kind.
 
 - `string $php`: PHP_BINARY.
 - `callable $real`: What gives a path's real path, or false: realpath(), or a test's own.
+- Returns `string`
 
 ### lexbunker_login_item_found()
 
@@ -200,6 +201,8 @@ function lexbunker_login_item_offered(): bool
 
 Whether the person signed in is offered the login item: an administrator, on a site where one can work.
 
+- Returns `bool`
+
 ### lexbunker_login_item_label()
 
 ```php
@@ -209,6 +212,7 @@ function lexbunker_login_item_label( int $port ): string
 The login item's label, which names it to macOS.
 
 - `int $port`: The server's port.
+- Returns `string`
 
 ### lexbunker_login_item_path()
 
@@ -219,6 +223,7 @@ function lexbunker_login_item_path( array $facts ): string
 Where the login item's file is.
 
 - `array $facts`: As lexbunker_login_item_found() gives them.
+- Returns `string`
 
 ### lexbunker_login_item_log()
 
@@ -229,6 +234,7 @@ function lexbunker_login_item_log( array $facts ): string
 Where what the server started at login writes goes.
 
 - `array $facts`: As lexbunker_login_item_found() gives them.
+- Returns `string`
 
 ### lexbunker_login_item_trim_log()
 
@@ -268,6 +274,7 @@ What the login item runs, as one line a person can read, or paste into
 Terminal: an argument with a space or a mark the shell reads is quoted.
 
 - `string[] $runs`: The arguments.
+- Returns `string`
 
 ### lexbunker_login_item_plist()
 
@@ -280,6 +287,7 @@ the same bytes for the same facts, so the file on disk can be compared
 with what would be written now.
 
 - `array $facts`: As lexbunker_login_item_found() gives them.
+- Returns `string`
 
 ### lexbunker_login_item_file_runs()
 
@@ -326,6 +334,7 @@ When this Mac last started, from `sysctl -n kern.boottime`, which prints
 `{ sec = 1767000000, usec = 0 } Sat Jan 2 …`; 0 when it does not say.
 
 - `string $said`: What sysctl printed.
+- Returns `int`
 
 ### lexbunker_login_item_run()
 
@@ -465,6 +474,8 @@ function lexbunker_route_login_item_status(): array
 ```
 
 Answers with the login item's status (lexbunker_login_item_status()).
+
+- Returns `array`
 
 ### lexbunker_route_login_item()
 

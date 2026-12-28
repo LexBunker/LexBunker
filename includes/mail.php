@@ -126,6 +126,8 @@ function lexbunker_mail_folder( bool $make = false ): string {
  * in import.php) or tells the case its court.
  *
  * @param string $path The file's path.
+ *
+ * @return bool
  */
 function lexbunker_is_mail_file( string $path ): bool {
 	$folder = lexbunker_mail_folder();
@@ -168,6 +170,8 @@ function lexbunker_mail_envelope( int $paper_id ): array {
  *
  * @param array  $mail    The message, as lexbunker_mail_envelope() gives it.
  * @param string $subject Its subject.
+ *
+ * @return string
  */
 function lexbunker_mail_cite( array $mail, string $subject ): string {
 	$who  = static fn ( ?array $one ): string => $one ? ( '' !== $one['name'] ? $one['name'] : $one['address'] ) : '';
@@ -187,6 +191,8 @@ function lexbunker_mail_cite( array $mail, string $subject ): string {
  * so a line of several people still reads as that many.
  *
  * @param array{name: string, address: string} $one The person.
+ *
+ * @return string
  */
 function lexbunker_mail_person( array $one ): string {
 	if ( '' === $one['name'] ) {
@@ -200,6 +206,8 @@ function lexbunker_mail_person( array $one ): string {
  *
  * @param int    $case_id The case.
  * @param string $key     The Message-ID, without its angle brackets.
+ *
+ * @return int
  */
 function lexbunker_mail_paper( int $case_id, string $key ): int {
 	$ids = get_posts(
@@ -556,6 +564,8 @@ function lexbunker_mail_keep_pdf( array $file, string $kept, string $short, int 
  * copy of (lexbunker_mail_repair()).
  *
  * @param string[] $names The names of those PDFs.
+ *
+ * @return WP_Error
  */
 function lexbunker_mail_unwritten( array $names ): WP_Error {
 	/* translators: %s: the names of the attached PDFs, separated by commas. */

@@ -69,6 +69,7 @@ is not "@mail.example.com".
 
 - `string $address`: The address, in small letters.
 - `string[] $who`: What was asked for, as lexbunker_mail_who() gives it.
+- Returns `bool`
 
 ### lexbunker_mail_by_address()
 
@@ -142,6 +143,7 @@ Message-ID: the same message has the same name each time the export is
 read, and in every file of it that holds a copy.
 
 - `string $key`: The Message-ID, without its angle brackets.
+- Returns `string`
 
 ### lexbunker_mailbox_mark()
 
@@ -155,6 +157,7 @@ downloaded is there, named and empty; a later export that carries it
 gives the message another mark (lexbunker_mailbox_to_complete()).
 
 - `array $read`: The message, as lexbunker_mime_read() gives it.
+- Returns `string`
 
 ### lexbunker_mailbox_find()
 

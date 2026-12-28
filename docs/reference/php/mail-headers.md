@@ -76,6 +76,7 @@ delivery failure, or a reply to a calendar invitation.
 - `array<string, string> $headers`: The message's headers, as lexbunker_mime_read() gives them.
 - `string $from`: The sender's address.
 - `string $subject`: The subject.
+- Returns `bool`
 
 ### lexbunker_mail_raw_is_automated()
 
@@ -86,6 +87,7 @@ function lexbunker_mail_raw_is_automated( string $raw ): bool
 Whether a machine sent a message, from the message as it was sent.
 
 - `string $raw`: The message.
+- Returns `bool`
 
 ### lexbunker_mail_header_facts()
 

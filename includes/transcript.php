@@ -75,6 +75,8 @@ const LEXBUNKER_MONTHS = array(
  * is then its second page, is known by its certificate or not at all.
  *
  * @param string[] $pages The words on each page, first page first; '' for a page nothing has read.
+ *
+ * @return bool
  */
 function lexbunker_is_transcript( array $pages ): bool {
 	$pages    = array_values( $pages );
@@ -106,6 +108,8 @@ function lexbunker_is_transcript( array $pages ): bool {
  * from their lines and out of their order.
  *
  * @param string $text The words on the page.
+ *
+ * @return int
  */
 function lexbunker_transcript_margin( string $text ): int {
 	$found = array();
@@ -123,6 +127,8 @@ function lexbunker_transcript_margin( string $text ): int {
  * they spell.
  *
  * @param string $text The words on the page.
+ *
+ * @return string
  */
 function lexbunker_unspaced( string $text ): string {
 	return (string) preg_replace_callback( '/(?<![A-Za-z])(?:[A-Za-z] )+[A-Za-z](?![A-Za-z])/', static fn ( array $m ): string => str_replace( ' ', '', $m[0] ), $text );
@@ -164,6 +170,8 @@ function lexbunker_transcript_cover( string $text ): array {
  * certificate of service, and is not one.
  *
  * @param string $text The words on the page.
+ *
+ * @return bool
  */
 function lexbunker_is_reporters_certificate( string $text ): bool {
 	return (bool) preg_match( '/\bcertif(?:y|ies|ied|icate|ication)\b.{0,300}?\b(?:true|accurate|correct)\b(?:(?!\bcopy\b).){0,120}?\b(?:transcript(?:ion)?|record\s+of\s+(?:the\s+)?proceedings|stenographic|minutes)\b/is', lexbunker_unspaced( $text ) );
@@ -181,6 +189,8 @@ function lexbunker_is_reporters_certificate( string $text ): bool {
  * the reporter signed, and is never read.
  *
  * @param string $cover The words on the transcript's first page.
+ *
+ * @return string
  */
 function lexbunker_transcript_hearing( string $cover ): string {
 	if ( ! lexbunker_transcript_cover( $cover )['bench'] ) {
@@ -201,6 +211,8 @@ function lexbunker_transcript_hearing( string $cover ): string {
  * one that is wrong for most of them.
  *
  * @param string[] $pages The words on each page, first page first.
+ *
+ * @return string
  */
 function lexbunker_transcript_hearing_of( array $pages ): string {
 	$pages = array_values( $pages );
@@ -230,6 +242,8 @@ function lexbunker_transcript_hearing_of( array $pages ): string {
  * gives no day.
  *
  * @param string $basename The file's name, without its folder.
+ *
+ * @return string
  */
 function lexbunker_named_day( string $basename ): string {
 	if ( null !== lexbunker_read_name( $basename ) ) {
@@ -258,6 +272,8 @@ function lexbunker_named_day( string $basename ): string {
  *
  * @param string[] $pages    The words on each page, first page first.
  * @param string   $basename The file's name, without its folder.
+ *
+ * @return string
  */
 function lexbunker_transcript_named_hearing( array $pages, string $basename ): string {
 	$pages = array_values( $pages );
@@ -374,6 +390,8 @@ function lexbunker_transcript_page( string $text ): ?array {
  * @param int $page  The page's own number.
  * @param int $first The first line cited.
  * @param int $last  The last line cited.
+ *
+ * @return string
  */
 function lexbunker_transcript_cite( int $page, int $first, int $last ): string {
 	return "Tr. {$page}:{$first}" . ( $last > $first ? "-{$last}" : '' );

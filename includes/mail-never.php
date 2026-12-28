@@ -133,6 +133,8 @@ function lexbunker_mail_named( string $raw ): array {
  *
  * @param string[] $addresses The addresses, in small letters.
  * @param string[] $refuse     The list, as lexbunker_mail_who() gives it.
+ *
+ * @return bool
  */
 function lexbunker_mail_refused( array $addresses, array $refuse ): bool {
 	if ( ! $refuse ) {

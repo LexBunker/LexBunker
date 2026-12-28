@@ -194,6 +194,7 @@ under it. A folder that cannot be opened says nothing of the files in it,
 so a file under one is not known to have left.
 
 - `string $path`: The file's path, as it was when the file was read.
+- Returns `bool`
 
 ### lexbunker_same_file()
 
@@ -209,6 +210,7 @@ is told by its mark alone, and what its file holds is kept from then on.
 - `int $paper_id`: The paper.
 - `string $path`: Its PDF's path.
 - `bool $same_mark`: Whether the file's size and time are as they were when it was read.
+- Returns `bool`
 
 ### lexbunker_file_hash()
 
@@ -220,6 +222,7 @@ What a file holds, as one short string that changes when any byte does;
 '' for a file that cannot be read.
 
 - `string $path`: The file's path.
+- Returns `string`
 
 ### lexbunker_file_title()
 
@@ -231,6 +234,7 @@ What a paper is called before the court's list names it: the type in its downloa
 
 - `string $path`: The PDF's path.
 - `string $defendant`: The defendant as the folder's names spell it (lexbunker_case_defendant()); '' when not known.
+- Returns `string`
 
 ### lexbunker_case_defendant()
 
@@ -244,6 +248,7 @@ read from them and kept with the case; without them it is what was kept.
 
 - `int $case_id`: The case.
 - `string[]|null $files`: The folder's PDFs as they now are, when the caller has them.
+- Returns `string`
 
 ### lexbunker_retitle_from_names()
 
@@ -320,6 +325,7 @@ spelling.
 
 - `string $one`: A folder's path.
 - `string $other`: Another path, or the same.
+- Returns `bool`
 
 ### lexbunker_spelled_path()
 
@@ -333,6 +339,7 @@ however it is typed and lists it one way; a part that is listed as typed,
 or not listed at all, stays as typed.
 
 - `string $path`: A folder's full path.
+- Returns `string`
 
 ### lexbunker_import_paper()
 

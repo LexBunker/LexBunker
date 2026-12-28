@@ -95,6 +95,8 @@ const LEXBUNKER_BREW_PHP = array( '/opt/homebrew/bin/php', '/opt/homebrew/opt/ph
  *
  * @param string   $php  PHP_BINARY.
  * @param callable $real What gives a path's real path, or false: realpath(), or a test's own.
+ *
+ * @return string
  */
 function lexbunker_login_item_stable_php( string $php, callable $real ): string {
 	$file = $real( $php );
@@ -177,7 +179,11 @@ function lexbunker_login_item_facts(): ?array {
 	return is_array( $facts ) ? $facts : null;
 }
 
-/** Whether the person signed in is offered the login item: an administrator, on a site where one can work. */
+/**
+ * Whether the person signed in is offered the login item: an administrator, on a site where one can work.
+ *
+ * @return bool
+ */
 function lexbunker_login_item_offered(): bool {
 	return current_user_can( 'manage_options' ) && null !== lexbunker_login_item_facts();
 }
@@ -186,6 +192,8 @@ function lexbunker_login_item_offered(): bool {
  * The login item's label, which names it to macOS.
  *
  * @param int $port The server's port.
+ *
+ * @return string
  */
 function lexbunker_login_item_label( int $port ): string {
 	return LEXBUNKER_LOGIN_LABEL . $port;
@@ -195,6 +203,8 @@ function lexbunker_login_item_label( int $port ): string {
  * Where the login item's file is.
  *
  * @param array $facts As lexbunker_login_item_found() gives them.
+ *
+ * @return string
  */
 function lexbunker_login_item_path( array $facts ): string {
 	return $facts['agents'] . '/' . lexbunker_login_item_label( $facts['port'] ) . '.plist';
@@ -204,6 +214,8 @@ function lexbunker_login_item_path( array $facts ): string {
  * Where what the server started at login writes goes.
  *
  * @param array $facts As lexbunker_login_item_found() gives them.
+ *
+ * @return string
  */
 function lexbunker_login_item_log( array $facts ): string {
 	return $facts['logs'] . '/site-' . $facts['port'] . '.log';
@@ -262,6 +274,8 @@ function lexbunker_login_item_runs( array $facts ): array {
  * Terminal: an argument with a space or a mark the shell reads is quoted.
  *
  * @param string[] $runs The arguments.
+ *
+ * @return string
  */
 function lexbunker_login_item_command( array $runs ): string {
 	return implode( ' ', array_map( static fn ( string $one ): string => preg_match( '#^[A-Za-z0-9_./:\[\]=@%+-]+$#', $one ) ? $one : "'" . str_replace( "'", "'\\''", $one ) . "'", $runs ) );
@@ -273,6 +287,8 @@ function lexbunker_login_item_command( array $runs ): string {
  * with what would be written now.
  *
  * @param array $facts As lexbunker_login_item_found() gives them.
+ *
+ * @return string
  */
 function lexbunker_login_item_plist( array $facts ): string {
 	$text   = static fn ( string $value ): string => '<string>' . htmlspecialchars( $value, ENT_XML1 | ENT_QUOTES, 'UTF-8' ) . '</string>';
@@ -361,6 +377,8 @@ function lexbunker_login_item_state( array $told ): array {
  * `{ sec = 1767000000, usec = 0 } Sat Jan 2 …`; 0 when it does not say.
  *
  * @param string $said What sysctl printed.
+ *
+ * @return int
  */
 function lexbunker_login_item_booted( string $said ): int {
 	return preg_match( '/\bsec = (\d+)/', $said, $found ) ? (int) $found[1] : 0;
@@ -631,7 +649,11 @@ function lexbunker_register_login_item_routes(): void {
 	);
 }
 
-/** Answers with the login item's status (lexbunker_login_item_status()). */
+/**
+ * Answers with the login item's status (lexbunker_login_item_status()).
+ *
+ * @return array
+ */
 function lexbunker_route_login_item_status(): array {
 	return lexbunker_login_item_status( lexbunker_login_item_facts() );
 }

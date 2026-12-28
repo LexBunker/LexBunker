@@ -40,7 +40,11 @@ add_action( 'init', 'lexbunker_reads_maybe_install' );
 add_action( 'rest_api_init', 'lexbunker_register_reads_routes' );
 add_filter( 'mcp_adapter_tool_call_result', 'lexbunker_record_read', 10, 5 );
 
-/** The name of the reads table on this site. */
+/**
+ * The name of the reads table on this site.
+ *
+ * @return string
+ */
 function lexbunker_reads_table(): string {
 	global $wpdb;
 	return $wpdb->prefix . 'lexbunker_reads';
@@ -144,6 +148,8 @@ function lexbunker_register_reads_routes(): void {
  * are; and `rows`, the newest of them, as many as were asked for.
  *
  * @param WP_REST_Request $request The request.
+ *
+ * @return array
  */
 function lexbunker_route_reads( WP_REST_Request $request ): array {
 	$rows = (int) $request['rows'];
@@ -156,7 +162,11 @@ function lexbunker_route_reads( WP_REST_Request $request ): array {
 	);
 }
 
-/** Clears the lines, and says how many there were. */
+/**
+ * Clears the lines, and says how many there were.
+ *
+ * @return array
+ */
 function lexbunker_route_clear_reads(): array {
 	return array( 'cleared' => lexbunker_clear_reads() );
 }
@@ -191,7 +201,11 @@ function lexbunker_reads( int $limit = LEXBUNKER_READS_KEPT, int $case_id = 0 ):
 	);
 }
 
-/** How many lines are kept. */
+/**
+ * How many lines are kept.
+ *
+ * @return int
+ */
 function lexbunker_reads_count(): int {
 	global $wpdb;
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the reads table is the plugin's own, and its count changes with every answer an agent is given.
@@ -254,6 +268,8 @@ function lexbunker_keep_read( array $read, ?int $at = null ): int {
  * A search or a citation cut to what a line keeps, with its spaces evened.
  *
  * @param string $text The words.
+ *
+ * @return string
  */
 function lexbunker_read_words( string $text ): string {
 	$text = trim( (string) preg_replace( '/\s+/u', ' ', $text ) );

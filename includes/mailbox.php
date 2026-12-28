@@ -61,6 +61,8 @@ function lexbunker_mail_who( string $said ) {
  *
  * @param string   $address The address, in small letters.
  * @param string[] $who     What was asked for, as lexbunker_mail_who() gives it.
+ *
+ * @return bool
  */
 function lexbunker_mail_is( string $address, array $who ): bool {
 	foreach ( $who as $one ) {
@@ -240,6 +242,8 @@ function lexbunker_mailbox_envelope( string $raw, int $stamp ): ?array {
  * read, and in every file of it that holds a copy.
  *
  * @param string $key The Message-ID, without its angle brackets.
+ *
+ * @return string
  */
 function lexbunker_mailbox_id( string $key ): string {
 	return substr( sha1( $key ), 0, LEXBUNKER_MAILBOX_ID_LENGTH );
@@ -252,6 +256,8 @@ function lexbunker_mailbox_id( string $key ): string {
  * gives the message another mark (lexbunker_mailbox_to_complete()).
  *
  * @param array $read The message, as lexbunker_mime_read() gives it.
+ *
+ * @return string
  */
 function lexbunker_mailbox_mark( array $read ): string {
 	return sha1( (string) wp_json_encode( array_map( static fn ( array $part ): array => array( $part['name'], strlen( $part['bytes'] ) ), $read['attachments'] ) ) );

@@ -74,7 +74,11 @@ function lexbunker_mail_store() {
 	return is_readable( $folder . '/' . LEXBUNKER_MAIL_INDEX ) ? rtrim( $folder, '/' ) : lexbunker_mail_shut();
 }
 
-/** What is said when macOS will not let this program read Mail's folder, with what to do about it. */
+/**
+ * What is said when macOS will not let this program read Mail's folder, with what to do about it.
+ *
+ * @return WP_Error
+ */
 function lexbunker_mail_shut(): WP_Error {
 	return new WP_Error(
 		'lexbunker_mail_shut',
@@ -122,6 +126,8 @@ function lexbunker_mail_index() {
  * The clock mail is dated by: this site's own when a timezone has been set
  * for it, and otherwise this computer's, which is the one Mail shows a
  * message's day by.
+ *
+ * @return DateTimeZone
  */
 function lexbunker_mail_zone(): DateTimeZone {
 	$zone = (string) get_option( 'timezone_string' );

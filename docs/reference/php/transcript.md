@@ -96,6 +96,7 @@ by its certificate. A transcript filed behind a slip sheet, whose cover
 is then its second page, is known by its certificate or not at all.
 
 - `string[] $pages`: The words on each page, first page first; '' for a page nothing has read.
+- Returns `bool`
 
 ### lexbunker_transcript_margin()
 
@@ -109,6 +110,7 @@ they fall, since text read without its layout gives the numbers apart
 from their lines and out of their order.
 
 - `string $text`: The words on the page.
+- Returns `int`
 
 ### lexbunker_unspaced()
 
@@ -121,6 +123,7 @@ A page's text with its letter-spaced headings closed up: a reporter sets
 they spell.
 
 - `string $text`: The words on the page.
+- Returns `string`
 
 ### lexbunker_transcript_cover()
 
@@ -157,6 +160,7 @@ copy", of a transcript or of anything else, is a lawyer's sentence or a
 certificate of service, and is not one.
 
 - `string $text`: The words on the page.
+- Returns `bool`
 
 ### lexbunker_transcript_hearing()
 
@@ -175,6 +179,7 @@ transcript was filed. The certificate's day, on the last page, is the day
 the reporter signed, and is never read.
 
 - `string $cover`: The words on the transcript's first page.
+- Returns `string`
 
 ### lexbunker_transcript_hearing_of()
 
@@ -192,6 +197,7 @@ the day of what the rest of its pages record. No day is given rather than
 one that is wrong for most of them.
 
 - `string[] $pages`: The words on each page, first page first.
+- Returns `string`
 
 ### lexbunker_named_day()
 
@@ -208,6 +214,7 @@ system gave a download (lexbunker_read_name()) is read for its number, and
 gives no day.
 
 - `string $basename`: The file's name, without its folder.
+- Returns `string`
 
 ### lexbunker_transcript_named_hearing()
 
@@ -224,6 +231,7 @@ has said what it can, and the name is not asked over it. '' otherwise.
 
 - `string[] $pages`: The words on each page, first page first.
 - `string $basename`: The file's name, without its folder.
+- Returns `string`
 
 ### lexbunker_written_days()
 
@@ -283,4 +291,5 @@ it, which is seldom the page's place in the PDF.
 - `int $page`: The page's own number.
 - `int $first`: The first line cited.
 - `int $last`: The last line cited.
+- Returns `string`
 

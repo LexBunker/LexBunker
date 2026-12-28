@@ -149,6 +149,7 @@ the paper itself.
 
 - `array $case`: The case, as lexbunker_case_row() gives it.
 - `array $entry`: The number, as lexbunker_order_entries() gives it.
+- Returns `array`
 
 ### lexbunker_orders_looked_in()
 

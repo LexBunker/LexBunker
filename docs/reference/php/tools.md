@@ -95,6 +95,8 @@ function lexbunker_can_read(): bool
 
 Who may read a case: someone signed in who can edit posts, or the command line.
 
+- Returns `bool`
+
 ### lexbunker_can_write()
 
 ```php
@@ -106,6 +108,8 @@ read in their browser, correcting it or putting it back: someone signed in
 who can edit what others wrote, since a paper belongs to the site and not
 to whoever is reading it. The command line does not come through here; it
 calls the functions the routes call.
+
+- Returns `bool`
 
 ### lexbunker_tool_names()
 
@@ -247,6 +251,7 @@ Which of LEXBUNKER_SEARCH_KINDS a paper is: `mail` for a message,
 case's folder.
 
 - `array $paper`: The paper, as lexbunker_paper_row() gives it.
+- Returns `string`
 
 ### lexbunker_search_scope()
 
@@ -328,6 +333,7 @@ on each page and say nothing about what was found.
 
 - `string $body`: The page's words.
 - `string $word`: The word to show the page around.
+- Returns `string`
 
 ### lexbunker_tool_document()
 
@@ -477,6 +483,7 @@ its citation names none.
 - `array $case`: The case, as lexbunker_case_row() gives it.
 - `array $paper`: The paper, as lexbunker_paper_row() gives it.
 - `int $page`: A page to pin the citation to; 0 for the paper as a whole.
+- Returns `string`
 
 ### lexbunker_tool_mail()
 

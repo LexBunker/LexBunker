@@ -70,6 +70,7 @@ so a message without a Message-ID is known to be held as surely as one with.
 
 - `string $raw`: The message as it was sent.
 - `string $known`: The Message-ID a mail program's index gave it, when it gave one.
+- Returns `string`
 
 ### lexbunker_mime_split()
 
@@ -153,6 +154,7 @@ or quoted-printable undone, anything else as it is.
 
 - `string $body`: The body as sent.
 - `string $encoding`: What its Content-Transfer-Encoding says, in small letters.
+- Returns `string`
 
 ### lexbunker_mime_utf8()
 
@@ -167,6 +169,7 @@ is left that is not UTF-8.
 
 - `string $bytes`: The bytes.
 - `string $charset`: The alphabet they are said to be in.
+- Returns `string`
 
 ### lexbunker_mime_words()
 
@@ -180,6 +183,7 @@ space between two encoded words that follow each other is only how a long
 word was cut, and goes.
 
 - `string $value`: The header's value as written.
+- Returns `string`
 
 ### lexbunker_mime_people()
 
@@ -204,6 +208,7 @@ function lexbunker_mime_moment( string $header ): ?DateTimeImmutable
 The moment a Date header gives, or null when it gives none that can be read.
 
 - `string $header`: The header as written: "Mon, 10 Mar 2031 14:32:05 -0400 (EDT)".
+- Returns `?DateTimeImmutable`
 
 ### lexbunker_html_text()
 
@@ -216,6 +221,7 @@ what it writes as entities becomes the characters. Nothing is summarised
 or put in another order.
 
 - `string $html`: The HTML.
+- Returns `string`
 
 ### lexbunker_mime_tidy()
 
@@ -228,4 +234,5 @@ the ends of lines, and never more than one empty line together. The words
 and their order stay the sender's.
 
 - `string $text`: The words.
+- Returns `string`
 

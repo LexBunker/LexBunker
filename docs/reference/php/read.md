@@ -280,6 +280,7 @@ is not asked.
 
 - `string $path`: The PDF's path.
 - `int $page`: The page's number, the first being 1.
+- Returns `string`
 
 ### lexbunker_letters()
 
@@ -292,6 +293,7 @@ control numbers behind, and a ruled page its line numbers, and neither is
 a word of the page.
 
 - `string $text`: The text.
+- Returns `int`
 
 ### lexbunker_is_thin()
 
@@ -305,6 +307,7 @@ stamp the court's system printed on a scan and next to nothing else
 its word here; lexbunker_page_is_scan() adds the picture to the question.
 
 - `string $layer`: The words of the page's text layer.
+- Returns `bool`
 
 ### lexbunker_page_is_scan()
 
@@ -323,6 +326,7 @@ only the thin layer says.
 - `string $path`: The PDF's path.
 - `int $page`: The page's number, the first being 1.
 - `string $layer`: The words of the page's text layer.
+- Returns `bool`
 
 ### lexbunker_ocr_beyond()
 
@@ -337,6 +341,7 @@ here and there, and those lines are the layer's, which has them exactly.
 
 - `string $layer`: The words of the page's text layer.
 - `string $words`: The words OCR read on the page.
+- Returns `string`
 
 ### lexbunker_ocr_over()
 
@@ -368,6 +373,7 @@ however short, and OCR has nothing to find on it.
 
 - `string $path`: The PDF's path.
 - `int $page`: The page's number, the first being 1.
+- Returns `?bool`
 
 ### lexbunker_page_picture_cover()
 
@@ -382,6 +388,7 @@ program or they could not read the file or the page.
 
 - `string $path`: The PDF's path.
 - `int $page`: The page's number, the first being 1.
+- Returns `?float`
 
 ### lexbunker_program()
 
@@ -392,6 +399,7 @@ function lexbunker_program( string $name ): string
 The full path of a program on this host, or '' when it is absent or PHP may not run programs.
 
 - `string $name`: The program's name, such as `pdftotext`.
+- Returns `string`
 
 ### lexbunker_is_pdf()
 
@@ -403,6 +411,7 @@ Whether a file is a PDF by what it holds, not by its name: a download that
 failed is often a web page saved under the PDF's name.
 
 - `string $path`: The file's path.
+- Returns `bool`
 
 ### lexbunker_read_name()
 
@@ -437,6 +446,7 @@ it is, so it is asked only after the names the courts' systems give and
 the stamp on the page.
 
 - `string $basename`: The file's name, without its folder.
+- Returns `int|string|null`
 
 ### lexbunker_number()
 
@@ -450,6 +460,7 @@ the court writes them: "5-1".
 
 - `int|string $entry`: The entry's number.
 - `int|string $attachment`: The attachment's number within its entry; '' or 0 for the entry's own document.
+- Returns `int|string`
 
 ### lexbunker_number_from()
 
@@ -462,6 +473,7 @@ form the record keeps (lexbunker_number()); null for anything that is not
 a document number.
 
 - `mixed $written`: The number: 5, "5" or "5-1".
+- Returns `int|string|null`
 
 ### lexbunker_number_parts()
 
@@ -492,6 +504,7 @@ ends where the capitals of the type begin, which each name says by itself,
 so a folder with any such name answers ''.
 
 - `string[] $basenames`: The folder's file names, without their folders.
+- Returns `string`
 
 ### lexbunker_read_stamp()
 
@@ -525,6 +538,7 @@ function lexbunker_iso_date( string $written ): string
 A date as a court stamp writes it (mm/dd/yyyy, or mm/dd/yy on a federal header) as yyyy-mm-dd; '' when it is not a real day.
 
 - `string $written`: The date as the stamp writes it.
+- Returns `string`
 
 ### lexbunker_without_stamps()
 
@@ -537,6 +551,7 @@ filing stamp and document line, or the CM/ECF header, in either of the
 shapes lexbunker_read_stamp() reads, and its page count.
 
 - `string $text`: The page's words.
+- Returns `string`
 
 ### lexbunker_stamp_lines()
 
@@ -549,6 +564,7 @@ The lines of a page's words that the court's system printed there
 its text layer when it is read again.
 
 - `string $text`: The page's words.
+- Returns `string`
 
 ### lexbunker_is_order()
 
@@ -562,4 +578,5 @@ includes/kind.php). An order to show cause is a party's motion, and a
 proposed order is a party's draft, so neither counts.
 
 - `string $title`: The paper's title.
+- Returns `bool`
 

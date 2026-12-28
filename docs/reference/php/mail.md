@@ -154,6 +154,7 @@ anything, so nothing on it numbers or dates a paper (lexbunker_paper_marks()
 in import.php) or tells the case its court.
 
 - `string $path`: The file's path.
+- Returns `bool`
 
 ### lexbunker_mail_envelope()
 
@@ -180,6 +181,7 @@ citation does not say "re: Re:".
 
 - `array $mail`: The message, as lexbunker_mail_envelope() gives it.
 - `string $subject`: Its subject.
+- Returns `string`
 
 ### lexbunker_mail_person()
 
@@ -192,6 +194,7 @@ address alone. A name with a comma in it is put in quotes, as mail does,
 so a line of several people still reads as that many.
 
 - `array{name: string, address: string} $one`: The person.
+- Returns `string`
 
 ### lexbunker_mail_paper()
 
@@ -203,6 +206,7 @@ The message in a case that carries a Message-ID, or 0.
 
 - `int $case_id`: The case.
 - `string $key`: The Message-ID, without its angle brackets.
+- Returns `int`
 
 ### lexbunker_mail_keys()
 
@@ -381,6 +385,7 @@ The error for a message some of whose PDFs the site could not write its
 copy of (lexbunker_mail_repair()).
 
 - `string[] $names`: The names of those PDFs.
+- Returns `WP_Error`
 
 ### lexbunker_keep_message()
 

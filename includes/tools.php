@@ -55,7 +55,11 @@ function lexbunker_load_mcp_adapter(): void {
 	}
 }
 
-/** Who may read a case: someone signed in who can edit posts, or the command line. */
+/**
+ * Who may read a case: someone signed in who can edit posts, or the command line.
+ *
+ * @return bool
+ */
 function lexbunker_can_read(): bool {
 	return ( defined( 'WP_CLI' ) && WP_CLI ) || current_user_can( 'edit_posts' );
 }
@@ -66,6 +70,8 @@ function lexbunker_can_read(): bool {
  * who can edit what others wrote, since a paper belongs to the site and not
  * to whoever is reading it. The command line does not come through here; it
  * calls the functions the routes call.
+ *
+ * @return bool
  */
 function lexbunker_can_write(): bool {
 	return current_user_can( 'edit_others_posts' );
@@ -494,6 +500,8 @@ function lexbunker_tool_paper( array $case, $input ) {
  * case's folder.
  *
  * @param array $paper The paper, as lexbunker_paper_row() gives it.
+ *
+ * @return string
  */
 function lexbunker_tool_kind( array $paper ): string {
 	if ( $paper['mail'] ) {
@@ -696,6 +704,8 @@ function lexbunker_tool_search( $input ) {
  *
  * @param string $body The page's words.
  * @param string $word The word to show the page around.
+ *
+ * @return string
  */
 function lexbunker_passage( string $body, string $word ): string {
 	$body  = lexbunker_without_stamps( $body );
@@ -1025,6 +1035,8 @@ function lexbunker_tool_row( array $case, array $paper ): array {
  * @param array $case  The case, as lexbunker_case_row() gives it.
  * @param array $paper The paper, as lexbunker_paper_row() gives it.
  * @param int   $page  A page to pin the citation to; 0 for the paper as a whole.
+ *
+ * @return string
  */
 function lexbunker_tool_cite_of( array $case, array $paper, int $page = 0 ): string {
 	if ( $paper['mail'] ) {

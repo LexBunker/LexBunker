@@ -52,6 +52,8 @@ function lexbunker_ocr_vendor_url(): string
 
 Where the browser loads the OCR engine from: this plugin's own folder. '' when the engine was not shipped with it.
 
+- Returns `string`
+
 ### lexbunker_register_ocr_routes()
 
 ```php
@@ -122,6 +124,7 @@ corrected, or was shown and found no more on (settled) is not one.
 - `int $page`: The page's number, the first being 1.
 - `string $source`: How the page is kept (LEXBUNKER_READ_\*).
 - `string $body`: The page's words.
+- Returns `bool`
 
 ### lexbunker_paper_pages_to_read()
 
@@ -200,4 +203,5 @@ function lexbunker_plain_text( string $text ): string
 Text as a page's words are kept: valid UTF-8, lines ending in a newline, no control characters.
 
 - `string $text`: The text as it arrived.
+- Returns `string`
 

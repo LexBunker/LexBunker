@@ -76,6 +76,7 @@ judge between them. Either way the table's head, "Doc#", follows close
 behind, which a paper that only mentions the list does not have.
 
 - `string $text`: The words on the PDF's first page.
+- Returns `bool`
 
 ### lexbunker_read_nyscef_list()
 
@@ -142,6 +143,7 @@ Order Motion #3", as a clerk describes an order filed under no motion. 0
 when the note names no motion, or more than one.
 
 - `string $note`: The note printed under an entry's type.
+- Returns `int`
 
 ### lexbunker_nyscef_filer_piece()
 
@@ -160,6 +162,7 @@ that cell is the second half of a wrapped status.
 
 - `string $line`: One line of the list.
 - `int $col`: Where the "Filed By" column starts, in characters; 0 when the text has no columns.
+- Returns `string`
 
 ### lexbunker_nyscef_type()
 
@@ -172,6 +175,7 @@ motion number, the status and date printed on the same line, and
 correction marks come off.
 
 - `string $title`: An entry's lines joined into one.
+- Returns `string`
 
 ### lexbunker_nyscef_filer()
 
@@ -186,4 +190,5 @@ it is the court's own paper (an order sent back for a corrected caption).
 - `string $filer`: The filer as the list printed it.
 - `string $status`: The entry's status when it is "Returned For Correction"; '' otherwise.
 - `string $title`: An entry's lines joined into one.
+- Returns `string`
 

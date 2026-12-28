@@ -41,6 +41,8 @@ function lexbunker_connect(): array {
  * The name this site goes by in an agent's settings: "lexbunker" and the
  * site's address in letters, digits and dashes, so two sites' entries sit
  * side by side instead of one replacing the other.
+ *
+ * @return string
  */
 function lexbunker_connect_server_name(): string {
 	$home = wp_parse_url( home_url() );
@@ -57,6 +59,8 @@ function lexbunker_connect_server_name(): string {
  * altogether or for one user.
  *
  * @param WP_User|null $user The person signed in. With nobody named, only the site is asked.
+ *
+ * @return string
  */
 function lexbunker_connect_blocked( ?WP_User $user = null ): string {
 	if ( ! is_ssl() && 'local' !== wp_get_environment_type() ) {

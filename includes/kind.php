@@ -130,6 +130,8 @@ function lexbunker_kind_labels(): array {
  * "ORDER PROPOSED" all read "ORDER PROPOSED".
  *
  * @param string $type The type, as the court's list or the download's name gives it.
+ *
+ * @return string
  */
 function lexbunker_type_plain( string $type ): string {
 	return trim( (string) preg_replace( LEXBUNKER_TYPE_NOT_WORDS, ' ', strtoupper( $type ) ) );
@@ -142,6 +144,8 @@ function lexbunker_type_plain( string $type ): string {
  *
  * @param string   $title The type, as the court's list or the download's name gives it.
  * @param string[] $types The types.
+ *
+ * @return bool
  */
 function lexbunker_type_begins( string $title, array $types ): bool {
 	$title = lexbunker_type_plain( $title ) . ' ';
@@ -183,6 +187,8 @@ function lexbunker_type_begun( string $type ): array {
  * papers come under far fewer types than there are papers.
  *
  * @param string $type The type, as the court's list or the download's name gives it.
+ *
+ * @return string
  */
 function lexbunker_type_kind( string $type ): string {
 	static $known = array();
@@ -211,6 +217,8 @@ function lexbunker_type_kind( string $type ): string {
  *
  * @param string $kind  The kind the type begins as.
  * @param string $begun The table's type, as lexbunker_type_begun() gives it.
+ *
+ * @return bool
  */
 function lexbunker_type_could_go_on( string $kind, string $begun ): bool {
 	if ( ! empty( LEXBUNKER_KINDS[ $kind ]['marks'] ) ) {
@@ -249,6 +257,8 @@ function lexbunker_type_could_go_on( string $kind, string $begun ): bool {
  *
  * @param string $title  The type as the name gives it, underscores read as spaces.
  * @param int    $length How many characters the type has in the name itself.
+ *
+ * @return string
  */
 function lexbunker_name_kind( string $title, int $length ): string {
 	$plain  = lexbunker_type_plain( $title );
@@ -369,7 +379,11 @@ function lexbunker_of_kinds( array $papers, array $kinds ): array {
 	return $kinds ? array_filter( $papers, static fn ( array $paper ): bool => in_array( $paper['paper_kind'], $kinds, true ) ) : $papers;
 }
 
-/** What a tool's `paper_kind` filter says of itself, the kinds listed. */
+/**
+ * What a tool's `paper_kind` filter says of itself, the kinds listed.
+ *
+ * @return string
+ */
 function lexbunker_kind_filter_says(): string {
 	return 'Only papers of this kind: one or more of `' . implode( '`, `', array_keys( LEXBUNKER_KINDS ) ) . '`, with commas between them. A kind is read from the document type the court\'s Document List gives the paper, or, for a number the list has no entry for, from the name of the court\'s download; a `transcript` is also told by its pages; and a person at the screen can say what a paper is, which outranks the rest. No paper\'s words are read to decide one except a transcript\'s. A paper whose type is none of these has no kind, which is not a mistake, and is left out, as is every mail message. In a federal case only a transcript, or a paper a person set, has a kind. A paper that has a kind says so in `paper_kind`, with `kind_source`: `person`, `list`, `name` or `pages`.';
 }

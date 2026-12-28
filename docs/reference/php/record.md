@@ -154,6 +154,8 @@ function lexbunker_pages_table(): string
 
 The name of the table that holds the words on each page, with this site's prefix.
 
+- Returns `string`
+
 ### lexbunker_pages_columns()
 
 ```php
@@ -195,6 +197,8 @@ version's shape, so the column is there, and PHP can fold a letter's case
 (the mbstring extension itself; a stand-in for it has no simple folding).
 Where it is false a search looks through the pages as they are.
 
+- Returns `bool`
+
 ### lexbunker_fold()
 
 ```php
@@ -211,6 +215,7 @@ figures that the page's pattern (lexbunker_search_pattern()) can find is
 in what this gives.
 
 - `string $body`: The page's words.
+- Returns `string`
 
 ### lexbunker_fold_asks()
 
@@ -453,6 +458,7 @@ function lexbunker_paper_court( int $paper_id ): string
 The court of the case a paper is in: 'nyscef', 'pacer', or '' when neither its folder's names nor a header on its papers said.
 
 - `int $paper_id`: The paper.
+- Returns `string`
 
 ### lexbunker_tally_paper()
 
@@ -479,6 +485,7 @@ when any page is unread, else `edited` when a person corrected one, else
 `ocr` when OCR read one, else `text`, the court's own text throughout.
 
 - `array $paper`: The paper, as lexbunker_paper_row() gives it.
+- Returns `string`
 
 ### lexbunker_paper_by_number()
 
@@ -553,6 +560,7 @@ How the court cites a paper: "NYSCEF Doc. No. 5" in New York, "ECF No. 5" in fed
 - `string $court`: The court of the paper's case: 'pacer' for a federal one, anything else for New York.
 - `int|string $number`: The paper's document number, as lexbunker_number() gives it.
 - `int $page`: A page to pin the citation to; 0 for the paper as a whole.
+- Returns `string`
 
 ### lexbunker_forget_case()
 

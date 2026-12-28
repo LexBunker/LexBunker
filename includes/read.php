@@ -217,6 +217,8 @@ function lexbunker_ocr_lacks(): array {
  *
  * @param string $path The PDF's path.
  * @param int    $page The page's number, the first being 1.
+ *
+ * @return string
  */
 function lexbunker_ocr_page( string $path, int $page ): string {
 	$pdftoppm  = lexbunker_program( 'pdftoppm' );
@@ -274,6 +276,8 @@ const LEXBUNKER_OCR_SAME_LINE = 0.7;
  * a word of the page.
  *
  * @param string $text The text.
+ *
+ * @return int
  */
 function lexbunker_letters( string $text ): int {
 	return (int) preg_match_all( '/\p{L}/u', $text );
@@ -286,6 +290,8 @@ function lexbunker_letters( string $text ): int {
  * its word here; lexbunker_page_is_scan() adds the picture to the question.
  *
  * @param string $layer The words of the page's text layer.
+ *
+ * @return bool
  */
 function lexbunker_is_thin( string $layer ): bool {
 	$layer = trim( $layer );
@@ -308,6 +314,8 @@ function lexbunker_is_thin( string $layer ): bool {
  * @param string $path  The PDF's path.
  * @param int    $page  The page's number, the first being 1.
  * @param string $layer The words of the page's text layer.
+ *
+ * @return bool
  */
 function lexbunker_page_is_scan( string $path, int $page, string $layer ): bool {
 	if ( lexbunker_is_thin( $layer ) ) {
@@ -328,6 +336,8 @@ function lexbunker_page_is_scan( string $path, int $page, string $layer ): bool 
  *
  * @param string $layer The words of the page's text layer.
  * @param string $words The words OCR read on the page.
+ *
+ * @return string
  */
 function lexbunker_ocr_beyond( string $layer, string $words ): string {
 	// A byte that is not UTF-8 makes the split fail, and the page would be compared on no words at all: it is replaced by a mark that is not a word, so what is kept is valid too.
@@ -379,6 +389,8 @@ function lexbunker_ocr_over( string $layer, string $words ): array {
  *
  * @param string $path The PDF's path.
  * @param int    $page The page's number, the first being 1.
+ *
+ * @return ?bool
  */
 function lexbunker_page_has_picture( string $path, int $page ): ?bool {
 	$pdfimages = lexbunker_program( 'pdfimages' );
@@ -400,6 +412,8 @@ function lexbunker_page_has_picture( string $path, int $page ): ?bool {
  *
  * @param string $path The PDF's path.
  * @param int    $page The page's number, the first being 1.
+ *
+ * @return ?float
  */
 function lexbunker_page_picture_cover( string $path, int $page ): ?float {
 	$pdfimages = lexbunker_program( 'pdfimages' );
@@ -435,6 +449,8 @@ function lexbunker_page_picture_cover( string $path, int $page ): ?float {
  * The full path of a program on this host, or '' when it is absent or PHP may not run programs.
  *
  * @param string $name The program's name, such as `pdftotext`.
+ *
+ * @return string
  */
 function lexbunker_program( string $name ): string {
 	static $found = array();
@@ -473,6 +489,8 @@ const LEXBUNKER_PDF_HEADER_REACH = 1024;
  * failed is often a web page saved under the PDF's name.
  *
  * @param string $path The file's path.
+ *
+ * @return bool
  */
 function lexbunker_is_pdf( string $path ): bool {
 	$start = is_readable( $path ) ? file_get_contents( $path, false, null, 0, LEXBUNKER_PDF_HEADER_REACH ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file's first bytes; nothing is fetched.
@@ -555,6 +573,8 @@ const LEXBUNKER_NUMBER_NAME = '/^Doc\.?[ _]+(\d{1,5})(?:-(\d{1,3}))?\.pdf$/i';
  * the stamp on the page.
  *
  * @param string $basename The file's name, without its folder.
+ *
+ * @return int|string|null
  */
 function lexbunker_named_number( string $basename ): int|string|null {
 	return preg_match( LEXBUNKER_NUMBER_NAME, $basename, $m ) ? lexbunker_number( $m[1], $m[2] ?? '' ) : null;
@@ -567,6 +587,8 @@ function lexbunker_named_number( string $basename ): int|string|null {
  *
  * @param int|string $entry      The entry's number.
  * @param int|string $attachment The attachment's number within its entry; '' or 0 for the entry's own document.
+ *
+ * @return int|string
  */
 function lexbunker_number( int|string $entry, int|string $attachment = '' ): int|string {
 	return (int) $attachment > 0 ? (int) $entry . '-' . (int) $attachment : (int) $entry;
@@ -578,6 +600,8 @@ function lexbunker_number( int|string $entry, int|string $attachment = '' ): int
  * a document number.
  *
  * @param mixed $written The number: 5, "5" or "5-1".
+ *
+ * @return int|string|null
  */
 function lexbunker_number_from( mixed $written ): int|string|null {
 	if ( ( ! is_int( $written ) && ! is_string( $written ) ) || ! preg_match( '/^\s*(\d+)(?:-(\d+))?\s*$/', (string) $written, $m ) || (int) $m[1] < 1 ) {
@@ -610,6 +634,8 @@ function lexbunker_number_parts( int|string $number ): array {
  * so a folder with any such name answers ''.
  *
  * @param string[] $basenames The folder's file names, without their folders.
+ *
+ * @return string
  */
 function lexbunker_shared_defendant( array $basenames ): string {
 	$slugs = array();
@@ -700,6 +726,8 @@ function lexbunker_read_stamp( string $text ): array {
  * A date as a court stamp writes it (mm/dd/yyyy, or mm/dd/yy on a federal header) as yyyy-mm-dd; '' when it is not a real day.
  *
  * @param string $written The date as the stamp writes it.
+ *
+ * @return string
  */
 function lexbunker_iso_date( string $written ): string {
 	if ( ! preg_match( '/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/', trim( $written ), $m ) ) {
@@ -715,6 +743,8 @@ function lexbunker_iso_date( string $written ): string {
  * shapes lexbunker_read_stamp() reads, and its page count.
  *
  * @param string $text The page's words.
+ *
+ * @return string
  */
 function lexbunker_without_stamps( string $text ): string {
 	$stamps = array(
@@ -736,6 +766,8 @@ function lexbunker_without_stamps( string $text ): string {
  * its text layer when it is read again.
  *
  * @param string $text The page's words.
+ *
+ * @return string
  */
 function lexbunker_stamp_lines( string $text ): string {
 	$lines = array_filter(
@@ -752,6 +784,8 @@ function lexbunker_stamp_lines( string $text ): string {
  * proposed order is a party's draft, so neither counts.
  *
  * @param string $title The paper's title.
+ *
+ * @return bool
  */
 function lexbunker_is_order( string $title ): bool {
 	return 'order' === lexbunker_type_kind( $title );

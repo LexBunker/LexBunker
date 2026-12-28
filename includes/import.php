@@ -410,6 +410,8 @@ function lexbunker_mark_gone( int $case_id, array $files ): array {
  * so a file under one is not known to have left.
  *
  * @param string $path The file's path, as it was when the file was read.
+ *
+ * @return bool
  */
 function lexbunker_file_left( string $path ): bool {
 	if ( file_exists( $path ) ) {
@@ -431,6 +433,8 @@ function lexbunker_file_left( string $path ): bool {
  * @param int    $paper_id  The paper.
  * @param string $path      Its PDF's path.
  * @param bool   $same_mark Whether the file's size and time are as they were when it was read.
+ *
+ * @return bool
  */
 function lexbunker_same_file( int $paper_id, string $path, bool $same_mark ): bool {
 	$kept = (string) get_post_meta( $paper_id, '_lexbunker_hash', true );
@@ -452,6 +456,8 @@ function lexbunker_same_file( int $paper_id, string $path, bool $same_mark ): bo
  * '' for a file that cannot be read.
  *
  * @param string $path The file's path.
+ *
+ * @return string
  */
 function lexbunker_file_hash( string $path ): string {
 	return is_readable( $path ) ? (string) hash_file( 'sha256', $path ) : '';
@@ -462,6 +468,8 @@ function lexbunker_file_hash( string $path ): string {
  *
  * @param string $path      The PDF's path.
  * @param string $defendant The defendant as the folder's names spell it (lexbunker_case_defendant()); '' when not known.
+ *
+ * @return string
  */
 function lexbunker_file_title( string $path, string $defendant = '' ): string {
 	return lexbunker_read_name( basename( $path ), $defendant )['title'] ?? (string) preg_replace( '/\.pdf$/i', '', basename( $path ) );
@@ -474,6 +482,8 @@ function lexbunker_file_title( string $path, string $defendant = '' ): string {
  *
  * @param int           $case_id The case.
  * @param string[]|null $files   The folder's PDFs as they now are, when the caller has them.
+ *
+ * @return string
  */
 function lexbunker_case_defendant( int $case_id, ?array $files = null ): string {
 	$was = (string) get_term_meta( $case_id, 'defendant', true );
@@ -650,6 +660,8 @@ function lexbunker_case_folders(): array {
  *
  * @param string $one   A folder's path.
  * @param string $other Another path, or the same.
+ *
+ * @return bool
  */
 function lexbunker_same_folder( string $one, string $other ): bool {
 	if ( $one === $other ) {
@@ -673,6 +685,8 @@ function lexbunker_same_folder( string $one, string $other ): bool {
  * or not listed at all, stays as typed.
  *
  * @param string $path A folder's full path.
+ *
+ * @return string
  */
 function lexbunker_spelled_path( string $path ): string {
 	$spelled = '';

@@ -50,6 +50,8 @@ The name this site goes by in an agent's settings: "lexbunker" and the
 site's address in letters, digits and dashes, so two sites' entries sit
 side by side instead of one replacing the other.
 
+- Returns `string`
+
 ### lexbunker_connect_blocked()
 
 ```php
@@ -64,4 +66,5 @@ or one whose environment type is "local", and a site may turn them off
 altogether or for one user.
 
 - `WP_User|null $user`: The person signed in. With nobody named, only the site is asked.
+- Returns `string`
 

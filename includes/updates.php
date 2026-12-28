@@ -51,7 +51,11 @@ const LEXBUNKER_GIT_FILE_MAX = 1048576;
 add_filter( 'pre_set_site_transient_update_plugins', 'lexbunker_offer_update' );
 add_filter( 'plugins_api', 'lexbunker_describe_update', 10, 3 );
 
-/** Whether the update check is on: the repository is named and the site has not turned it off. */
+/**
+ * Whether the update check is on: the repository is named and the site has not turned it off.
+ *
+ * @return bool
+ */
 function lexbunker_update_check_enabled(): bool {
 	if ( ( defined( 'LEXBUNKER_NO_UPDATE_CHECK' ) && LEXBUNKER_NO_UPDATE_CHECK ) || '' === LEXBUNKER_UPDATE_REPO ) {
 		return false;
@@ -187,6 +191,8 @@ function lexbunker_describe_update( $result, $action, $args ) {
  * and of Help show it: the version, and the short commit when the plugin
  * runs from a git checkout, so someone running it from source can tell
  * which code is live.
+ *
+ * @return string
  */
 function lexbunker_version_line(): string {
 	$commit = lexbunker_commit( dirname( LEXBUNKER_FILE ) );

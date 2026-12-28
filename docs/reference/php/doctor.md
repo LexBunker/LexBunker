@@ -39,4 +39,5 @@ Where a program is on this computer, or the words to say in its place when it is
 
 - `string $name`: The program's name.
 - `string $absent`: What to say when this computer does not have it.
+- Returns `string`
 

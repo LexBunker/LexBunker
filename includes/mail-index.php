@@ -18,6 +18,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * @param string $state The attachment's state: `kept`, `listed`, `absent` or `failed` (the LEXBUNKER_ATTACHED_ constants in includes/mail.php).
  * @param string $name  Its file name.
+ *
+ * @return string
  */
 function lexbunker_mail_not_stored_why( string $state, string $name ): string {
 	if ( LEXBUNKER_ATTACHED_ABSENT === $state ) {
