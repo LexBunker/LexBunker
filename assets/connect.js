@@ -91,10 +91,10 @@ const settings = ( password ) => {
 }`;
 };
 
-/** Whether this person has a password made here before, under its name now or an earlier one. Not known counts as yes, so the question is asked. */
+/** Whether this person has a password made here before: with the plugin's mark, or under its name now or an earlier one. Not known counts as yes, so the question is asked. */
 const madeBefore = async () => {
 	try {
-		return ( await ask( site.passwords ) ).some( ( each ) => [ PASSWORD_NAME, ...PASSWORD_NAMES_BEFORE ].includes( each.name ) );
+		return ( await ask( site.passwords ) ).some( isAgents );
 	} catch ( error ) {
 		return true;
 	}
