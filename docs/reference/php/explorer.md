@@ -22,6 +22,7 @@ const LEXBUNKER_REST = 'lexbunker/v1';
 ```
 
 The plugin's REST routes, which the file explorer is built on, all live under this namespace.
+The application password "Connect an agent…" makes is refused on every one of them (includes/connect.php).
 
 ### LEXBUNKER_MENU_POS
 

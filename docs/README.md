@@ -42,7 +42,7 @@ feature that serves none of these does not belong here.
 | --- | --- |
 | [lexbunker.php](reference/php/lexbunker.md) | The whole plugin does two things. |
 | [includes/class-lexbunker-cli.php](reference/php/class-lexbunker-cli.md) | The command line: `wp lexbunker`, a command for every question the tools answer and for the work a screen does by itself (reading a folder, reading scanned pages, choosing mail), plus removing a case and saying what this host can do. |
-| [includes/connect.php](reference/php/connect.md) | What "Connect an agent…" in the explorer needs to know of this site: where the MCP server answers, who is signed in, where WordPress makes an application password for them, and, when it will not make one, why. |
+| [includes/connect.php](reference/php/connect.md) | What "Connect an agent…" in the explorer needs to know of this site: where the MCP server answers, who is signed in, where WordPress makes an application password for them, and, when it will not make one, why; and how far that password reaches, which is the MCP server and nothing else. |
 | [includes/doctor.php](reference/php/doctor.md) | What this computer and this site can do for the plugin, asked in one place: which programs read PDFs here, whether an agent can be given a password, where the MCP server answers, and how much the record holds. |
 | [includes/explorer.php](reference/php/explorer.md) | The file explorer: the site's front page. |
 | [includes/import.php](reference/php/import.md) | Import: a folder of PDFs becomes a case. |

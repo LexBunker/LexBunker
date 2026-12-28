@@ -2,6 +2,8 @@
 
 LexBunker runs on the machine of the person using it and holds the papers of a live matter. A bug that leaks a case is worse than one that crashes, so report anything that reads, writes or sends what it should not.
 
+The application password "Connect an agent…" makes is meant to reach the plugin's MCP tools and nothing else on the site. A way for it to reach anything more is a vulnerability.
+
 ## Reporting
 
 Use this repository's "Report a vulnerability" button (Security, then Advisories), or email **hello@lexbunker.org** with "LexBunker security" in the subject. Say what you found, how to reproduce it and what it exposes.

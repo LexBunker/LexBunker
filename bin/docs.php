@@ -810,6 +810,7 @@ function lexbunker_docs_tools_page( array $said, array &$holes ): string {
 			array( 'Server', $server->get_server_name() . ' ' . $server->get_server_version() ),
 			array( 'Endpoint', '`' . LEXBUNKER_DOCS_SITE . '/wp-json/' . $server->get_server_route_namespace() . '/' . $server->get_server_route() . '`' ),
 			array( 'Permission', '`lexbunker_can_read()`. ' . lexbunker_docs_prose( $said['lexbunker_can_read']['text'] ?? '' ) ),
+			array( 'The agent\'s password', '`lexbunker_is_agent_password()`. ' . lexbunker_docs_prose( lexbunker_docs_summary( $said['lexbunker_is_agent_password']['text'] ?? '' ) ) . ' ' . lexbunker_docs_prose( lexbunker_docs_summary( $said['lexbunker_agent_password_errors']['text'] ?? '' ) ) . ' ' . lexbunker_docs_prose( lexbunker_docs_summary( $said['lexbunker_agent_password_dispatch']['text'] ?? '' ) ) ),
 		)
 	);
 	$tools = lexbunker_tools();

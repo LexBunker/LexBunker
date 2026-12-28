@@ -18,7 +18,10 @@ declare( strict_types = 1 );
 
 defined( 'ABSPATH' ) || exit;
 
-/** The plugin's REST routes, which the file explorer is built on, all live under this namespace. */
+/**
+ * The plugin's REST routes, which the file explorer is built on, all live under this namespace.
+ * The application password "Connect an agent…" makes is refused on every one of them (includes/connect.php).
+ */
 const LEXBUNKER_REST = 'lexbunker/v1';
 
 /** Where the link back to the papers sits in wp-admin's menu: just under the Dashboard. */

@@ -2,7 +2,8 @@ _Generated from the code by `node bin/docs.mjs`. To change this page, change the
 
 # REST routes
 
-The plugin's REST routes, which the file explorer is built on, all live under this namespace. Each route below is under `https://example.test/wp-json/lexbunker/v1`.
+The plugin's REST routes, which the file explorer is built on, all live under this namespace.
+The application password "Connect an agent…" makes is refused on every one of them (includes/connect.php). Each route below is under `https://example.test/wp-json/lexbunker/v1`.
 
 ## GET `/lexbunker/v1/cases`
 
