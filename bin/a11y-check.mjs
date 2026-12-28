@@ -295,8 +295,20 @@ try {
 						return [ box.x + box.width / 2, box.y + box.height / 2 ];
 					} );
 					await page.mouse.click( ...at );
+					// The list can still be moving while a case is read, and a pointer that lands as it moves misses: the pane counts as open only once it shows.
+					const shown = () => page.$eval( '.lexbunker-words', ( pane ) => ! pane.hidden ).catch( () => false );
+					for ( let tries = 0; tries < 10 && ! ( await shown() ); tries++ ) {
+						await wait( SETTLE_MS / 2 );
+					}
+					if ( ! ( await shown() ) ) {
+						await page.evaluate( () => [ ...document.querySelectorAll( 'button' ) ].find( ( b ) => /check the words/i.test( b.textContent ) && ! b.hidden && b.offsetParent )?.click() );
+						await page.waitForFunction( () => ! document.querySelector( '.lexbunker-words' )?.hidden, { timeout: SETTLE_MS * 10 } ).catch( () => {} );
+					}
 					await wait( SETTLE_MS * 2 );
-					return true;
+					// A pane that would not open is not this paper's to judge: the next paper that offers the words is tried.
+					if ( await shown() ) {
+						return true;
+					}
 				}
 			}
 		}

@@ -15,8 +15,9 @@ test( 'A search is one request, and clearing it asks for nothing', async ( { pag
 		input.value = value;
 		input.dispatchEvent( new Event( 'input' ) );
 	}, words );
-	// The case's scan is read in the browser as the page opens, and what was read is sent to the site: counting begins once that is over.
-	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-row .is-unread' ) && ! document.querySelector( '.lexbunker-reading' ).textContent, undefined, { timeout: OCR_WAIT_MS } );
+	// The case's scan is read in the browser as the page opens, and what was read is sent to the site: counting begins once that is over,
+	// including a reading that waits its turn and asks the site what is unread when the turn comes.
+	await scansRead( page, OCR_WAIT_MS );
 	await quiet();
 
 	const from = answered.length;
@@ -83,6 +84,13 @@ test( 'Choosing a paper asks the site for its PDF and nothing else, and choosing
 	};
 	/** Where the reader's PDF comes from, without the site's address or the page it is opened at. */
 	const readerFile = async () => decodeURIComponent( ( await page.$eval( '.lexbunker-viewer', ( frame ) => frame.src.split( '#' )[ 0 ] ) ).slice( site.url.length ) );
+	/** Waits for the site's answer for a file, which the viewer asks for only once its frame has the new address: a page quiet before that ask begins is not done. */
+	const answeredFor = async ( path, since ) => {
+		for ( const until = Date.now() + STEP_MS; ! answered.slice( since ).some( ( answer ) => answer.path === path ) && Date.now() < until; ) {
+			await page.waitForTimeout( 100 );
+		}
+		await quiet();
+	};
 	// The case's scan is read in the browser as the page opens, and what was read is sent to the site: counting begins once that is over.
 	// A reading that waits its turn behind another case's asks the site what is unread when the turn comes, however long after: that too must be over.
 	await scansRead( page, OCR_WAIT_MS );
@@ -91,10 +99,13 @@ test( 'Choosing a paper asks the site for its PDF and nothing else, and choosing
 	let from = answered.length;
 	await choose( 3 );
 	const third = await readerFile();
+	await answeredFor( third, from );
 	expect( answered.slice( from ).map( ( answer ) => answer.path ), 'what choosing paper 3 asked for' ).toEqual( [ third ] );
 
+	from = answered.length;
 	await choose( 4 );
 	const fourth = await readerFile();
+	await answeredFor( fourth, from );
 	from = answered.length;
 	await choose( 3 );
 	expect( await readerFile(), 'the reader after the second choosing' ).toBe( third );
