@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The accessibility page has a VoiceOver test, step by step with what should be heard, and says that Chrome's accessibility tree was read state by state while no screen reader has been run yet.
 - The developer docs have an index, `docs/reference/README.md`, of every function, constant, class and script export by name with its one-line summary and a link to its entry, and `node bin/docs.mjs` now fails when a function declares a return type but its docblock has no `@return` or one that cannot be that type.
 
 ## 0.5.2

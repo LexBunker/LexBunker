@@ -30,11 +30,30 @@ Status words: Met; Not met (to do); Not applicable; Not verified (built for it, 
 - `bin/a11y-check.mjs` and `bin/reflow-check.mjs` are run by the scorecard (the checks `a11y-check` and `reflow-check`) and by hand (`npm run a11y -- <url>`). They run in Chrome, on the made-up cases, at 1000x560 (the Text control also at 320px).
 - Colours cannot be chosen in the words pane (1.4.8).
 - Help is one dialog for the whole screen, not help beside each field, and a first visit, which has no bar, has no way to it: that screen says what NYSCEF and PACER are in its own sentence. Where a row's mark, a citation or the Mail dialog shows OCR, ECF, Tr. or Cc, only Help explains it; the tip that explains OCR on "Put back what OCR read" shows for a pointer and the keyboard, not for touch (3.1.3, 3.1.4, 3.3.5).
-- Nothing was tried with a screen reader.
+- No screen reader has been run yet. Chrome's accessibility tree, which is what a screen reader is given, was read state by state on the made-up cases (the list, a paper opened by the keyboard, a search, a search with no match, the More menu and the Mail dialog): every control and row had a name and a role, and each search said its count. "Testing with a screen reader" below is the pass still to be made with VoiceOver.
 - The PDF frame's own focus ring and keys are the browser's viewer's.
 - Reflow is two em-based media queries (the panes stack below 52em, and the bar goes to rows below 40em) plus three px ones for the dialogs' lists (600px and 800px) and the agent's line (900px); the check runs at 320px and 1280px at 200% text, not at every width between.
 - Three lines on screen are not said through the live regions: the line under an open paper (its row's name and the frame's title say the same), "Saving…" in the words pane ("Saved" or the failure is said), and how long ago an agent last read (only that it has started reading is said). A button whose words change with a count, such as "Add 3 messages", is said when the keyboard reaches it, not when it changes.
 - A reader's own colours are kept under forced colours (rules at the end of `explorer.css`), but this was not tried in a browser.
+
+## Testing with a screen reader
+
+A pass with VoiceOver on a Mac, in Safari and then in Chrome, on a site from `node bin/try.mjs` (made-up cases only). Turn VoiceOver on with Command-F5; VO below means Control-Option. Each step says what should be heard; write down anything said differently, said twice, or not said.
+
+1. **Load the page.** The page's title, then the case's name as a heading. VO-U, Headings, lists the case's name.
+2. **Tab once.** "Skip to the papers, link". Press Return: the keyboard moves to the list.
+3. **The list.** "Papers, grid". Press the down arrow: "Document 1, …, filed …, 1 page", and the paper opens beside the list without the keyboard leaving the list. Press the down arrow again: the next paper is said and opened.
+4. **The rest of the bar, by Tab from the skip link.** "Case, pop-up button" with the case shown; "Search every page of this case, search text field"; "Mail, button"; "More, menu pop-up button". Nothing else, and no stop you cannot see.
+5. **Search.** Press / from the list, type a word that is in the made-up case, and wait: how many pages were found is said once, after typing stops. Press the down arrow: the found page is said with its paper, page and passage, and opens.
+6. **A search with no match.** Type nonsense: "No page uses those words." Clear the search: how many files the case holds is said.
+7. **The More menu.** On More, press Return: the menu opens on its first item, which is said. The arrows move through the items; the version line at the foot is not one of them. Escape returns to More.
+8. **A dialog.** Choose "Help…": the dialog is named by its heading, and the keyboard is in its text. VO-Right reads it in order. Escape returns to More. Do the same with "Connect an agent…" and with Mail: in Mail the keyboard starts in Address, which is said with its hint, and VO-Right does not leave the dialog.
+9. **Check the words.** Open the made-up scanned paper, then "Check the words": the keyboard is in the words. Type a letter: "Saved" is said once typing stops. Escape returns to "Check the words".
+10. **A failure.** In "Add a case…", open a folder that cannot be read: the reason is said at once, interrupting.
+11. **A kind.** On an open New York paper, "What this paper is, pop-up button"; choose another kind and "Set": that it was kept is said.
+12. **Rotor.** VO-U: Landmarks lists banner, main, Papers and Document; Form Controls lists every control above with its name.
+
+Note the macOS, VoiceOver and browser versions with the results, and put what was found under Known gaps or into the criteria below.
 
 ## Criteria
 
