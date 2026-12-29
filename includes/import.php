@@ -35,6 +35,36 @@ const LEXBUNKER_IMPORT_BOX = 2.0;
 /** How many requests a file may end, by outlasting what the host allows a request, before it is set aside as not opened (lexbunker_import_paper_begun()). */
 const LEXBUNKER_READ_TRIES = 2;
 
+/** Seconds a case counts as being read after the last sign of it: a reading that ends clears the sign, one that is cut short leaves it to run out (lexbunker_case_reading()). */
+const LEXBUNKER_READING_FOR = 60;
+
+/**
+ * Whether a case is being read right now: a reading of its folder
+ * (lexbunker_read_folder()) has begun or finished a paper within
+ * LEXBUNKER_READING_FOR seconds and has not ended. A case whose papers only
+ * wait to be read is not being read; nothing is under way for them.
+ *
+ * @param int $case_id The case.
+ * @return bool
+ */
+function lexbunker_case_reading( int $case_id ): bool {
+	$since = (int) get_term_meta( $case_id, 'reading', true );
+	return $since > 0 && time() - $since < LEXBUNKER_READING_FOR;
+}
+
+/**
+ * Whether the case is still in the database, asked of the database itself:
+ * a reading that began before the case was removed in another request
+ * would otherwise be told by a cache it filled before.
+ *
+ * @param int $case_id The case.
+ * @return bool
+ */
+function lexbunker_case_stands( int $case_id ): bool {
+	global $wpdb;
+	return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT term_id FROM {$wpdb->term_taxonomy} WHERE term_id = %d AND taxonomy = %s", $case_id, LEXBUNKER_CASE ) );
+}
+
 /**
  * Reads a folder into its case in one go, making the case the first time.
  *
@@ -122,8 +152,11 @@ function lexbunker_list_folder( string $folder ) {
  *         `added`, `changed` and `unread` leave out, and `listed` whether the court's list was read.
  */
 function lexbunker_read_folder( int $case_id, float $box = 0.0, ?callable $ocr = null ) {
-	$case    = get_term( $case_id, LEXBUNKER_CASE );
-	$folder  = $case instanceof WP_Term ? (string) get_term_meta( $case_id, 'folder', true ) : '';
+	$case = get_term( $case_id, LEXBUNKER_CASE );
+	if ( ! $case instanceof WP_Term ) {
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
+	}
+	$folder  = (string) get_term_meta( $case_id, 'folder', true );
 	$files   = '' !== $folder && is_dir( $folder ) ? lexbunker_folder_pdfs( $folder ) : array();
 	$waiting = lexbunker_files_to_read( $case_id, $files );
 	// The PDFs that came with mail are kept by the site, not in the folder: they are read, and counted, even when the folder is not there.
@@ -155,12 +188,26 @@ function lexbunker_read_folder( int $case_id, float $box = 0.0, ?callable $ocr =
 		lexbunker_case_defendant( $case_id, $files );
 	}
 	$tally['name'] = get_term( $case_id, LEXBUNKER_CASE )->name;
+	// The case is being read until this ends; a case removed meanwhile (lexbunker_forget_case()) is not written to again.
+	update_term_meta( $case_id, 'reading', time() );
+	$removed = false;
 	wp_defer_term_counting( true );
 	foreach ( $waiting as $file ) {
 		if ( $until && $tally['read'] && microtime( true ) >= $until ) {
 			break;
 		}
+		if ( ! lexbunker_case_stands( $case_id ) ) {
+			$removed = true;
+			break;
+		}
+		update_term_meta( $case_id, 'reading', time() );
 		$paper_id = lexbunker_import_paper_begun( $file['path'], $case_id, $file['paper'], $file['mark'], $file['same'], $until, $ocr );
+		if ( ! lexbunker_case_stands( $case_id ) ) {
+			// Removed while this paper was read: it is not left behind as a paper of no case.
+			wp_delete_post( $paper_id, true );
+			$removed = true;
+			break;
+		}
 		--$tally['left'];
 		$tally['read'][] = $paper_id;
 		if ( metadata_exists( 'post', $paper_id, '_lexbunker_failed' ) ) {
@@ -172,6 +219,10 @@ function lexbunker_read_folder( int $case_id, float $box = 0.0, ?callable $ocr =
 		$tally['listed']  = $tally['listed'] || metadata_exists( 'post', $paper_id, '_lexbunker_list' );
 	}
 	wp_defer_term_counting( false );
+	if ( $removed ) {
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
+	}
+	delete_term_meta( $case_id, 'reading' );
 	// A list just read fills in every paper, those read before it too; otherwise the list read earlier fills in the papers just read.
 	if ( $tally['read'] ) {
 		lexbunker_apply_court_list( $case_id, $tally['listed'] ? null : $tally['read'] );

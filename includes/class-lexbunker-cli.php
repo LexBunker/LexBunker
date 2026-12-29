@@ -1034,6 +1034,9 @@ class Lexbunker_CLI {
 	 * [--yes]
 	 * : Remove it without asking first.
 	 *
+	 * [--force]
+	 * : Remove it although its folder is being read. The reading stops at the next paper.
+	 *
 	 * ## EXAMPLES
 	 *
 	 *     $ wp lexbunker forget I2099000123
@@ -1041,12 +1044,16 @@ class Lexbunker_CLI {
 	 *     Success: Jane Q Roe v. John Q Public: 11 papers and 11 pages removed from the record. The PDFs and the folder are untouched.
 	 *
 	 * @param array $args       The case.
-	 * @param array $assoc_args Whether to ask first.
+	 * @param array $assoc_args Whether to ask first, and whether to remove a case that is being read.
 	 */
 	public function forget( array $args, array $assoc_args ): void {
-		$case = self::answer( lexbunker_tool_case( array( 'case' => $args[0] ) ) );
+		$case  = self::answer( lexbunker_tool_case( array( 'case' => $args[0] ) ) );
+		$force = (bool) WP_CLI\Utils\get_flag_value( $assoc_args, 'force', false );
+		if ( ! $force && lexbunker_case_reading( $case['id'] ) ) {
+			WP_CLI::error( 'This case is being read right now. Try again when the reading finishes, or add --force to remove it anyway.' );
+		}
 		WP_CLI::confirm( sprintf( 'Remove "%s" and its %d papers from the record? The PDFs and the folder %s are not touched.', $case['name'], $case['papers'], $case['folder'] ), $assoc_args );
-		$gone = self::answer( lexbunker_forget_case( $case['id'] ) );
+		$gone = self::answer( lexbunker_forget_case( $case['id'], $force ) );
 		WP_CLI::success( sprintf( '%s: %d papers and %d pages removed from the record. The PDFs and the folder are untouched.', $gone['name'], $gone['papers'], $gone['pages'] ) );
 	}
 

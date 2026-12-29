@@ -1006,13 +1006,21 @@ function lexbunker_cite( string $court, int|string $number, int $page = 0 ): str
  * it, the site's copies too (lexbunker_forget_mail_files()); Mail itself is
  * not touched, so the messages can be found and added again.
  *
- * @param int $case_id The case.
+ * A case whose folder is being read is refused, since the reading would put
+ * back what was removed, unless `$force` says to remove it anyway; the
+ * reading then stops at the next paper (lexbunker_read_folder()).
+ *
+ * @param int  $case_id The case.
+ * @param bool $force   Whether to remove the case although it is being read.
  * @return array{name: string, folder: string, papers: int, pages: int}|WP_Error What was removed.
  */
-function lexbunker_forget_case( int $case_id ) {
+function lexbunker_forget_case( int $case_id, bool $force = false ) {
 	$case = get_term( $case_id, LEXBUNKER_CASE );
 	if ( ! $case instanceof WP_Term ) {
 		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
+	}
+	if ( ! $force && lexbunker_case_reading( $case_id ) ) {
+		return new WP_Error( 'lexbunker_case_reading', __( 'This case is being read right now. Try again when the reading finishes.', 'lexbunker' ), array( 'status' => 409 ) );
 	}
 	$gone = array(
 		'name'   => $case->name,

@@ -3651,6 +3651,8 @@ require __DIR__ . '/lib/mail-key-checks.php';
 require __DIR__ . '/lib/mail-never-checks.php';
 // Papers an older reader read, read again: court papers by opening the case or a command, and the PDFs that came with mail.
 require __DIR__ . '/lib/reread-checks.php';
+// A case is not removed while its folder is being read.
+require __DIR__ . '/lib/forget-checks.php';
 require __DIR__ . '/lib/utf8-checks.php';
 require __DIR__ . '/lib/missing-checks.php';
 // The court's orders and the notices of entry its list ties to them.
