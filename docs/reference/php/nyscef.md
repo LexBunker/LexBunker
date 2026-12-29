@@ -59,6 +59,14 @@ const LEXBUNKER_NYSCEF_HEADING_LINES = 14;
 
 How many of a first page's lines, blank ones not counted, the list's heading and the head of its table sit within.
 
+### LEXBUNKER_NYSCEF_INDEX_LABEL
+
+```php
+const LEXBUNKER_NYSCEF_INDEX_LABEL = 'Index\s*#\s*:?';
+```
+
+What stands before the index number in a Document List's heading, "Index # I2099000123", with or without the colon; a pattern, to be put in another.
+
 ## Functions
 
 ### lexbunker_is_nyscef_list()
@@ -77,6 +85,23 @@ behind, which a paper that only mentions the list does not have.
 
 - `string $text`: The words on the PDF's first page.
 - Returns `bool`
+
+### lexbunker_nyscef_list_index()
+
+```php
+function lexbunker_nyscef_list_index( string $first ): string
+```
+
+The index number a Document List's heading gives, as it is printed there.
+
+The heading's line is "Index # I2099000123    Created on: 10/01/2024",
+the line lexbunker_read_nyscef_list() leaves out of the table, and it is
+found as that does, by its label and the "Created on:" after the number.
+A first page read as plain text can put the number on a line of its own
+under the label and the date elsewhere; then it is what follows the label.
+
+- `string $first`: The words on the list's first page.
+- Returns `string`: The number as printed, or '' when the heading gives none.
 
 ### lexbunker_read_nyscef_list()
 
