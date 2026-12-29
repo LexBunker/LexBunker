@@ -3741,6 +3741,7 @@ require __DIR__ . '/lib/reread-checks.php';
 require __DIR__ . '/lib/forget-checks.php';
 require __DIR__ . '/lib/utf8-checks.php';
 require __DIR__ . '/lib/missing-checks.php';
+require __DIR__ . '/lib/downloads-checks.php';
 // The court's orders and the notices of entry its list ties to them.
 require __DIR__ . '/lib/orders-checks.php';
 require __DIR__ . '/lib/kind-checks.php';
