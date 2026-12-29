@@ -221,7 +221,7 @@ a box and finish a large site over several runs.
 ### lexbunker_mark_gone()
 
 ```php
-function lexbunker_mark_gone( int $case_id, array $files ): array
+function lexbunker_mark_gone( int $case_id, array $files, array $passed = array() ): array
 ```
 
 Marks the papers of a case whose files have left its folder, and unmarks
@@ -232,8 +232,16 @@ record.php). Only a file known to have left is marked
 (lexbunker_file_left()), and only a paper of the folder: mail added to the
 case is kept by the site, not in the folder, and is passed over.
 
+A case limited to an index number may also pass a file it was looked at
+and found not to be the case's, though it is there: a list that came to
+hold another case's, in the place the case's own was. Its paper leaves
+the case as one whose file has gone, and comes back with the file. Of a
+file the walk did not see, as one in a folder that cannot be opened, or
+past the bound, nothing is known, and nothing is marked.
+
 - `int $case_id`: The case.
 - `string[] $files`: The folder's PDFs as they now are.
+- `string[] $passed`: The PDFs the walk saw and did not take for the case; none for a case of the whole folder.
 - Returns `list<int>`: The papers whose files are back.
 
 ### lexbunker_file_left()
@@ -424,6 +432,9 @@ function lexbunker_import_paper( string $path, int $case_id, int $paper_id, stri
 Reads one PDF into the record, new or again. A file no reader can open
 gives no pages, and is recorded as not opened instead
 (lexbunker_unopened_paper()): nothing the paper already has is touched.
+A NYSCEF Document List is kept as the case's list, except in a case
+limited to an index number when its heading names another: that is read
+as any paper is.
 
 - `string $path`: The PDF's path.
 - `int $case_id`: The case the paper is in.

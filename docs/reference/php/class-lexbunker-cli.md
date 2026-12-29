@@ -465,6 +465,20 @@ the command with the function's own sentence and a non-zero exit.
 - `mixed $answer`: What the function returned.
 - Returns `mixed`: The answer, when it is not an error.
 
+### Lexbunker_CLI::said()
+
+```php
+private static function said( WP_Error $error ): string
+```
+
+An error's words for the person at the command line. The tools tell
+cases that share a name or number apart by id and index number, as an
+agent is told, and an error that names such cases carries their ids:
+the person running the command may also be told where each is kept.
+
+- `WP_Error $error`: The error.
+- Returns `string`
+
 ### Lexbunker_CLI::cases_card()
 
 ```php

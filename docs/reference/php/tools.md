@@ -188,7 +188,10 @@ alone. Another plugin's server is never touched.
 function lexbunker_tool_case( $input )
 ```
 
-The case a tool call is about, or an error that names the choices.
+The case a tool call is about, or an error that names the choices. The
+words of the error are what an agent is told: they tell cases apart by id
+and index number and name no folder. When more than one case answers to
+what was said, the error's data holds their ids as `cases`.
 
 - `mixed $input`: The tool's input.
 - Returns `array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}|WP_Error`

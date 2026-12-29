@@ -371,10 +371,13 @@ function lexbunker_case_choices( array $cases ): string
 ```
 
 Cases as a person chooses between them, in a sentence: each case's name, and
-for a case that shares its name or case number with another the id, case
-number and folder that tell them apart; the id is what to say to mean it.
+for a case that shares its name or case number with another the id and the
+number that tell them apart (the index number a case is limited to, else
+its case number); the id is what to say to mean it. The folder is left
+out: this is what an agent is told, and where on this computer a case's
+PDFs are kept is not for it to learn.
 
-- `array<int, array{id: int, slug: string, name: string, number: string, folder: string}> $cases`: The cases to choose between.
+- `array<int, array{id: int, slug: string, name: string, number: string, only: string}> $cases`: The cases to choose between.
 - Returns `string`
 
 ### lexbunker_paper_ids()

@@ -204,16 +204,18 @@ List, whose "Index #" is this number. That is done only when asked to
 only for a PDF no larger than LEXBUNKER_LIST_BYTES, at most
 LEXBUNKER_LIST_LOOKS of them, those whose names suggest a list or carry
 the number first and then the newest. A list found is remembered
-(`$lists`) and kept while its file is as it was. A PDF whose name is a
-court's for another case is never a list for this one.
+(`$lists`) and kept while its file is as it was, as the folder is read
+as well as when it is listed: a file that has changed is the case's again
+only when the folder is next listed and its first page says so. A PDF
+whose name is a court's for another case is never a list for this one.
 
 - `string $folder`: The folder's full path.
 - `string $only`: The index number.
 - `array<string,string> $lists`: The lists found before, by path, each with its file's size and moment (`size:mtime`).
-- `bool $look`: Whether to open PDFs to find lists not found yet.
+- `bool $look`: Whether to open PDFs to find lists not found yet, and those whose files have changed.
 - `int $depth`: How many folders down to look.
 - `int $entries`: The most files and folders to look at.
-- Returns `array{files: list<string>, lists: array<string,string>, passed: int, cut: bool}`: `files` are the case's PDFs, `lists` the Document Lists among them as they are now, `passed` how many PDFs the walk saw that are not the case's, and `cut` whether the bound stopped the walk before it had seen the whole folder.
+- Returns `array{files: list<string>, lists: array<string,string>, passed: int, cut: bool, seen: list<string>}`: `files` are the case's PDFs, `lists` the Document Lists among them as they are now, `passed` how many PDFs the walk saw that are not the case's, `seen` every PDF it saw, and `cut` whether the bound stopped the walk before it had seen the whole folder.
 
 ### lexbunker_list_candidates()
 
@@ -282,7 +284,7 @@ index number those of lexbunker_only_files(), which opens none to find
 a list. A folder that is not there gives none.
 
 - `int $case_id`: The case.
-- Returns `array{files: list<string>, lists: array<string,string>, passed: int, cut: bool}`
+- Returns `array{files: list<string>, lists: array<string,string>, passed: int, cut: bool, seen: list<string>}`
 
 ### lexbunker_case_lists()
 
