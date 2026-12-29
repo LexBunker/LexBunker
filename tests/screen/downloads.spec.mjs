@@ -18,7 +18,7 @@ const CHOICES = [
 	'Jane Q Roe v. John Q Public I2099000123, 6 papers',
 	'Acme Widgets v. Sam Sample I2099000222, 4 papers',
 	'Lee Example v. Kim Example I2099000444, 1 paper',
-	'The whole folder Every PDF in it and in the folders inside it, as one case',
+	'The whole folder Every PDF in it and in every folder inside it, however deep, as one case',
 ];
 
 /** The path of a made-up case's paper, by its document number, in the folders the worker's site was given. */
@@ -62,8 +62,8 @@ test( 'A folder that holds several cases asks which, as a list walked with the k
 		await ear.hears( 0, /^Which case is this\? “.*” holds the papers of 3 cases, and 7 other PDFs\. Choose the case to add\./ );
 		expect( first.title, 'the heading' ).toBe( 'Which case is this?' );
 		expect( first.choices, 'the choices' ).toEqual( CHOICES );
-		expect( first.about, 'what it says of the folder' ).toBe( `“${ mine.name }” holds the papers of 3 cases, and 7 other PDFs. Choose the case to add. Only the PDFs whose NYSCEF names carry the case’s index number are read, with its Document List. Every other PDF is passed over.` );
-		expect( first.note, 'how far it looks' ).toBe( 'LexBunker looks in this folder and the folders directly inside it, at no more than 10,000 files and folders.' );
+		expect( first.about, 'what it says of the folder' ).toBe( `“${ mine.name }” holds the papers of 3 cases, and 7 other PDFs. Choose the case to add. A case chosen by its index number is read from the PDFs whose NYSCEF names carry it, with its Document List; every other PDF is passed over.` );
+		expect( first.note, 'how far a case chosen by its number is looked for' ).toBe( 'A case chosen by its index number is looked for in this folder and the folders directly inside it, among no more than 10,000 files.' );
 		expect( first.on, 'the keyboard is on the first choice' ).toBe( CHOICES[ 0 ] );
 		expect( first.buttons, 'the buttons' ).toEqual( [ 'Back to the folders', 'Cancel' ] );
 		expect( first.folders, 'the folders are put away' ).toBe( false );

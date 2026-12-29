@@ -38,13 +38,14 @@ export const whichAbout = ( choose ) => {
 			? `${ name } holds the papers of ${ cases.length } cases${ choose.others ? `, and ${ others }` : '' }.`
 			: `${ name } holds the papers of one case, ${ cases[ 0 ].caption || cases[ 0 ].number }, beside ${ others }.`,
 		choose.cut ? `It holds more files than the ${ choose.entries.toLocaleString() } LexBunker looks at, so some PDFs may not be counted.` : '',
-		cases.length > 1 ? 'Choose the case to add.' : 'Add that case alone, or every PDF in the folder.',
-		'Only the PDFs whose NYSCEF names carry the case’s index number are read, with its Document List. Every other PDF is passed over.',
+		cases.length > 1 ? 'Choose the case to add.' : 'Add that case alone, or every PDF in the folder as one case.',
+		// Of the case choices only: the whole folder, a choice of its own, reads every PDF in it.
+		'A case chosen by its index number is read from the PDFs whose NYSCEF names carry it, with its Document List; every other PDF is passed over.',
 	].filter( Boolean ).join( ' ' );
 };
 
-/** What is said of how far the folder is looked at, under the choices. */
-const bound = ( choose ) => `LexBunker looks in this folder and the folders directly inside it, at no more than ${ choose.entries.toLocaleString() } files and folders.`;
+/** What is said of how far a case chosen by its number is looked for, under the choices. */
+const bound = ( choose ) => `A case chosen by its index number is looked for in this folder and the folders directly inside it, among no more than ${ choose.entries.toLocaleString() } files.`;
 
 /** One choice: a button in an item of the list, the caption over what tells the case apart. */
 const choice = ( caption, detail, onclick ) =>
@@ -78,7 +79,7 @@ export const whichCase = ( pick ) => {
 		show( choose ) {
 			list.replaceChildren(
 				...choose.cases.map( ( one ) => choice( one.caption || `Index number ${ one.number }`, `${ one.number }, ${ plural( one.papers, 'paper', 'papers' ) }`, () => pick( { number: one.number } ) ) ),
-				choice( 'The whole folder', 'Every PDF in it and in the folders inside it, as one case', () => pick( { whole: true } ) )
+				choice( 'The whole folder', 'Every PDF in it and in every folder inside it, however deep, as one case', () => pick( { whole: true } ) )
 			);
 			options().forEach( ( option, at ) => ( option.tabIndex = at ? -1 : 0 ) );
 			list.scrollTop = 0;

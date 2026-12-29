@@ -319,7 +319,7 @@ function lexbunker_which_case( string $folder, array $survey, bool $whole = true
 	}
 	$say .= ' ' . sprintf(
 		/* translators: %s: how many files LexBunker looks at in a folder, at most. */
-		__( 'Say which case to read. Only the PDFs that carry its index number in their names are read, with its Document List; every other PDF stays where it is and is passed over. LexBunker looks in the folder and the folders directly inside it, and at no more than %s files.', 'lexbunker' ),
+		__( 'Say which case to read. A case chosen by its index number is read from the PDFs that carry it in their names, with its Document List; every other PDF stays where it is and is passed over. LexBunker looks for it in the folder and the folders directly inside it, and at no more than %s files.', 'lexbunker' ),
 		number_format_i18n( LEXBUNKER_ONLY_ENTRIES )
 	);
 	return new WP_Error(
