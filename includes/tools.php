@@ -362,16 +362,20 @@ function lexbunker_name_server_icon( $result, $server = null, $schema = null ) {
  * @return array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}|WP_Error
  */
 function lexbunker_tool_case( $input ) {
-	$said = is_array( $input ) ? (string) ( $input['case'] ?? '' ) : '';
+	$said = is_array( $input ) ? trim( (string) ( $input['case'] ?? '' ) ) : '';
 	$case = lexbunker_find_case( $said );
 	if ( $case ) {
 		return $case;
 	}
-	$names = wp_list_pluck( lexbunker_cases(), 'name' );
-	if ( ! $names ) {
+	$cases = lexbunker_cases();
+	if ( ! $cases ) {
 		return new WP_Error( 'lexbunker_no_case', 'No case has been added to this site yet.' );
 	}
-	return new WP_Error( 'lexbunker_which_case', ( '' === $said ? 'This site holds several cases. ' : "No case is called \"{$said}\". " ) . 'Say which: ' . implode( '; ', $names ) . '.' );
+	$named = '' === $said ? array() : lexbunker_cases_named( $said );
+	if ( count( $named ) > 1 ) {
+		return new WP_Error( 'lexbunker_case_ambiguous', "More than one case answers to \"{$said}\". Say which, by its id: " . lexbunker_case_choices( $named ) . '.' );
+	}
+	return new WP_Error( 'lexbunker_which_case', ( '' === $said ? 'This site holds several cases. ' : "No case is called \"{$said}\". " ) . 'Say which: ' . lexbunker_case_choices( $cases ) . '.' );
 }
 
 /**

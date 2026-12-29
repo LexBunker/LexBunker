@@ -605,23 +605,69 @@ function lexbunker_case_row( WP_Term $term ): array {
 
 /**
  * The case a caller means: by id, slug, name or case number. With nothing
- * said and one case on the site, that case.
+ * said and one case on the site, that case. Words that name more than one
+ * case (lexbunker_cases_named()) mean none: one of them is never taken for
+ * the others.
  *
  * @param string $said What the caller called the case: its id, slug, name or case number.
  * @return array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}|null
  */
 function lexbunker_find_case( string $said = '' ): ?array {
-	$cases = lexbunker_cases();
-	$said  = trim( $said );
+	$said = trim( $said );
 	if ( '' === $said ) {
+		$cases = lexbunker_cases();
 		return 1 === count( $cases ) ? $cases[0] : null;
 	}
+	$named = lexbunker_cases_named( $said );
+	return 1 === count( $named ) ? $named[0] : null;
+}
+
+/**
+ * The cases a caller's words name: the one whose id or slug they are, and
+ * failing that every case with that name or case number. More than one
+ * case may have either: a folder holds a case for each of several index
+ * numbers that may be captioned alike, and a case number may be read from
+ * a folder of downloads and again from a folder of its own.
+ *
+ * @param string $said What the caller called the case.
+ * @return list<array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}>
+ */
+function lexbunker_cases_named( string $said ): array {
+	$said  = trim( $said );
+	$cases = lexbunker_cases();
 	foreach ( $cases as $case ) {
-		if ( (string) $case['id'] === $said || $case['slug'] === $said || 0 === strcasecmp( $case['name'], $said ) || 0 === strcasecmp( $case['number'], $said ) ) {
-			return $case;
+		if ( (string) $case['id'] === $said || $case['slug'] === $said ) {
+			return array( $case );
 		}
 	}
-	return null;
+	return array_values(
+		array_filter(
+			$cases,
+			static fn ( array $case ): bool => '' !== $said && ( 0 === strcasecmp( $case['name'], $said ) || 0 === strcasecmp( $case['number'], $said ) )
+		)
+	);
+}
+
+/**
+ * Cases as a person chooses between them, in a sentence: each case's name, and
+ * for a case that shares its name or case number with another the id, case
+ * number and folder that tell them apart; the id is what to say to mean it.
+ *
+ * @param array<int, array{id: int, slug: string, name: string, number: string, folder: string}> $cases The cases to choose between.
+ * @return string
+ */
+function lexbunker_case_choices( array $cases ): string {
+	$names   = array_count_values( array_map( 'strtolower', array_column( $cases, 'name' ) ) );
+	$numbers = array_count_values( array_map( 'strtolower', array_filter( array_column( $cases, 'number' ), 'strlen' ) ) );
+	return implode(
+		'; ',
+		array_map(
+			static fn ( array $case ): string => $case['name'] . ( $names[ strtolower( $case['name'] ) ] > 1 || ( '' !== $case['number'] && $numbers[ strtolower( $case['number'] ) ] > 1 )
+				? sprintf( ' (id %d, case number %s, in %s)', $case['id'], '' === $case['number'] ? 'none' : $case['number'], $case['folder'] )
+				: '' ),
+			array_values( $cases )
+		)
+	);
 }
 
 /**
