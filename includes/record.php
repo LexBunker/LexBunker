@@ -650,10 +650,13 @@ function lexbunker_cases_named( string $said ): array {
 
 /**
  * Cases as a person chooses between them, in a sentence: each case's name, and
- * for a case that shares its name or case number with another the id, case
- * number and folder that tell them apart; the id is what to say to mean it.
+ * for a case that shares its name or case number with another the id and the
+ * number that tell them apart (the index number a case is limited to, else
+ * its case number); the id is what to say to mean it. The folder is left
+ * out: this is what an agent is told, and where on this computer a case's
+ * PDFs are kept is not for it to learn.
  *
- * @param array<int, array{id: int, slug: string, name: string, number: string, folder: string}> $cases The cases to choose between.
+ * @param array<int, array{id: int, slug: string, name: string, number: string, only: string}> $cases The cases to choose between.
  * @return string
  */
 function lexbunker_case_choices( array $cases ): string {
@@ -662,9 +665,14 @@ function lexbunker_case_choices( array $cases ): string {
 	return implode(
 		'; ',
 		array_map(
-			static fn ( array $case ): string => $case['name'] . ( $names[ strtolower( $case['name'] ) ] > 1 || ( '' !== $case['number'] && $numbers[ strtolower( $case['number'] ) ] > 1 )
-				? sprintf( ' (id %d, case number %s, in %s)', $case['id'], '' === $case['number'] ? 'none' : $case['number'], $case['folder'] )
-				: '' ),
+			static function ( array $case ) use ( $names, $numbers ): string {
+				if ( $names[ strtolower( $case['name'] ) ] <= 1 && ( '' === $case['number'] || $numbers[ strtolower( $case['number'] ) ] <= 1 ) ) {
+					return $case['name'];
+				}
+				return $case['name'] . ( '' !== $case['only']
+					? sprintf( ' (id %d, index number %s)', $case['id'], $case['only'] )
+					: sprintf( ' (id %d, case number %s)', $case['id'], '' === $case['number'] ? 'none' : $case['number'] ) );
+			},
 			array_values( $cases )
 		)
 	);

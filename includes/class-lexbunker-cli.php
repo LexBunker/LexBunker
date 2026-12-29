@@ -1548,9 +1548,30 @@ class Lexbunker_CLI {
 	 */
 	private static function answer( $answer ) {
 		if ( is_wp_error( $answer ) ) {
-			WP_CLI::error( $answer->get_error_message() );
+			WP_CLI::error( self::said( $answer ) );
 		}
 		return $answer;
+	}
+
+	/**
+	 * An error's words for the person at the command line. The tools tell
+	 * cases that share a name or number apart by id and index number, as an
+	 * agent is told, and an error that names such cases carries their ids:
+	 * the person running the command may also be told where each is kept.
+	 *
+	 * @param WP_Error $error The error.
+	 * @return string
+	 */
+	private static function said( WP_Error $error ): string {
+		$data  = $error->get_error_data();
+		$named = is_array( $data ) ? array_map( 'intval', (array) ( $data['cases'] ?? array() ) ) : array();
+		$where = array();
+		foreach ( lexbunker_cases() as $case ) {
+			if ( in_array( $case['id'], $named, true ) ) {
+				$where[] = sprintf( 'id %d is in %s', $case['id'], $case['folder'] );
+			}
+		}
+		return $error->get_error_message() . ( $where ? ' Where they are kept: ' . implode( '; ', $where ) . '.' : '' );
 	}
 
 	/**

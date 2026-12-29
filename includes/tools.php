@@ -356,7 +356,10 @@ function lexbunker_name_server_icon( $result, $server = null, $schema = null ) {
 }
 
 /**
- * The case a tool call is about, or an error that names the choices.
+ * The case a tool call is about, or an error that names the choices. The
+ * words of the error are what an agent is told: they tell cases apart by id
+ * and index number and name no folder. When more than one case answers to
+ * what was said, the error's data holds their ids as `cases`.
  *
  * @param mixed $input The tool's input.
  * @return array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}|WP_Error
@@ -373,7 +376,8 @@ function lexbunker_tool_case( $input ) {
 	}
 	$named = '' === $said ? array() : lexbunker_cases_named( $said );
 	if ( count( $named ) > 1 ) {
-		return new WP_Error( 'lexbunker_case_ambiguous', "More than one case answers to \"{$said}\". Say which, by its id: " . lexbunker_case_choices( $named ) . '.' );
+		// The words are the agent's, and name no folder; the ids let the command line add where each case is kept (Lexbunker_CLI::answer()).
+		return new WP_Error( 'lexbunker_case_ambiguous', "More than one case answers to \"{$said}\". Say which, by its id: " . lexbunker_case_choices( $named ) . '.', array( 'cases' => array_column( $named, 'id' ) ) );
 	}
 	return new WP_Error( 'lexbunker_which_case', ( '' === $said ? 'This site holds several cases. ' : "No case is called \"{$said}\". " ) . 'Say which: ' . lexbunker_case_choices( $cases ) . '.' );
 }

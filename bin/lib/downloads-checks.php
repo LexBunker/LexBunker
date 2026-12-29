@@ -933,7 +933,7 @@ $check(
 				return 'A caption that two cases carry was answered ' . wp_json_encode( is_wp_error( $said ) ? $said->get_error_code() : $said['id'] ) . '.';
 			}
 			$words = $said->get_error_message();
-			foreach ( array( "More than one case answers to \"{$name}\"", 'Say which, by its id', "id {$roe['case']}, case number {$dl_roe}, in {$home}", "id {$own['case']}, case number {$dl_own}, in {$home}" ) as $part ) {
+			foreach ( array( "More than one case answers to \"{$name}\"", 'Say which, by its id', "(id {$roe['case']}, index number {$dl_roe})", "(id {$own['case']}, index number {$dl_own})" ) as $part ) {
 				if ( ! str_contains( $words, $part ) ) {
 					return "The refusal does not say \"{$part}\": {$words}";
 				}
@@ -958,12 +958,34 @@ $check(
 			}
 			$made[] = $whole['case'];
 			$by     = lexbunker_tool_case( array( 'case' => $dl_roe ) );
-			if ( lexbunker_find_case( $dl_roe ) || ! is_wp_error( $by ) || 'lexbunker_case_ambiguous' !== $by->get_error_code() || ! str_contains( $by->get_error_message(), "in {$copy}" ) || ! str_contains( $by->get_error_message(), "in {$home}" ) ) {
+			if ( lexbunker_find_case( $dl_roe ) || ! is_wp_error( $by ) || 'lexbunker_case_ambiguous' !== $by->get_error_code() || ! str_contains( $by->get_error_message(), "(id {$whole['case']}, case number {$dl_roe})" ) || ! str_contains( $by->get_error_message(), "(id {$roe['case']}, index number {$dl_roe})" ) ) {
 				return 'A case number that more than one case carries was answered ' . wp_json_encode( is_wp_error( $by ) ? $by->get_error_message() : $by['id'] ) . '.';
 			}
-			// The command line says it in the same words and does nothing.
+			// What an agent is told of cases that share a name or a number names no folder on this computer: they are told apart by id and number.
+			$told = array();
+			foreach ( array(
+				'a name two cases carry'   => array( 'case' => $name ),
+				'a number two cases carry' => array( 'case' => $dl_roe ),
+				'a name no case has'       => array( 'case' => 'No such caption' ),
+				'no case at all'           => array(),
+			) as $how => $input ) {
+				$answer = lexbunker_tool_case( $input );
+				if ( ! is_wp_error( $answer ) ) {
+					return "Asked with {$how}, the tools answered with a case.";
+				}
+				$told[ $how ] = $answer->get_error_message();
+			}
+			$kept = array_merge( array( $dl_base ), array_filter( array_column( lexbunker_cases(), 'folder' ), 'strlen' ) );
+			foreach ( $told as $how => $words ) {
+				foreach ( $kept as $folder ) {
+					if ( str_contains( $words, $folder ) ) {
+						return "What an agent is told when asked with {$how} names the folder {$folder}: {$words}";
+					}
+				}
+			}
+			// The command line says it in the same words, adds where each case is kept for the person running it, and does nothing.
 			$ran = $wp( "status {$dl_roe}" );
-			if ( 0 === $ran->return_code || ! str_contains( $ran->stderr, 'More than one case answers to' ) || ! str_contains( $ran->stderr, "id {$whole['case']}, case number {$dl_roe}, in {$copy}" ) ) {
+			if ( 0 === $ran->return_code || ! str_contains( $ran->stderr, 'More than one case answers to' ) || ! str_contains( $ran->stderr, "(id {$whole['case']}, case number {$dl_roe})" ) || ! str_contains( $ran->stderr, "id {$whole['case']} is in {$copy}" ) || ! str_contains( $ran->stderr, "id {$roe['case']} is in {$home}" ) ) {
 				return '`wp lexbunker status` of a case number that more than one case carries ended with ' . $ran->return_code . ' and said ' . substr( $ran->stderr, 0, 300 ) . '.';
 			}
 			return true;
