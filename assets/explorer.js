@@ -120,10 +120,12 @@ const count = el( 'span', { className: 'lexbunker-count' } );
 const reading = el( 'span', { className: 'lexbunker-reading' } );
 // What the folder lacks that would say more of its papers. It shows only while nothing is being read.
 const tip = el( 'span', { className: 'lexbunker-tip' } );
-// What the mail added by itself came to. It lies over the bar's right end for a few seconds, so nothing beside it moves.
+// What the mail added by itself came to. It lies over the words of the line for a few seconds, up to the link, so nothing beside it moves.
 const mailed = el( 'span', { className: 'lexbunker-mailed' } );
+// The line's words are one box, beside the link, so that the notice over them ends where the link begins.
+const statusText = el( 'div', { className: 'lexbunker-status-text' }, [ count, reading, tip, mailed ] );
 // What NYSCEF's Document List names that the folder lacks, as a link that opens the list; it is there only while something is missing (assets/missing.js).
-const status = el( 'div', { className: 'lexbunker-status' }, [ count, reading, tip, notYet.link, mailed ] );
+const status = el( 'div', { className: 'lexbunker-status' }, [ statusText, notYet.link ] );
 /** What the court's own list would add to a case that has none, by court: the line, and the whole of it for the pointer. */
 const TIPS = {
 	pacer: [ 'Add the docket sheet (PDF) to this folder for titles', 'Titles and missing dates come from the court’s docket sheet. Save it from PACER, the federal courts’ site, as a PDF into this case’s folder, then choose “Read this folder again”.' ],

@@ -480,56 +480,85 @@ test( 'An account that may read a case but not add a folder is told that an admi
 	expect( help, 'Help' ).toBe( 'Once a case is added, and its folder holds NYSCEF’s Document List, a line under the list says how many papers that list names that the folder lacks. Choose it to see which. Sign in to NYSCEF yourself and download them into the folder. An administrator of this site then reads the folder again. LexBunker never connects to NYSCEF.' );
 } );
 
-test( 'The link in the foot reaches the foot\'s edges without making it taller, its ring stands off its words, and the notice of added mail is never over it', async ( { page, roe, quiet, copyFolder } ) => {
+test( 'The link in the foot reaches the foot\'s edges without making it taller, its ring stands off its words, and the notice of added mail ends where the link begins and is read whole', async ( { page, roe, quiet, copyFolder } ) => {
 	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
 	const mine = { name: copyFolder( 'downloads' ) };
 	await addRoe( page, quiet, mine.name );
 	// The longest sentence the notice says (askKept() in explorer.js): messages added, and attachments added to messages.
 	const NOTICE = 'Mail: 12 added, attachments added to 3 messages';
+	// The words the foot says of what is being read, none, and as many as it says (reading in explorer.js); with them the link has a line of its own in a narrow foot.
+	const READING = [ '', 'Reading scanned pages, 12 of 340' ];
 	let sharing = 0;
-	for ( const [ width, height ] of [ [ 1288, 900 ], [ 1000, 560 ], [ 390, 844 ] ] ) {
+	// At 320 wide the longest sentence needs more lines than the foot has: it is cut at the notice's edge, and the foot is not made taller for it.
+	for ( const [ width, height, whole ] of [ [ 1288, 900, true ], [ 1000, 560, true ], [ 390, 844, true ], [ 320, 568, false ] ] ) {
 		await page.setViewportSize( { width, height } );
 		await page.waitForTimeout( 300 );
-		const found = await page.evaluate( ( sentence ) => {
-			const link = document.querySelector( '.lexbunker-missing-link' );
-			const bar = link.parentElement;
-			const notice = bar.querySelector( '.lexbunker-mailed' );
-			const at = ( box ) => ( { left: box.left, right: box.right, top: box.top, bottom: box.bottom, height: box.height } );
-			// The foot without the link, and with it.
-			link.hidden = true;
-			const without = bar.getBoundingClientRect().height;
-			link.hidden = false;
-			const withLink = bar.getBoundingClientRect().height;
-			notice.textContent = sentence;
-			const one = link.getBoundingClientRect();
-			const style = getComputedStyle( link );
-			// What the pointer finds just inside each edge of the link and at its centre, while the notice shows.
-			const hits = [ one.left + 2, ( one.left + one.right ) / 2, one.right - 2 ].map( ( x ) => document.elementFromPoint( x, ( one.top + one.bottom ) / 2 ) === link );
-			// Whether anything else in the foot stands on the link's line: with no room beside it, the link has a line of its own.
-			const shares = [ ...bar.children ].some( ( child ) => child !== link && child !== notice && child.getClientRects().length && child.getBoundingClientRect().bottom > one.top + 1 );
-			const got = { shares, without, withLink, bar: at( bar.getBoundingClientRect() ), link: at( one ), notice: at( notice.getBoundingClientRect() ), hits, target: parseFloat( style.minHeight ), padding: [ parseFloat( style.paddingLeft ), parseFloat( style.paddingRight ) ], ring: parseFloat( style.outlineWidth ) };
-			notice.textContent = '';
-			return got;
-		}, NOTICE );
+		for ( const words of READING ) {
+			const found = await page.evaluate( ( [ sentence, reads ] ) => {
+				const link = document.querySelector( '.lexbunker-missing-link' );
+				const bar = link.parentElement;
+				const notice = bar.querySelector( '.lexbunker-mailed' );
+				const reading = bar.querySelector( '.lexbunker-reading' );
+				const list = document.querySelector( '#lexbunker-papers' );
+				const at = ( box ) => ( { left: box.left, right: box.right, top: box.top, bottom: box.bottom, height: box.height } );
+				const was = reading.textContent;
+				reading.textContent = reads;
+				// The foot without the link, and with it.
+				link.hidden = true;
+				const without = bar.getBoundingClientRect().height;
+				link.hidden = false;
+				const withLink = bar.getBoundingClientRect().height;
+				// The foot and the list as they stand, and as they stand with the notice shown.
+				const stand = () => JSON.stringify( [ at( bar.getBoundingClientRect() ), at( list.getBoundingClientRect() ) ] );
+				const before = stand();
+				notice.textContent = sentence;
+				const after = stand();
+				const one = link.getBoundingClientRect();
+				const style = getComputedStyle( link );
+				// What the pointer finds just inside each edge of the link and at its centre, while the notice shows.
+				const middle = ( one.top + one.bottom ) / 2;
+				const centre = ( one.left + one.right ) / 2;
+				const hits = [ [ one.left + 2, middle ], [ centre, middle ], [ one.right - 2, middle ], [ centre, one.top + 2 ], [ centre, one.bottom - 2 ] ].map( ( [ x, y ] ) => document.elementFromPoint( x, y ) === link );
+				// Whether anything else in the foot stands on the link's line: with no room beside it, the link has a line of its own.
+				const shares = [ ...bar.children ].some( ( child ) => child !== link && child.getClientRects().length && child.getBoundingClientRect().bottom > one.top + 1 );
+				// Where each line of the notice's words stands, and the part of the foot that is seen.
+				const range = document.createRange();
+				range.selectNodeContents( notice );
+				const barBox = bar.getBoundingClientRect();
+				const seen = { left: barBox.left + bar.clientLeft, right: barBox.left + bar.clientLeft + bar.clientWidth, top: barBox.top + bar.clientTop, bottom: barBox.top + bar.clientTop + bar.clientHeight };
+				const got = { shares, without, withLink, before, after, bar: at( barBox ), seen, link: at( one ), notice: at( notice.getBoundingClientRect() ), lines: [ ...range.getClientRects() ].map( at ), hits, target: parseFloat( style.minHeight ), padding: [ parseFloat( style.paddingLeft ), parseFloat( style.paddingRight ) ] };
+				notice.textContent = '';
+				reading.textContent = was;
+				return got;
+			}, [ NOTICE, words ] );
+			const where = `at ${ width } wide, ${ words ? 'with' : 'without' } what is being read`;
+			sharing += found.shares ? 1 : 0;
+			if ( found.shares ) {
+				expect( found.withLink, `the foot's height with the link, as it is without it ${ where }` ).toBe( found.without );
+				expect( Math.abs( found.link.right - found.bar.right ), `the link reaches the foot's end ${ where }` ).toBeLessThanOrEqual( 1 );
+			} else {
+				expect( found.withLink - found.without, `what the foot grows by when the link has a line of its own ${ where }, no more than that line` ).toBeLessThanOrEqual( found.link.height );
+			}
+			expect( found.link.height, `the link's height ${ where }` ).toBeGreaterThanOrEqual( found.target );
+			expect( Math.abs( found.link.bottom - found.bar.bottom ), `the link reaches the foot's lower edge ${ where }` ).toBeLessThanOrEqual( 1 );
+			expect( found.hits, `what is at the link's edges and centre while the notice shows ${ where }` ).toEqual( [ true, true, true, true, true ] );
+			expect( found.after, `the foot and the list with the notice shown, as they stand without it ${ where }: the foot does not grow and the list does not move` ).toBe( found.before );
+			const apart = found.notice.right <= found.link.left + 0.5 || found.notice.left >= found.link.right - 0.5 || found.notice.bottom <= found.link.top + 0.5 || found.notice.top >= found.link.bottom - 0.5;
+			expect( apart, `the notice's box ${ JSON.stringify( found.notice ) } ends before the link's ${ JSON.stringify( found.link ) } begins ${ where }` ).toBe( true );
+			// Every line of the notice is inside its box and inside what the foot shows, so none of it is cut.
+			const cut = found.lines.filter( ( line ) => line.left < Math.max( found.notice.left, found.seen.left ) - 0.5 || line.right > Math.min( found.notice.right, found.seen.right ) + 0.5 || line.top < Math.max( found.notice.top, found.seen.top ) - 0.5 || line.bottom > Math.min( found.notice.bottom, found.seen.bottom ) + 0.5 );
+			if ( whole ) {
+				expect( cut, `the lines of the notice that stand outside its box or the foot ${ where }, of ${ found.lines.length }` ).toEqual( [] );
+			}
+			expect( Math.min( ...found.padding ), `the room between the link's edge and its words ${ where }, which the ring's width must not pass` ).toBeGreaterThanOrEqual( 3 );
+		}
 		// The keys put the keyboard on the link, so that its ring is drawn.
 		await page.focus( '.lexbunker-missing-link' );
 		await page.keyboard.press( 'ArrowLeft' );
-		const ring = await page.evaluate( () => ( { drawn: document.activeElement.matches( ':focus-visible' ), offset: getComputedStyle( document.activeElement ).outlineOffset } ) );
-		const where = `at ${ width } wide`;
-		sharing += found.shares ? 1 : 0;
-		if ( found.shares ) {
-			expect( found.withLink, `the foot's height with the link, as it is without it ${ where }` ).toBe( found.without );
-			expect( Math.abs( found.link.right - found.bar.right ), `the link reaches the foot's end ${ where }` ).toBeLessThanOrEqual( 1 );
-		} else {
-			expect( found.withLink - found.without, `what the foot grows by when the link has a line of its own ${ where }, no more than that line` ).toBeLessThanOrEqual( found.link.height );
-		}
-		expect( found.link.height, `the link's height ${ where }` ).toBeGreaterThanOrEqual( found.target );
-		expect( Math.abs( found.link.bottom - found.bar.bottom ), `the link reaches the foot's lower edge ${ where }` ).toBeLessThanOrEqual( 1 );
-		expect( found.hits, `what is at the link's left edge, centre and right edge while the notice shows ${ where }` ).toEqual( [ true, true, true ] );
-		expect( Math.abs( found.notice.left - found.bar.left ), `the notice lies over the foot's start ${ where }` ).toBeLessThanOrEqual( 1 );
-		expect( ring.drawn, `the link shows the keyboard on it ${ where }` ).toBe( true );
-		expect( parseFloat( ring.offset ), `the link's ring is drawn inside it ${ where }` ).toBeLessThan( 0 );
-		expect( Math.min( ...found.padding ), `the room between the link's edge and its words ${ where }, which the ring's width must not pass` ).toBeGreaterThanOrEqual( found.ring );
+		const ring = await page.evaluate( () => ( { drawn: document.activeElement.matches( ':focus-visible' ), offset: getComputedStyle( document.activeElement ).outlineOffset, width: parseFloat( getComputedStyle( document.activeElement ).outlineWidth ), room: parseFloat( getComputedStyle( document.activeElement ).paddingLeft ) } ) );
+		expect( ring.drawn, `the link shows the keyboard on it at ${ width } wide` ).toBe( true );
+		expect( parseFloat( ring.offset ), `the link's ring is drawn inside it at ${ width } wide` ).toBeLessThan( 0 );
+		expect( ring.room, `the room between the link's edge and its words at ${ width } wide, which the ring's width must not pass` ).toBeGreaterThanOrEqual( ring.width );
 	}
 	expect( sharing, 'the widths at which the link shares the foot\'s line, where its height is the foot\'s' ).toBeGreaterThan( 0 );
 } );

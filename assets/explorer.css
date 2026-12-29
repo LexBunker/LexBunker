@@ -885,15 +885,30 @@ body {
 	position: relative;
 }
 
-/* What mail was added by itself, over the bar's right end and on its colour, so it hides what is under it and moves nothing. It is never wider than the line it lies over. */
+/* The line's words (how much is listed, what is being read, the tip) are one box that takes the room the link leaves, and lays them out as the line did. The notice of mail lies over this box and no further, so it ends where the link begins. */
+.lexbunker-status-text {
+	position: relative;
+	display: flex;
+	flex: 1 1 auto;
+	flex-wrap: wrap;
+	align-items: center;
+	align-self: stretch;
+	justify-content: space-between;
+	gap: inherit;
+	min-width: 0;
+}
+
+/* What mail was added by itself, over the end of the line's words and on its colour, so it hides what is under it and moves nothing. It is never wider than the words' box, and wraps in it, within the line's height. What does not fit there is cut at the box's edge, from its end, and never paints over the link. */
 .lexbunker-mailed {
 	position: absolute;
 	inset: 0 0 0 auto;
 	max-width: 100%;
 	display: flex;
 	align-items: center;
-	padding: 0 var(--lexbunker-gap);
+	align-items: safe center;
+	padding-inline-start: var(--lexbunker-gap);
 	background: var(--lexbunker-surface);
+	overflow: hidden;
 }
 
 .lexbunker-mailed:empty {
@@ -902,23 +917,14 @@ body {
 
 /* The link that says how many papers are not here yet reaches the bar's edges, as the line under the reader's buttons do: a target's height without making the bar taller. Its ring is drawn inside it, and its words stand off the ring by the same room that the bar gives them at its edge, where the bar does not cut it off. */
 .lexbunker-missing-link {
-	position: relative;
-	z-index: 1;
 	align-self: stretch;
 	padding-inline: var(--lexbunker-gap);
 	margin-block: calc(-1 * var(--lexbunker-nudge));
 	margin-inline-end: calc(-1 * var(--lexbunker-gap));
-	/* The bar's own colour, so that the notice of mail, which lies under the link, does not show through it. */
-	background: var(--lexbunker-surface);
 }
 
 .lexbunker-missing-link:focus-visible {
 	outline-offset: calc(-1 * var(--lexbunker-outline-width));
-}
-
-/* While the link shows, the notice of mail lies over the bar's start, not its end where the link is, and the link is above it, so that the link can always be seen and pressed. */
-.lexbunker-status:has(> .lexbunker-missing-link:not([hidden])) > .lexbunker-mailed {
-	inset: 0 auto 0 0;
 }
 
 /* The tip gives way to whatever is being read, in the same place, and wraps before it crowds the count. */
