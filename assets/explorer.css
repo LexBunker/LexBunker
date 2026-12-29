@@ -36,7 +36,9 @@ body {
 	--lexbunker-no-width: 3.5ch;
 	--lexbunker-filed-width: 10ch;
 	--lexbunker-pages-width: 5ch;
-	--lexbunker-status-height: var(--lexbunker-target);
+	/* A line's rule is part of its height, so a button as tall as a target, stretched over the line's padding, fits between the rule and the line's foot without making the line taller. */
+	--lexbunker-rule-width: 1px;
+	--lexbunker-status-height: calc(var(--lexbunker-target) + var(--lexbunker-rule-width));
 	/* The least width what a status line says of the open paper is given beside its buttons. */
 	--lexbunker-status-words-min: 16rem;
 	--lexbunker-step-size: var(--lexbunker-target);
@@ -896,23 +898,25 @@ body {
 	display: none;
 }
 
-/* The link that says how many papers are not here yet reaches the bar's edges, as the line under the reader's buttons do: a target's height without making the bar taller, and its ring drawn inside it, where the bar does not cut it off. */
+/* The link that says how many papers are not here yet reaches the bar's edges, as the line under the reader's buttons do: a target's height without making the bar taller. Its ring is drawn inside it, and its words stand off the ring by the same room that the bar gives them at its edge, where the bar does not cut it off. */
 .lexbunker-missing-link {
+	position: relative;
+	z-index: 1;
 	align-self: stretch;
+	padding-inline: var(--lexbunker-gap);
 	margin-block: calc(-1 * var(--lexbunker-nudge));
+	margin-inline-end: calc(-1 * var(--lexbunker-gap));
+	/* The bar's own colour, so that the notice of mail, which lies under the link, does not show through it. */
+	background: var(--lexbunker-surface);
 }
 
 .lexbunker-missing-link:focus-visible {
 	outline-offset: calc(-1 * var(--lexbunker-outline-width));
 }
 
-/* While the link shows, the notice of mail lies over the bar's start, not its end where the link is, and gives way to the link when the pointer or the keyboard is on it, so the link is never under it. */
+/* While the link shows, the notice of mail lies over the bar's start, not its end where the link is, and the link is above it, so that the link can always be seen and pressed. */
 .lexbunker-status:has(> .lexbunker-missing-link:not([hidden])) > .lexbunker-mailed {
 	inset: 0 auto 0 0;
-}
-
-.lexbunker-status:has(> .lexbunker-missing-link:is(:hover, :focus-visible)) > .lexbunker-mailed {
-	display: none;
 }
 
 /* The tip gives way to whatever is being read, in the same place, and wraps before it crowds the count. */
