@@ -277,17 +277,19 @@ function lexbunker_which_case( string $folder, array $survey ): WP_Error {
  * only for a PDF no larger than LEXBUNKER_LIST_BYTES, at most
  * LEXBUNKER_LIST_LOOKS of them, those whose names suggest a list or carry
  * the number first and then the newest. A list found is remembered
- * (`$lists`) and kept while its file is as it was. A PDF whose name is a
- * court's for another case is never a list for this one.
+ * (`$lists`) and kept while its file is as it was, as the folder is read
+ * as well as when it is listed: a file that has changed is the case's again
+ * only when the folder is next listed and its first page says so. A PDF
+ * whose name is a court's for another case is never a list for this one.
  *
  * @param string               $folder  The folder's full path.
  * @param string               $only    The index number.
  * @param array<string,string> $lists   The lists found before, by path, each with its file's size and moment (`size:mtime`).
- * @param bool                 $look    Whether to open PDFs to find lists not found yet.
+ * @param bool                 $look    Whether to open PDFs to find lists not found yet, and those whose files have changed.
  * @param int                  $depth   How many folders down to look.
  * @param int                  $entries The most files and folders to look at.
- * @return array{files: list<string>, lists: array<string,string>, passed: int, cut: bool}
- *         `files` are the case's PDFs, `lists` the Document Lists among them as they are now, `passed` how many PDFs the walk saw that are not the case's, and `cut` whether the bound stopped the walk before it had seen the whole folder.
+ * @return array{files: list<string>, lists: array<string,string>, passed: int, cut: bool, seen: list<string>}
+ *         `files` are the case's PDFs, `lists` the Document Lists among them as they are now, `passed` how many PDFs the walk saw that are not the case's, `seen` every PDF it saw, and `cut` whether the bound stopped the walk before it had seen the whole folder.
  */
 function lexbunker_only_files( string $folder, string $only, array $lists = array(), bool $look = false, int $depth = LEXBUNKER_ONLY_DEPTH, int $entries = LEXBUNKER_ONLY_ENTRIES ): array {
 	$walk  = lexbunker_walk_pdfs( $folder, $depth, $entries );
@@ -301,8 +303,8 @@ function lexbunker_only_files( string $folder, string $only, array $lists = arra
 			if ( 'nyscef' === $said['court'] && lexbunker_index_key( $said['case_number'] ) === $key ) {
 				$named[] = $path;
 			}
-		} elseif ( isset( $lists[ $path ] ) && ( ! $look || lexbunker_file_mark( $path ) === $lists[ $path ] ) ) {
-			// A list found before stays while its file is as it was; while reading, whatever it now holds.
+		} elseif ( isset( $lists[ $path ] ) && lexbunker_file_mark( $path ) === $lists[ $path ] ) {
+			// A list found before stays while its file is as it was. What a file now holds is not taken on trust: it waits to be opened when the folder is listed.
 			$kept[ $path ] = $lists[ $path ];
 		} elseif ( $look ) {
 			$ask[] = $path;
@@ -322,6 +324,7 @@ function lexbunker_only_files( string $folder, string $only, array $lists = arra
 		'lists'  => $kept,
 		'passed' => count( $walk['files'] ) - count( $files ),
 		'cut'    => $walk['cut'],
+		'seen'   => $walk['files'],
 	);
 }
 
@@ -404,7 +407,7 @@ function lexbunker_file_mark( string $path ): string {
  * a list. A folder that is not there gives none.
  *
  * @param int $case_id The case.
- * @return array{files: list<string>, lists: array<string,string>, passed: int, cut: bool}
+ * @return array{files: list<string>, lists: array<string,string>, passed: int, cut: bool, seen: list<string>}
  */
 function lexbunker_case_files( int $case_id ): array {
 	$folder = (string) get_term_meta( $case_id, 'folder', true );
@@ -415,6 +418,7 @@ function lexbunker_case_files( int $case_id ): array {
 			'lists'  => array(),
 			'passed' => 0,
 			'cut'    => false,
+			'seen'   => array(),
 		);
 	}
 	if ( '' === $only ) {
@@ -423,6 +427,7 @@ function lexbunker_case_files( int $case_id ): array {
 			'lists'  => array(),
 			'passed' => 0,
 			'cut'    => false,
+			'seen'   => array(),
 		);
 	}
 	return lexbunker_only_files( $folder, $only, lexbunker_case_lists( $case_id ) );

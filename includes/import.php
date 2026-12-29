@@ -122,6 +122,7 @@ function lexbunker_list_folder( string $folder, string $number = '', bool $whole
 			'files'  => lexbunker_folder_pdfs( $folder ),
 			'lists'  => array(),
 			'passed' => 0,
+			'seen'   => array(),
 		);
 	} else {
 		// The lists a case of this number has found before are kept while their files are as they were; others are looked for only here, never while reading.
@@ -139,7 +140,7 @@ function lexbunker_list_folder( string $folder, string $number = '', bool $whole
 		lexbunker_keep_scope( $case_id, $found );
 	}
 
-	$back = lexbunker_mark_gone( $case_id, $files );
+	$back = lexbunker_mark_gone( $case_id, $files, array_diff( $found['seen'], $files ) );
 	// A file that could not be opened is in line again: each listing of the folder tries it once more.
 	foreach ( lexbunker_paper_ids( $case_id, '_lexbunker_failed' ) as $paper_id ) {
 		delete_post_meta( $paper_id, '_lexbunker_failed' );
@@ -467,14 +468,23 @@ function lexbunker_reread_cases( float $box = 0.0 ): array {
  * (lexbunker_file_left()), and only a paper of the folder: mail added to the
  * case is kept by the site, not in the folder, and is passed over.
  *
+ * A case limited to an index number may also pass a file it was looked at
+ * and found not to be the case's, though it is there: a list that came to
+ * hold another case's, in the place the case's own was. Its paper leaves
+ * the case as one whose file has gone, and comes back with the file. Of a
+ * file the walk did not see, as one in a folder that cannot be opened, or
+ * past the bound, nothing is known, and nothing is marked.
+ *
  * @param int      $case_id The case.
  * @param string[] $files   The folder's PDFs as they now are.
+ * @param string[] $passed  The PDFs the walk saw and did not take for the case; none for a case of the whole folder.
  * @return list<int> The papers whose files are back.
  */
-function lexbunker_mark_gone( int $case_id, array $files ): array {
-	$here = array_flip( $files );
-	$ids  = lexbunker_paper_ids( $case_id );
-	$back = array();
+function lexbunker_mark_gone( int $case_id, array $files, array $passed = array() ): array {
+	$here   = array_flip( $files );
+	$passed = array_flip( $passed );
+	$ids    = lexbunker_paper_ids( $case_id );
+	$back   = array();
 	update_meta_cache( 'post', $ids );
 	foreach ( $ids as $id ) {
 		$path = (string) get_post_meta( $id, '_lexbunker_path', true );
@@ -488,7 +498,7 @@ function lexbunker_mark_gone( int $case_id, array $files ): array {
 				delete_post_meta( $id, '_lexbunker_gone' );
 				$back[] = $id;
 			}
-		} elseif ( ! $was && lexbunker_file_left( $path ) ) {
+		} elseif ( ! $was && ( isset( $passed[ $path ] ) || lexbunker_file_left( $path ) ) ) {
 			update_post_meta( $id, '_lexbunker_gone', 1 );
 			// Nothing of it is left to read.
 			delete_post_meta( $id, '_lexbunker_waiting' );
@@ -853,6 +863,9 @@ function lexbunker_spelled_path( string $path ): string {
  * Reads one PDF into the record, new or again. A file no reader can open
  * gives no pages, and is recorded as not opened instead
  * (lexbunker_unopened_paper()): nothing the paper already has is touched.
+ * A NYSCEF Document List is kept as the case's list, except in a case
+ * limited to an index number when its heading names another: that is read
+ * as any paper is.
  *
  * @param string        $path     The PDF's path.
  * @param int           $case_id  The case the paper is in.
@@ -871,7 +884,10 @@ function lexbunker_import_paper( string $path, int $case_id, int $paper_id, stri
 	$stamped    = '';
 	// A PDF that came with a message is never the court's list, whatever it looks like: anyone can send one.
 	$mailed = lexbunker_is_mail_file( $path );
-	if ( ! $mailed && lexbunker_is_nyscef_list( $pages[0] ?? '' ) ) {
+	// A case limited to an index number takes the list that names it and no other: another case's list kept here would title its papers and say what is not here yet.
+	$only   = (string) get_term_meta( $case_id, 'only', true );
+	$theirs = '' !== $only && ! in_array( lexbunker_index_key( $only ), lexbunker_list_index_keys( $pages[0] ?? '' ), true );
+	if ( ! $mailed && ! $theirs && lexbunker_is_nyscef_list( $pages[0] ?? '' ) ) {
 		// The court's list is a table, read by where its columns sit.
 		$pages = lexbunker_pdf_pages( $path, true );
 		$list  = lexbunker_read_nyscef_list( implode( "\n", $pages ) );

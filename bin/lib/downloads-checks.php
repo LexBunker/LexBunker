@@ -482,6 +482,115 @@ $check(
 );
 
 $check(
+	'downloads-list-swapped',
+	'Reading a case',
+	'A Document List a limited case has found is trusted only while its file is as it was, when the case is read as when its folder is listed: a file that comes to hold another case\'s list is not read into the case, and at the next listing it leaves the case though it is still there, with the list of what is not here yet; put back, it returns',
+	static function () use ( $dl_make, $dl_roe, $dl_acme, $dl_forget ) {
+		global $wpdb;
+		$home = $dl_make( 'swapped' );
+		$roe  = lexbunker_list_folder( $home, $dl_roe );
+		if ( is_wp_error( $roe ) ) {
+			return $roe->get_error_message();
+		}
+		$case = $roe['case'];
+		$list = "{$home}/NYSCEF Document List (1).pdf";
+		/** How many pages of the case's papers say a number. */
+		$says = static function ( string $number ) use ( $case, $wpdb ): int {
+			$found = 0;
+			foreach ( lexbunker_paper_ids( $case ) as $id ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- the check reads the words the plugin kept.
+				$found += (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE paper_id = %d AND body LIKE %s', lexbunker_pages_table(), $id, '%' . $wpdb->esc_like( $number ) . '%' ) );
+			}
+			return $found;
+		};
+		/** The paper the case keeps for the list's file. */
+		$paper = static function () use ( $case, $list ): int {
+			foreach ( lexbunker_paper_ids( $case ) as $id ) {
+				if ( $list === (string) get_post_meta( $id, '_lexbunker_path', true ) ) {
+					return $id;
+				}
+			}
+			return 0;
+		};
+		try {
+			$read = lexbunker_read_folder( $case );
+			if ( is_wp_error( $read ) ) {
+				return $read->get_error_message();
+			}
+			$before = lexbunker_missing_listed( $case );
+			if ( ! $paper() || ! $before || ! $says( $dl_roe ) || $says( $dl_acme ) ) {
+				return 'The case did not begin as the check needs it: ' . wp_json_encode( array( 'list paper' => $paper(), 'not here yet' => count( $before ), 'pages naming its number' => $says( $dl_roe ), 'pages naming the other' => $says( $dl_acme ) ) ) . '.';
+			}
+			// The list's file comes to hold Acme's list: the same length, a later moment.
+			$own = (string) file_get_contents( $list ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			copy( "{$home}/print.pdf", $list );
+			touch( $list, time() + 600 );
+			clearstatcache();
+			// The case is read with no listing before it, as it is when its page is opened after the reader changed, or a command reads again.
+			lexbunker_read_folder( $case );
+			if ( $says( $dl_acme ) ) {
+				return 'A read with no listing before it took a file that holds another case\'s list for the case\'s own: ' . $says( $dl_acme ) . ' of the case\'s pages now name the other number.';
+			}
+			if ( lexbunker_missing_listed( $case ) !== $before ) {
+				return 'What is not here yet changed when a file came to hold another case\'s list, before the folder was listed.';
+			}
+			// The folder is listed: the file is no longer the case's, and it is there.
+			lexbunker_list_folder( $home, $dl_roe );
+			$id = $paper();
+			if ( ! file_exists( $list ) || ! $id || ! metadata_exists( 'post', $id, '_lexbunker_gone' ) ) {
+				return 'A file that holds another case\'s list stayed among the case\'s papers at the next listing, though it is no longer one of the case\'s PDFs.';
+			}
+			if ( in_array( $list, lexbunker_case_files( $case )['files'], true ) || lexbunker_court_list( $case ) || lexbunker_missing_listed( $case ) ) {
+				return 'The case kept a list of what is not here yet from a file that is not its list now.';
+			}
+			if ( $says( $dl_acme ) ) {
+				return 'The case holds pages that name the other number after the listing.';
+			}
+			// The case's own list, put back, is the case's again.
+			file_put_contents( $list, $own ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			touch( $list, time() + 1200 );
+			clearstatcache();
+			lexbunker_list_folder( $home, $dl_roe );
+			lexbunker_read_folder( $case );
+			if ( metadata_exists( 'post', $paper(), '_lexbunker_gone' ) || lexbunker_missing_listed( $case ) !== $before ) {
+				return 'The case\'s own list, put back, did not come back to the case with what it says is not here yet.';
+			}
+			return true;
+		} finally {
+			$dl_forget( array( $case ) );
+		}
+	}
+);
+
+$check(
+	'downloads-list-lock',
+	'Reading a case',
+	'A case limited to an index number keeps a Document List only when its heading names that number, from whichever file it is read; a case of a whole folder keeps any list, as it always did',
+	static function () use ( $dl_make, $dl_roe, $dl_forget ) {
+		$home  = $dl_make( 'lock' );
+		$whole = $dl_make( 'lock-whole' );
+		$roe   = lexbunker_list_folder( $home, $dl_roe );
+		$all   = lexbunker_list_folder( $whole, '', true );
+		if ( is_wp_error( $roe ) || is_wp_error( $all ) ) {
+			return is_wp_error( $roe ) ? $roe->get_error_message() : $all->get_error_message();
+		}
+		try {
+			/** Whether the paper made of a file in a case keeps the file's list. */
+			$keeps = static fn ( string $path, int $case ): bool => metadata_exists( 'post', lexbunker_import_paper( $path, $case, 0, lexbunker_file_mark( $path ) ), '_lexbunker_list' );
+			if ( $keeps( "{$home}/print.pdf", $roe['case'] ) ) {
+				return 'A case limited to one index number kept the Document List of another as its own.';
+			}
+			if ( ! $keeps( "{$home}/NYSCEF Document List (1).pdf", $roe['case'] ) ) {
+				return 'A case limited to an index number did not keep the Document List that names it.';
+			}
+			return $keeps( "{$whole}/print.pdf", $all['case'] ) ? true : 'A case of a whole folder did not keep a Document List.';
+		} finally {
+			$dl_forget( array( $roe['case'], $all['case'] ) );
+		}
+	}
+);
+
+$check(
 	'downloads-old-case',
 	'Reading a case',
 	'A case of a whole folder, as every case was before a case could be limited to a number, lists exactly as before: it keeps no number it is limited to, holds every PDF under its folder, those that carry no NYSCEF name and the Document List among them, and marks nothing as gone when the folder is listed again',

@@ -397,7 +397,7 @@ function lexbunker_paper_meta(): array {
 		),
 		'_lexbunker_gone'        => array(
 			'type'        => 'boolean',
-			'description' => 'Present when the paper\'s file was no longer in the folder the last time the folder was read. The paper is kept, with its pages and any correction of them, and left out of what the tools and search answer; removed when the folder is read with the file back in it.',
+			'description' => 'Present when the paper\'s file was no longer in the folder the last time the folder was listed, or was there and no longer one of the case\'s PDFs: for a case limited to an index number, a list that came to hold another case\'s. The paper is kept, with its pages and any correction of them, and left out of what the tools and search answer; removed when the folder is listed with the file back as the case\'s.',
 		),
 		'_lexbunker_number'      => array(
 			'type'        => 'string',
