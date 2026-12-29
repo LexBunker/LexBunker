@@ -40,7 +40,42 @@ const LEXBUNKER_READ_TRIES = 2;
 
 How many requests a file may end, by outlasting what the host allows a request, before it is set aside as not opened (lexbunker_import_paper_begun()).
 
+### LEXBUNKER_READING_FOR
+
+```php
+const LEXBUNKER_READING_FOR = 60;
+```
+
+Seconds a case counts as being read after the last sign of it: a reading that ends clears the sign, one that is cut short leaves it to run out (lexbunker_case_reading()).
+
 ## Functions
+
+### lexbunker_case_reading()
+
+```php
+function lexbunker_case_reading( int $case_id ): bool
+```
+
+Whether a case is being read right now: a reading of its folder
+(lexbunker_read_folder()) has begun or finished a paper within
+LEXBUNKER_READING_FOR seconds and has not ended. A case whose papers only
+wait to be read is not being read; nothing is under way for them.
+
+- `int $case_id`: The case.
+- Returns `bool`
+
+### lexbunker_case_stands()
+
+```php
+function lexbunker_case_stands( int $case_id ): bool
+```
+
+Whether the case is still in the database, asked of the database itself:
+a reading that began before the case was removed in another request
+would otherwise be told by a cache it filled before.
+
+- `int $case_id`: The case.
+- Returns `bool`
 
 ### lexbunker_import_folder()
 

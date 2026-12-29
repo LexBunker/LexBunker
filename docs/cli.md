@@ -211,18 +211,19 @@ its scanned pages. Mail added to the case leaves with it, the site's
 copies too; Mail itself is never touched.
 
 ```
-wp lexbunker forget <case> [--yes]
+wp lexbunker forget <case> [--yes] [--force]
 ```
 
 | Option | What it is | Default | One of |
 | --- | --- | --- | --- |
 | `<case>` | The case: its name, case number, slug or id. |  |  |
 | `[--yes]` | Remove it without asking first. |  |  |
+| `[--force]` | Remove it although its folder is being read. The reading stops at the next paper. |  |  |
 
 ```
 $ wp lexbunker forget I2099000123
 Remove "Jane Q Roe v. John Q Public" and its 11 papers from the record? The PDFs and the folder /Users/you/Cases/Roe are not touched. [y/n] y
-Success: Jane Q Roe v. John Q Public: 11 papers and 11 pages removed from the record. The PDFs and the folder are untouched.
+Success: Jane Q Roe v. John Q Public: 11 papers (0 of them mail), 11 pages and 0 lines of what an agent read removed from the record. The PDFs and the folder are untouched.
 ```
 
 ## wp lexbunker import

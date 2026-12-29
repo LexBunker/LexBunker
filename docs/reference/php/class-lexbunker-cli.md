@@ -289,7 +289,7 @@ its scanned pages. Mail added to the case leaves with it, the site's
 copies too; Mail itself is never touched.
 
 - `array $args`: The case.
-- `array $assoc_args`: Whether to ask first.
+- `array $assoc_args`: Whether to ask first, and whether to remove a case that is being read.
 
 ### Lexbunker_CLI::reads()
 

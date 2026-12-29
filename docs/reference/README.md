@@ -66,7 +66,9 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_case_mail()`](php/mail-export.md#lexbunker_case_mail) | includes/mail-export.php | The messages a case holds, the oldest first, and of them only those from, to or copied to the addresses asked for when any are. |
 | [`lexbunker_case_meta()`](php/record.md#lexbunker_case_meta) | includes/record.php | What a case keeps beside its name, by term meta key: the key's type and what it holds. |
 | [`LEXBUNKER_CASE_NUMBER`](php/read.md#lexbunker_case_number) | includes/read.php | A federal case number as CM/ECF prints it on a header: "1:31-cv-01234", "3-31-40125-abc", "31-40125". |
+| [`lexbunker_case_reading()`](php/import.md#lexbunker_case_reading) | includes/import.php | Whether a case is being read right now: a reading of its folder (lexbunker_read_folder()) has begun or finished a paper within LEXBUNKER_READING_FOR seconds and has not ended. |
 | [`lexbunker_case_row()`](php/record.md#lexbunker_case_row) | includes/record.php | A case as the record keeps it: its name, its court, its case number, its folder, how many papers it has, and whether its folder holds the court's own list (`listed`). |
+| [`lexbunker_case_stands()`](php/import.md#lexbunker_case_stands) | includes/import.php | Whether the case is still in the database, asked of the database itself: a reading that began before the case was removed in another request would otherwise be told by a cache it filled before. |
 | [`lexbunker_cases()`](php/record.md#lexbunker_cases) | includes/record.php | Every case, by name. |
 | [`lexbunker_change_mail_never()`](php/mail-never.md#lexbunker_change_mail_never) | includes/mail-never.php | Adds addresses to the list a case never takes mail from, and takes others off it. |
 | [`lexbunker_cite()`](php/record.md#lexbunker_cite) | includes/record.php | How the court cites a paper: "NYSCEF Doc. |
@@ -520,6 +522,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`LEXBUNKER_READ_TRIES`](php/import.md#lexbunker_read_tries) | includes/import.php | How many requests a file may end, by outlasting what the host allows a request, before it is set aside as not opened (lexbunker_import_paper_begun()). |
 | [`lexbunker_read_words()`](php/reads.md#lexbunker_read_words) | includes/reads.php | A search or a citation cut to what a line keeps, with its spaces evened. |
 | [`LEXBUNKER_READER`](php/read.md#lexbunker_reader) | includes/read.php | The version of how a file is read: what its name, its stamp and a court's list are taken to say, and whether its pages are a transcript's, which are then read as they are laid out. |
+| [`LEXBUNKER_READING_FOR`](php/import.md#lexbunker_reading_for) | includes/import.php | Seconds a case counts as being read after the last sign of it: a reading that ends clears the sign, one that is cut short leaves it to run out (lexbunker_case_reading()). |
 | [`lexbunker_reads()`](php/reads.md#lexbunker_reads) | includes/reads.php | The newest lines, newest first. |
 | [`lexbunker_reads_count()`](php/reads.md#lexbunker_reads_count) | includes/reads.php | How many lines are kept. |
 | [`LEXBUNKER_READS_KEPT`](php/reads.md#lexbunker_reads_kept) | includes/reads.php | How many lines are kept: the newest, the oldest dropped as new ones come. |

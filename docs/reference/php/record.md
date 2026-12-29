@@ -569,7 +569,7 @@ How the court cites a paper: "NYSCEF Doc. No. 5" in New York, "ECF No. 5" in fed
 ### lexbunker_forget_case()
 
 ```php
-function lexbunker_forget_case( int $case_id )
+function lexbunker_forget_case( int $case_id, bool $force = false )
 ```
 
 Removes a case from the record: its papers, the words on their pages, and
@@ -577,8 +577,16 @@ the case itself. Only the record goes. The PDFs and their folder are not
 touched, so reading the folder again brings the case back, without any
 corrections made to its scanned pages. Mail added to the case goes with
 it, the site's copies too (lexbunker_forget_mail_files()); Mail itself is
-not touched, so the messages can be found and added again.
+not touched, so the messages can be found and added again. What an agent
+has read of the case (lexbunker_clear_reads()) and the case's turn at
+adding mail by itself go too; the case's other settings are term meta and
+go with the case.
+
+A case whose folder is being read is refused, since the reading would put
+back what was removed, unless `$force` says to remove it anyway; the
+reading then stops at the next paper (lexbunker_read_folder()).
 
 - `int $case_id`: The case.
-- Returns `array{name: string, folder: string, papers: int, pages: int}|WP_Error`: What was removed.
+- `bool $force`: Whether to remove the case although it is being read.
+- Returns `array{name: string, folder: string, papers: int, pages: int, mail: int, reads: int}|WP_Error`: What was removed; `papers` counts the messages too, `mail` says how many of them.
 
