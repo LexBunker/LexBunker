@@ -362,6 +362,10 @@ function lexbunker_list_candidates( array $paths, string $key ): array {
  * @return bool
  */
 function lexbunker_is_list_for( string $path, string $key ): bool {
+	// A copy that came with a message is not the court's list (lexbunker_is_mail_file() in includes/mail.php).
+	if ( lexbunker_is_mail_file( $path ) ) {
+		return false;
+	}
 	$first = lexbunker_pdf_first_page( $path );
 	return '' !== $first && lexbunker_is_nyscef_list( $first ) && in_array( $key, lexbunker_list_index_keys( $first ), true );
 }

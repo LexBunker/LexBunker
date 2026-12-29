@@ -778,6 +778,30 @@ $check(
 );
 
 $check(
+	'downloads-mailed-list',
+	'Reading a case',
+	'A copy of the Document List that came with a message is not found as the list of a case limited to its number, though the same file is where the folder holds it',
+	static function () use ( $dl_roe ) {
+		$key  = lexbunker_index_key( $dl_roe );
+		$dir  = lexbunker_mail_folder( true ) . '/downloads-list';
+		$copy = $dir . '/Document List.pdf';
+		wp_mkdir_p( $dir );
+		copy( '/cases/nyscef/Document List.pdf', $copy );
+		try {
+			$kept   = lexbunker_is_list_for( '/cases/nyscef/Document List.pdf', $key );
+			$mailed = lexbunker_is_list_for( $copy, $key );
+		} finally {
+			wp_delete_file( $copy );
+			rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- the folder this check made, now empty.
+		}
+		if ( ! $kept ) {
+			return 'The Document List was not found as the list of its own number where it is kept.';
+		}
+		return $mailed ? 'A copy kept under the mail folder was found as the list.' : true;
+	}
+);
+
+$check(
 	'downloads-ambiguous',
 	'Reading a case',
 	'Words that name more than one case mean none of them: a caption that two index numbers of one folder share, or a case number read from a folder of downloads and from a folder of its own, is refused in plain words that list the cases with the id to say instead; the id, the slug, and a name or number only one case has still find their case',
