@@ -2961,7 +2961,7 @@ $check(
 		}
 		$ids = lexbunker_paper_ids( $case['id'] );
 		$ran = $wp( 'forget commands --yes' );
-		if ( 0 !== $ran->return_code || ! preg_match( '/commands: 8 papers and \d+ pages removed from the record\. The PDFs and the folder are untouched\./', $ran->stdout ) ) {
+		if ( 0 !== $ran->return_code || ! preg_match( '/commands: 8 papers \(0 of them mail\), \d+ pages and \d+ lines of what an agent read removed from the record\. The PDFs and the folder are untouched\./', $ran->stdout ) ) {
 			return "It ended with {$ran->return_code} and printed: " . substr( $ran->stdout . $ran->stderr, 0, 200 );
 		}
 		if ( lexbunker_find_case( 'commands' ) || $pages_of( $ids ) || 8 !== count( lexbunker_folder_pdfs( '/cases/commands' ) ) ) {
