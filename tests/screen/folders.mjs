@@ -6,13 +6,17 @@
  */
 import { STEP_MS } from './site.mjs';
 
+/** In the open chooser, goes to the folder the made-up cases are in. */
+export const inCases = async ( page ) => {
+	await page.waitForSelector( '.lexbunker-crumbs button' );
+	await page.evaluate( () => document.querySelector( '.lexbunker-crumbs button' ).click() );
+	await openFolder( page, 'cases' );
+};
 /** Opens "Add a case…" from the More menu and goes to the folder the made-up cases are in. */
 export const toCases = async ( page ) => {
 	await page.click( '.lexbunker-more' );
 	await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-menu button' ) ].find( ( b ) => b.textContent.startsWith( 'Add a case' ) ).click() );
-	await page.waitForSelector( '.lexbunker-crumbs button' );
-	await page.evaluate( () => document.querySelector( '.lexbunker-crumbs button' ).click() );
-	await openFolder( page, 'cases' );
+	await inCases( page );
 };
 /** Opens a folder the chooser lists, by its name. */
 export const openFolder = async ( page, name ) => {

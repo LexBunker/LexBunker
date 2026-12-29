@@ -8,7 +8,7 @@
 import { copyFileSync, readdirSync, rmSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import { test, expect, STEP_MS, picture } from './site.mjs';
-import { toCases, openFolder, addIt } from './folders.mjs';
+import { toCases, inCases, openFolder, addIt } from './folders.mjs';
 import { listenTo } from './keys.mjs';
 
 /** The PDFs the Downloads folder (bin/lib/generated-case.mjs) holds directly, the one inside "Case papers" not counted. */
@@ -174,6 +174,29 @@ test( 'A folder of one case, with a few other PDFs, is added at once, without a 
 	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open && document.querySelectorAll( '.lexbunker-row' ).length === 6, undefined, { timeout: STEP_MS } );
 	expect( await page.evaluate( () => document.querySelector( '#lexbunker-chooser-title' ).textContent ), 'the chooser was never asked which case' ).toBe( 'Add a case' );
 	expect( await footLink( page ), 'the foot of a case with no Document List' ).toBe( '' );
+} );
+
+test( 'On a first visit, with no case yet, the folder of several cases asks which, and the case chosen is shown with what is not here yet', async ( { page, site, signedIn, quiet, copyFolder } ) => {
+	const mine = copyFolder( 'downloads' );
+	// The site is shown as a first visit until a case is added: the list of cases is empty, as it is for a site that has none.
+	let bare = true;
+	await page.route( ( url ) => /lexbunker\/v1\/cases/.test( decodeURIComponent( url.href ) ), ( route ) => bare && route.request().method() === 'GET' ? route.fulfill( { contentType: 'application/json', body: '[]' } ) : route.continue() );
+	await page.goto( `${ site.url }/`, { waitUntil: 'networkidle' } );
+	expect( await page.evaluate( () => !! document.querySelector( '.lexbunker-bar' ).offsetParent ), 'the bar of a case is not on a first visit' ).toBe( false );
+	await page.click( '.lexbunker-first button' );
+	await page.waitForSelector( '.lexbunker-dialog[open]', { timeout: STEP_MS } );
+	await inCases( page );
+	await openFolder( page, mine );
+	await addIt( page, DIRECT_PDFS );
+	await asked( page );
+	expect( ( await question( page ) ).choices, 'the choices on a first visit' ).toEqual( CHOICES );
+	bare = false;
+	await page.keyboard.press( 'Enter' );
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open && document.querySelector( '.lexbunker-count' ).textContent === '7 files', undefined, { timeout: STEP_MS } );
+	await quiet();
+	await page.waitForFunction( () => document.querySelector( '.lexbunker-missing-link' ) && ! document.querySelector( '.lexbunker-missing-link' ).hidden, undefined, { timeout: STEP_MS } );
+	expect( await footLink( page ), 'the foot of the first case' ).toBe( '3 papers not here yet' );
+	expect( await page.evaluate( () => !! document.querySelector( '.lexbunker-bar' ).offsetParent ), 'the bar is shown once there is a case' ).toBe( true );
 } );
 
 test( 'A folder with no folder in it asks which case without the line that says it holds no folders', async ( { page, site, roe, copyFolder } ) => {
