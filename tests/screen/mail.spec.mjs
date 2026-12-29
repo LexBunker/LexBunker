@@ -504,18 +504,30 @@ test( "While messages are being added no button of the Mail dialog begins other 
 		await quiet();
 		await page.click( '.lexbunker-mail-open' );
 		await page.waitForSelector( `${ mailDialog }[open]` );
+		// The dialog asks which addresses the case keeps and says so in its list; that answer is the dialog's own, so it is waited for here and not left to quiet(), which can look before the request has gone out.
+		await page.waitForSelector( `${ mailDialog } .lexbunker-found > .lexbunker-empty`, { timeout: STEP_MS } );
 		await quiet();
-		const before = await page.evaluate( ( selector ) => document.querySelector( selector ).innerText, mailDialog );
+		// What the dialog shows is its text without its live region, which still holds what was said while the dialog was open for the first case and drops each line by itself ten seconds after it was said. What is said from now on is written down instead, so a line the late answer speaks is found, and a line that only runs out is not.
+		const shown = () => page.evaluate( ( selector ) => [ ...document.querySelector( selector ).children ].filter( ( part ) => ! part.matches( '.lexbunker-hidden' ) ).map( ( part ) => part.innerText ).join( '\n' ), mailDialog );
+		const before = await shown();
+		await page.evaluate( ( selector ) => {
+			window.said = [];
+			new MutationObserver( ( changes ) => changes.forEach( ( change ) => change.addedNodes.forEach( ( node ) => window.said.push( node.textContent ) ) ) ).observe( document.querySelector( `${ selector } > .lexbunker-hidden` ), { childList: true, subtree: true } );
+		}, mailDialog );
+		// The one request the first case's answer makes when the page takes it in: the papers of that case are asked for again.
+		const taken = page.waitForResponse( ( answer ) => new RegExp( `/papers[?&]case=${ first }(&|$)` ).test( decodeURIComponent( answer.url() ) ), { timeout: STEP_MS } );
 		await page.evaluate( () => window.adding.letGo() );
+		await taken;
 		await quiet();
 		await page.waitForTimeout( QUIET_MS );
-		const after = await page.evaluate( ( selector ) => document.querySelector( selector ).innerText, mailDialog );
+		const after = await shown();
+		const spoken = await page.evaluate( () => window.said );
 		const sent = await page.evaluate( () => window.adding.sent.join( ',' ) );
 		if ( sent !== first ) {
 			return `The adding was sent for the cases ${ sent }, where one sending for case ${ first } was wanted.`;
 		}
-		if ( after !== before || ( await buttons() ) !== 'Find can be pressed, Add waits, Update can be pressed, Kept addresses can be pressed' ) {
-			return `Opened for another case, the dialog changed when the first case's answer came, or its buttons wait (${ await buttons() }). It read: ${ after.replace( /\s+/g, ' ' ).slice( 0, 300 ) }`;
+		if ( after !== before || spoken.length || ( await buttons() ) !== 'Find can be pressed, Add waits, Update can be pressed, Kept addresses can be pressed' ) {
+			return `Opened for another case, the dialog changed when the first case's answer came, said something, or its buttons wait (${ await buttons() }). Before: ${ before.replace( /\s+/g, ' ' ) } After: ${ after.replace( /\s+/g, ' ' ) } Said: ${ spoken.join( ' | ' ) }`;
 		}
 		await page.keyboard.press( 'Escape' );
 		return true;
