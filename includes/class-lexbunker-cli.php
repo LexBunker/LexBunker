@@ -306,7 +306,7 @@ class Lexbunker_CLI {
 			WP_CLI::line( $trial[ $part ] ? sprintf( '%s (%d):', $heading, count( $trial[ $part ] ) ) : "{$heading} (none)." );
 			foreach ( $trial[ $part ] as $row ) {
 				$standing = isset( $row['status'] ) ? ': ' . str_replace( '_', ' ', $row['status'] ) . ( empty( $row['superseded_by'] ) ? '' : ' by ' . implode( ', ', $row['superseded_by'] ) ) . '.' : '. ' . $row['why'];
-				WP_CLI::line( '  ' . self::paper_line( $row ) . ( 'net_worth' === $part && '' !== $row['party'] ? " for {$row['party']}" . ( 'filer' === $row['party_from'] ? ' (the filer; the list does not say the party)' : '' ) : '' ) . $standing );
+				WP_CLI::line( '  ' . self::paper_line( $row ) . ( 'net_worth' === $part && '' !== ( $row['party'] ?? '' ) ? " for {$row['party']}" . ( 'filer' === $row['party_from'] ? ' (the filer; the list does not say the party)' : '' ) : '' ) . $standing );
 			}
 		}
 		foreach ( $trial['exhibit_lists'] as $list ) {

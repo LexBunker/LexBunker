@@ -35,8 +35,11 @@ const LEXBUNKER_EXHIBIT_TIES_KEY = '_lexbunker_exhibit_ties';
 /** Lines of an exhibit list the tool lists at most for each list. */
 const LEXBUNKER_EXHIBIT_LIMIT = 200;
 
-/** What every exhibit list is answered with. */
-const LEXBUNKER_EXHIBIT_SAYS = 'An exhibit named on a party\'s list is what that party listed, not what the court received. A line is tied to a paper only when a person confirmed it, or it names a document number; a suggested paper is not a tie. Many trial exhibits are never filed, so no paper tied is a normal answer.';
+/** Lines of an exhibit list that could not be read the tool lists at most for each list. */
+const LEXBUNKER_EXHIBIT_UNREAD_LIMIT = 20;
+
+/** Characters of a line that could not be read the tool gives. */
+const LEXBUNKER_EXHIBIT_UNREAD_CHARS = 80;
 
 /**
  * The exhibits an exhibit list's pages name.
@@ -54,7 +57,7 @@ function lexbunker_exhibit_lines( array $pages ): array {
 			if ( '' === $line ) {
 				continue;
 			}
-			if ( preg_match( '/^(?:[A-Z][A-Za-z\'’-]*\s+){0,2}?(?:Exhibit|Ex\.?)\s+([A-Z]{1,2}|\d{1,3}[A-Z]?)\s*[-:–.)]\s*(\S.*)$/u', $line, $m ) ) {
+			if ( preg_match( '/^(?:[A-Z][A-Za-z\'’-]*\s+){0,2}?(?i:Exhibit|Ex\.?)\s+([A-Z]{1,2}|\d{1,3}[A-Z]?)\s*[-:–.)]\s*(\S.*)$/u', $line, $m ) ) {
 				$labelled[] = array(
 					'label'       => $m[1],
 					'description' => $m[2],
@@ -69,7 +72,7 @@ function lexbunker_exhibit_lines( array $pages ): array {
 			} elseif ( preg_match( '/\bex(?:hibit|\.)/i', $line ) && ! preg_match( '/\bexhibit\s+list\b/i', $line ) ) {
 				$unread[] = array(
 					'page' => $at + 1,
-					'text' => mb_substr( $line, 0, 200 ),
+					'text' => mb_substr( $line, 0, LEXBUNKER_EXHIBIT_UNREAD_CHARS ),
 				);
 			}
 		}
@@ -78,6 +81,18 @@ function lexbunker_exhibit_lines( array $pages ): array {
 		'read'   => array() !== $labelled ? $labelled : $numbered,
 		'unread' => $unread,
 	);
+}
+
+/**
+ * What a person's tie of an exhibit is kept under: the line's page, label and a digest of its words, so a tie
+ * is of that line and not of every line with its label, and a list read again with other words on that line
+ * does not carry the tie to them.
+ *
+ * @param array $line The line: `label`, `description` and `page`.
+ * @return string
+ */
+function lexbunker_exhibit_id( array $line ): string {
+	return $line['page'] . ':' . $line['label'] . ':' . substr( md5( $line['description'] ), 0, 8 );
 }
 
 /**
@@ -114,16 +129,17 @@ function lexbunker_exhibit_day( string $text ): string {
 /**
  * Which paper an exhibit line is tied to, if any.
  *
- * @param array<string, int|string> $said    What a person tied, by label.
+ * @param array<string, int|string> $said    What a person tied, by lexbunker_exhibit_id().
  * @param array                     $line    The line: `label` and `description`.
  * @param array<string, array>      $numbers The case's numbered papers, as lexbunker_trial_entries() gives them, by number.
  * @return array{status: string, number: int|string|null}
  */
 function lexbunker_exhibit_tie( array $said, array $line, array $numbers ): array {
-	if ( isset( $said[ $line['label'] ] ) && isset( $numbers[ (string) $said[ $line['label'] ] ] ) ) {
+	$id = lexbunker_exhibit_id( $line );
+	if ( isset( $said[ $id ] ) && isset( $numbers[ (string) $said[ $id ] ] ) ) {
 		return array(
 			'status' => 'person',
-			'number' => $said[ $line['label'] ],
+			'number' => $said[ $id ],
 		);
 	}
 	if ( preg_match( '/\b(?:NYSCEF\s+)?Doc(?:ument|\.)?\s*(?:No\.?|#)\s*(\d+)\b/i', $line['description'], $m ) && isset( $numbers[ $m[1] ] ) ) {
@@ -166,7 +182,12 @@ function lexbunker_exhibit_lists( array $case, array $entries ): array {
 	// Each party's newest list by filing day: a list with no day is not compared, nor is one on the same day as another.
 	$days = array();
 	foreach ( $lists as $at => $list ) {
-		$days[ lexbunker_trial_party( $list )['key'] ][ $list['day'] ][] = $at;
+		$party = lexbunker_trial_party( $list );
+		// A list whose party is not known is nobody's: it never supersedes another, nor is superseded.
+		if ( 'filer' === $party['from'] && '' === $party['label'] ) {
+			continue;
+		}
+		$days[ $party['key'] ][ $list['day'] ][] = $at;
 	}
 	$standing = array();
 	foreach ( $days as $by_day ) {
@@ -194,9 +215,10 @@ function lexbunker_exhibit_lists( array $case, array $entries ): array {
 		$pages = $list['paper'] ? array_filter( lexbunker_page_bodies( $list['paper']['id'] ), static fn ( string $body ): bool => '' !== trim( $body ) ) : array();
 		if ( ! $pages ) {
 			$out[] = $row + array(
-				'exhibits' => array(),
-				'unread'   => array(),
-				'say'      => $list['paper'] ? 'No words have been read from its pages yet, so its exhibits are not listed. A scan is read by OCR from the screen.' : 'The list is not in the case\'s folder, so its exhibits are not listed.',
+				'exhibits'     => array(),
+				'unread'       => array(),
+				'unread_total' => 0,
+				'say'          => $list['paper'] ? 'No words have been read from its pages yet, so its exhibits are not listed. A scan is read by OCR from the screen.' : 'The list is not in the case\'s folder, so its exhibits are not listed.',
 			);
 			continue;
 		}
@@ -208,15 +230,17 @@ function lexbunker_exhibit_lists( array $case, array $entries ): array {
 				'label'       => $line['label'],
 				'description' => $line['description'],
 				'page'        => $line['page'],
-				'cite'        => lexbunker_cite( $case['court'], $list['number'] ?? 0, $line['page'] ),
+				'tie_id'      => lexbunker_exhibit_id( $line ),
+				'cite'        => lexbunker_tool_cite_of( $case, $list['paper'], $line['page'] ),
 				'tie'         => $tie['status'],
 				'tied_to'     => null === $tie['number'] ? null : lexbunker_cite( $case['court'], $tie['number'] ),
 			);
 		}
 		$out[] = $row + array(
-			'exhibits' => array_slice( $exhibits, 0, LEXBUNKER_EXHIBIT_LIMIT ),
-			'unread'   => $found['unread'],
-			'say'      => count( $exhibits ) > LEXBUNKER_EXHIBIT_LIMIT ? 'It names more exhibits than are listed here.' : ( $exhibits ? '' : 'No line of its pages begins as an exhibit does, so none is listed. Read its pages to see what it names.' ),
+			'exhibits'     => array_slice( $exhibits, 0, LEXBUNKER_EXHIBIT_LIMIT ),
+			'unread'       => array_slice( $found['unread'], 0, LEXBUNKER_EXHIBIT_UNREAD_LIMIT ),
+			'unread_total' => count( $found['unread'] ),
+			'say'          => count( $exhibits ) > LEXBUNKER_EXHIBIT_LIMIT ? 'It names more exhibits than are listed here.' : ( $exhibits ? '' : 'No line of its pages begins as an exhibit does, so none is listed. Read its pages to see what it names.' ),
 		);
 	}
 	return $out;
@@ -226,11 +250,11 @@ function lexbunker_exhibit_lists( array $case, array $entries ): array {
  * Keeps which paper a person says an exhibit line is, or clears it.
  *
  * @param int        $paper_id The exhibit list.
- * @param string     $label    The exhibit's label on that list.
+ * @param string     $exhibit  The line's `tie_id`, as lexbunker_exhibit_lists() gives it. A tie whose line has since changed can still be cleared by it.
  * @param int|string $number   The paper's document number, or 0 to clear the tie.
  * @return array<string, int|string>|WP_Error The ties kept for the list.
  */
-function lexbunker_set_exhibit_tie( int $paper_id, string $label, int|string $number ) {
+function lexbunker_set_exhibit_tie( int $paper_id, string $exhibit, int|string $number ) {
 	if ( LEXBUNKER_PAPER !== get_post_type( $paper_id ) ) {
 		return new WP_Error( 'lexbunker_no_paper', __( 'That paper is not in this case\'s folder.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
@@ -238,20 +262,20 @@ function lexbunker_set_exhibit_tie( int $paper_id, string $label, int|string $nu
 	if ( 'trial-exhibit-list' !== $paper['paper_kind'] ) {
 		return new WP_Error( 'lexbunker_not_exhibit_list', __( 'Only a trial exhibit list has exhibits to tie to papers.', 'lexbunker' ), array( 'status' => 400 ) );
 	}
-	$lines = lexbunker_exhibit_lines( lexbunker_page_bodies( $paper_id ) )['read'];
-	if ( ! in_array( $label, array_column( $lines, 'label' ), true ) ) {
-		return new WP_Error( 'lexbunker_no_exhibit', __( 'That exhibit is not on this list.', 'lexbunker' ), array( 'status' => 404 ) );
-	}
 	$ties = array_filter( (array) get_post_meta( $paper_id, LEXBUNKER_EXHIBIT_TIES_KEY, true ) );
-	if ( 0 === $number || '' === $number ) {
-		unset( $ties[ $label ] );
+	if ( in_array( (string) $number, array( '0', '' ), true ) ) {
+		unset( $ties[ $exhibit ] );
 	} else {
+		$ids = array_map( 'lexbunker_exhibit_id', lexbunker_exhibit_lines( lexbunker_page_bodies( $paper_id ) )['read'] );
+		if ( ! in_array( $exhibit, $ids, true ) ) {
+			return new WP_Error( 'lexbunker_no_exhibit', __( 'That exhibit is not on this list.', 'lexbunker' ), array( 'status' => 404 ) );
+		}
 		$case = wp_get_object_terms( $paper_id, LEXBUNKER_CASE, array( 'fields' => 'ids' ) );
 		$held = $case ? lexbunker_papers( (int) $case[0] ) : array();
 		if ( ! in_array( (string) $number, array_map( 'strval', array_column( $held, 'number' ) ), true ) ) {
 			return new WP_Error( 'lexbunker_no_such_paper', __( 'No paper with that number is in this case\'s folder.', 'lexbunker' ), array( 'status' => 404 ) );
 		}
-		$ties[ $label ] = $number;
+		$ties[ $exhibit ] = $number;
 	}
 	$ties ? update_post_meta( $paper_id, LEXBUNKER_EXHIBIT_TIES_KEY, $ties ) : delete_post_meta( $paper_id, LEXBUNKER_EXHIBIT_TIES_KEY );
 	return $ties;
@@ -270,11 +294,11 @@ function lexbunker_can_tie_exhibit( $request = null ) {
 /**
  * Keeps which paper a person says an exhibit is (lexbunker_set_exhibit_tie()).
  *
- * @param WP_REST_Request $request The request, with the list's `id`, the exhibit's `label` and the paper's `number`.
+ * @param WP_REST_Request $request The request, with the list's `id`, the exhibit's `exhibit` and the paper's `number`.
  * @return array{ties: array}|WP_Error
  */
 function lexbunker_route_tie_exhibit( WP_REST_Request $request ) {
-	$ties = lexbunker_set_exhibit_tie( (int) $request['id'], (string) $request['label'], $request['number'] );
+	$ties = lexbunker_set_exhibit_tie( (int) $request['id'], (string) $request['exhibit'], $request['number'] );
 	return is_wp_error( $ties ) ? $ties : array( 'ties' => $ties );
 }
 
@@ -288,17 +312,16 @@ function lexbunker_register_exhibit_routes(): void {
 			'permission_callback' => 'lexbunker_can_tie_exhibit',
 			'callback'            => 'lexbunker_route_tie_exhibit',
 			'args'                => array(
-				'id'     => array(
+				'id'      => array(
 					'type'        => 'integer',
 					'description' => 'The exhibit list, by paper id.',
 				),
-				'label'  => array(
+				'exhibit' => array(
 					'type'        => 'string',
 					'required'    => true,
-					'description' => 'The exhibit\'s label on the list, such as A or 2.',
+					'description' => 'The exhibit line, by the `tie_id` the Trial set gives it.',
 				),
-				'number' => array(
-					'type'        => array( 'integer', 'string' ),
+				'number'  => array(
 					'required'    => true,
 					'description' => 'The document number of the paper the exhibit is, or 0 to clear the tie. A person\'s word outranks a number the line names.',
 				),

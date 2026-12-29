@@ -338,8 +338,8 @@ Permission: `lexbunker_can_tie_exhibit()`. Who may tie an exhibit to a paper: a 
 | Argument | Type | In the | Required | Default | What it is |
 | --- | --- | --- | --- | --- | --- |
 | `id` | integer | address |  |  | The exhibit list, by paper id. |
-| `label` | string | request | yes |  | The exhibit's label on the list, such as A or 2. |
-| `number` | Array | request | yes |  | The document number of the paper the exhibit is, or 0 to clear the tie. A person's word outranks a number the line names. |
+| `exhibit` | string | request | yes |  | The exhibit line, by the `tie_id` the Trial set gives it. |
+| `number` |  | request | yes |  | The document number of the paper the exhibit is, or 0 to clear the tie. A person's word outranks a number the line names. |
 
 Answered by `lexbunker_route_tie_exhibit()`.
 

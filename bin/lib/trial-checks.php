@@ -327,6 +327,8 @@ $party_rows = array(
 	15 => $party_row( 'STATEMENT OF NET WORTH', '2099-07-02', 'Smith, Pat', 'Plaintiff and Defendant' ),
 	16 => $party_row( 'TRIAL - EXHIBIT LIST', '2099-09-01', 'Doe, Alex (Attorney for Plaintiff)' ),
 	17 => $party_row( 'TRIAL - EXHIBIT LIST', '2099-09-05', 'Smith, Pat (Attorney for Plaintiff)' ),
+	18 => $party_row( 'TRIAL - EXHIBIT LIST', '2099-09-01', '' ),
+	19 => $party_row( 'TRIAL - EXHIBIT LIST', '2099-09-05', '' ),
 );
 $party_name = 'Roe v. Roe (parties)';
 $party_case = scorecard_orders_case(
@@ -351,7 +353,29 @@ if ( $party_case ) {
 		2,
 		array(
 			'source' => 'text',
-			'body'   => 'Exhibit D - Transcript of June 10, 2099',
+			'body'   => "EXHIBIT D - Transcript of June 10, 2099\nExhibit A - A second letter",
+		),
+		true
+	);
+	// An exhibit list the court gave no number, whose pages say more lines mention an exhibit than could be read.
+	$bare_list = wp_insert_post(
+		array(
+			'post_type'   => LEXBUNKER_PAPER,
+			'post_status' => 'publish',
+			'post_title'  => 'Defendant exhibits',
+			'meta_input'  => array(
+				'_lexbunker_path' => '/cases/parties/Defendant exhibits.pdf',
+			),
+		)
+	);
+	wp_set_object_terms( $bare_list, $party_case, LEXBUNKER_CASE );
+	lexbunker_set_paper_kind( $bare_list, 'trial-exhibit-list' );
+	lexbunker_write_page(
+		$bare_list,
+		1,
+		array(
+			'source' => 'text',
+			'body'   => "Exhibit A - Lease\n" . implode( "\n", array_map( static fn ( int $n ): string => "See exhibit sticker {$n} to come", range( 1, 25 ) ) ),
 		),
 		true
 	);
@@ -397,35 +421,98 @@ $check(
 			return 'The case could not be made.';
 		}
 		$lists = $party_run()['exhibit_lists'] ?? array();
-		$stand = array_column( $lists, 'status', 'number' );
+		$held  = array_values( array_filter( $lists, static fn ( array $list ): bool => null !== $list['number'] ) );
+		$stand = array_column( $held, 'status', 'number' );
+		ksort( $stand );
 		if ( array(
 			16 => 'superseded',
 			17 => 'latest',
+			18 => 'not_compared',
+			19 => 'not_compared',
 		) !== $stand ) {
 			return 'The lists stood as ' . wp_json_encode( $stand ) . '.';
 		}
-		$ex = static fn ( array $lists ): array => array_map( static fn ( array $line ): string => "{$line['label']} p{$line['page']} {$line['tie']}" . ( $line['tied_to'] ? " {$line['tied_to']}" : '' ), $lists[1]['exhibits'] );
+		$by = array_column( $held, null, 'number' );
+		$ex = static fn ( array $list ): array => array_map( static fn ( array $line ): string => "{$line['label']} p{$line['page']} {$line['tie']}" . ( $line['tied_to'] ? " {$line['tied_to']}" : '' ), $list['exhibits'] );
 		$id = (int) lexbunker_paper_by_number( $party_case, 17 )['id'];
-		if ( array( 'A p1 suggested NYSCEF Doc. No. 5', 'B p1 none', 'C p1 named NYSCEF Doc. No. 14', 'D p2 none' ) !== $ex( $lists ) || array( 1 ) !== array_column( $lists[1]['unread'], 'page' ) ) {
-			return 'The lines were read as ' . wp_json_encode( array( $ex( $lists ), $lists[1]['unread'] ) ) . '.';
+		if ( array( 'A p1 suggested NYSCEF Doc. No. 5', 'B p1 none', 'C p1 named NYSCEF Doc. No. 14', 'D p2 none', 'A p2 none' ) !== $ex( $by[17] ) || array( 1 ) !== array_column( $by[17]['unread'], 'page' ) ) {
+			return 'The lines were read as ' . wp_json_encode( array( $ex( $by[17] ), $by[17]['unread'] ) ) . '.';
 		}
-		if ( 'NYSCEF Doc. No. 17 at 2' !== $lists[1]['exhibits'][3]['cite'] ) {
-			return 'A line was cited as ' . $lists[1]['exhibits'][3]['cite'] . '.';
+		if ( 'NYSCEF Doc. No. 17 at 2' !== $by[17]['exhibits'][3]['cite'] ) {
+			return 'A line was cited as ' . $by[17]['exhibits'][3]['cite'] . '.';
 		}
-		lexbunker_set_exhibit_tie( $id, 'A', 12 );
-		lexbunker_set_exhibit_tie( $id, 'B', 12 );
-		$tied = $ex( $party_run()['exhibit_lists'] );
-		$bad  = array(
-			lexbunker_set_exhibit_tie( $id, 'Z', 12 ),
-			lexbunker_set_exhibit_tie( $id, 'B', 999 ),
-		);
-		lexbunker_set_exhibit_tie( $id, 'A', 0 );
-		lexbunker_set_exhibit_tie( $id, 'B', 0 );
-		$back = $ex( $party_run()['exhibit_lists'] );
-		if ( 'A p1 person NYSCEF Doc. No. 12' !== $tied[0] || 'B p1 person NYSCEF Doc. No. 12' !== $tied[1] || 'A p1 suggested NYSCEF Doc. No. 5' !== $back[0] || metadata_exists( 'post', $id, LEXBUNKER_EXHIBIT_TIES_KEY ) ) {
-			return 'With ties made the lines were ' . wp_json_encode( $tied ) . ' and once cleared ' . wp_json_encode( $back ) . '.';
+		$bare = array_values( array_filter( $lists, static fn ( array $list ): bool => null === $list['number'] ) )[0] ?? array( 'unread' => array(), 'unread_total' => 0 );
+		if ( 'Defendant exhibits.pdf at 1' !== ( $bare['exhibits'][0]['cite'] ?? '' ) || 20 !== count( $bare['unread'] ) || 25 !== $bare['unread_total'] || strlen( $bare['unread'][0]['text'] ) > LEXBUNKER_EXHIBIT_UNREAD_CHARS ) {
+			return 'An exhibit list with no number was cited and capped as ' . wp_json_encode( array( $bare['exhibits'][0]['cite'] ?? null, count( $bare['unread'] ), $bare['unread_total'] ) ) . '.';
+		}
+		// A tie is of one line: the second exhibit A, with the same label, is not marked.
+		$a1 = $by[17]['exhibits'][0]['tie_id'];
+		$b1 = $by[17]['exhibits'][1]['tie_id'];
+		lexbunker_set_exhibit_tie( $id, $a1, 12 );
+		lexbunker_set_exhibit_tie( $id, $b1, 12 );
+		$tied = $ex( array_column( $party_run()['exhibit_lists'], null, 'number' )[17] );
+		$bad  = array( lexbunker_set_exhibit_tie( $id, '1:Z:00000000', 12 ), lexbunker_set_exhibit_tie( $id, $b1, 999 ) );
+		// The line's words change on a second reading: the old tie does not move to them, and can still be cleared.
+		lexbunker_write_page( $id, 1, array( 'body' => "Exhibit A - Order dated May 20, 2099\nExhibit B: Tax returns for 2098\nEx. C. See NYSCEF Doc. No. 14" ) );
+		$moved = $ex( array_column( $party_run()['exhibit_lists'], null, 'number' )[17] );
+		$clear = lexbunker_set_exhibit_tie( $id, $b1, 0 );
+		lexbunker_set_exhibit_tie( $id, $a1, 0 );
+		lexbunker_write_page( $id, 1, array( 'body' => "EXHIBIT LIST\nPlaintiff's Exhibit A - Order dated May 20, 2099\nExhibit B: Bank statements for 2098\nEx. C. See NYSCEF Doc. No. 14\nThis list also mentions exhibit stickers to be supplied" ) );
+		if ( 'A p1 person NYSCEF Doc. No. 12' !== $tied[0] || 'A p2 none' !== $tied[4] || 'B p1 person NYSCEF Doc. No. 12' !== $tied[1] || 'B p1 none' !== $moved[1] || is_wp_error( $clear ) || metadata_exists( 'post', $id, LEXBUNKER_EXHIBIT_TIES_KEY ) ) {
+			return 'With ties made the lines were ' . wp_json_encode( $tied ) . ', with a line\'s words changed ' . wp_json_encode( $moved ) . '.';
 		}
 		return array( true, true ) === array( is_wp_error( $bad[0] ), is_wp_error( $bad[1] ) ) ? true : 'A tie to no such exhibit or paper was kept.';
+	}
+);
+
+$check(
+	'trial-exhibit-route',
+	'Trial set',
+	'An exhibit is tied to a paper by a person at the screen: the route has its guard, an application password and a request the screen did not sign are refused, and a signed request ties and clears',
+	static function () use ( $party_case ) {
+		global $wp_rest_application_password_uuid;
+		if ( ! $party_case ) {
+			return 'The case could not be made.';
+		}
+		$id   = (int) lexbunker_paper_by_number( $party_case, 17 )['id'];
+		$line = lexbunker_exhibit_id(
+			array(
+				'page'        => 1,
+				'label'       => 'B',
+				'description' => 'Bank statements for 2098',
+			)
+		);
+		$ask  = static function ( int|string $number, bool $signed = true ) use ( $id, $line ): WP_REST_Response {
+			$request = new WP_REST_Request( 'POST', '/' . LEXBUNKER_REST . "/papers/{$id}/exhibit-tie" );
+			$request->set_body_params(
+				array(
+					'exhibit' => $line,
+					'number'  => $number,
+				)
+			);
+			if ( $signed ) {
+				$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+			}
+			return rest_do_request( $request );
+		};
+		$said = array();
+		try {
+			$wp_rest_application_password_uuid = 'scorecard';
+			$said['application password']      = $ask( 12 )->get_status();
+		} finally {
+			$wp_rest_application_password_uuid = null;
+		}
+		$said['not signed'] = $ask( 12, false )->get_status();
+		$tied               = $ask( '12' );
+		$said['signed']     = array( $tied->get_status(), $tied->get_data()['ties'][ $line ] ?? null );
+		$said['cleared']    = array( $ask( 0 )->get_status(), metadata_exists( 'post', $id, LEXBUNKER_EXHIBIT_TIES_KEY ) );
+		$want               = array(
+			'application password' => 403,
+			'not signed'           => 403,
+			'signed'               => array( 200, '12' ),
+			'cleared'              => array( 200, false ),
+		);
+		return $want === $said ? true : 'The route answered ' . wp_json_encode( $said ) . '.';
 	}
 );
 

@@ -129,12 +129,14 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`lexbunker_end_agent_passwords()`](php/connect.md#lexbunker_end_agent_passwords) | includes/connect.php | Ends every application password the plugin knows as the agent's, for every user that has one. |
 | [`LEXBUNKER_ENVIRONMENTS`](php/login-item.md#lexbunker_environments) | includes/login-item.php | The values WordPress takes for WP_ENVIRONMENT_TYPE (wp_get_environment_type()). |
 | [`lexbunker_exhibit_day()`](php/exhibits.md#lexbunker_exhibit_day) | includes/exhibits.php | The one day a description gives, as yyyy-mm-dd, or '' when it gives none or more than one. |
+| [`lexbunker_exhibit_id()`](php/exhibits.md#lexbunker_exhibit_id) | includes/exhibits.php | What a person's tie of an exhibit is kept under: the line's page, label and a digest of its words, so a tie is of that line and not of every line with its label, and a list read again with other words on that line does not carry the tie to them. |
 | [`LEXBUNKER_EXHIBIT_LIMIT`](php/exhibits.md#lexbunker_exhibit_limit) | includes/exhibits.php | Lines of an exhibit list the tool lists at most for each list. |
 | [`lexbunker_exhibit_lines()`](php/exhibits.md#lexbunker_exhibit_lines) | includes/exhibits.php | The exhibits an exhibit list's pages name. |
 | [`lexbunker_exhibit_lists()`](php/exhibits.md#lexbunker_exhibit_lists) | includes/exhibits.php | The exhibit lists of a case's Trial set: each party's newest told from the older ones, each with its lines. |
-| [`LEXBUNKER_EXHIBIT_SAYS`](php/exhibits.md#lexbunker_exhibit_says) | includes/exhibits.php | What every exhibit list is answered with. |
 | [`lexbunker_exhibit_tie()`](php/exhibits.md#lexbunker_exhibit_tie) | includes/exhibits.php | Which paper an exhibit line is tied to, if any. |
 | [`LEXBUNKER_EXHIBIT_TIES_KEY`](php/exhibits.md#lexbunker_exhibit_ties_key) | includes/exhibits.php | The meta key, on an exhibit list, of the ties a person made: exhibit label => document number. |
+| [`LEXBUNKER_EXHIBIT_UNREAD_CHARS`](php/exhibits.md#lexbunker_exhibit_unread_chars) | includes/exhibits.php | Characters of a line that could not be read the tool gives. |
+| [`LEXBUNKER_EXHIBIT_UNREAD_LIMIT`](php/exhibits.md#lexbunker_exhibit_unread_limit) | includes/exhibits.php | Lines of an exhibit list that could not be read the tool lists at most for each list. |
 | [`LEXBUNKER_EXPORT_ALL`](php/mail-export.md#lexbunker_export_all) | includes/mail-export.php | The name of the folder for every message, when no address was asked for. |
 | [`LEXBUNKER_EXPORT_ATTACHMENT`](php/mail-export.md#lexbunker_export_attachment) | includes/mail-export.php | A row's `kind` for a file that was attached to a message. |
 | [`LEXBUNKER_EXPORT_COMBINED`](php/mail-export.md#lexbunker_export_combined) | includes/mail-export.php | A row's `kind` for the one PDF of all the messages. |
