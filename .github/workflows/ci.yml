@@ -69,9 +69,10 @@ jobs:
 
   screen:
     # tests/screen: each test on a case of its own in a throwaway WordPress, in the runner's Chrome.
+    # One test at a time, with a second try for one that fails: about 35 minutes since the checks of a folder of several cases.
     name: The screen
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
