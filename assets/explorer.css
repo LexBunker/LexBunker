@@ -896,6 +896,25 @@ body {
 	display: none;
 }
 
+/* The link that says how many papers are not here yet reaches the bar's edges, as the line under the reader's buttons do: a target's height without making the bar taller, and its ring drawn inside it, where the bar does not cut it off. */
+.lexbunker-missing-link {
+	align-self: stretch;
+	margin-block: calc(-1 * var(--lexbunker-nudge));
+}
+
+.lexbunker-missing-link:focus-visible {
+	outline-offset: calc(-1 * var(--lexbunker-outline-width));
+}
+
+/* While the link shows, the notice of mail lies over the bar's start, not its end where the link is, and gives way to the link when the pointer or the keyboard is on it, so the link is never under it. */
+.lexbunker-status:has(> .lexbunker-missing-link:not([hidden])) > .lexbunker-mailed {
+	inset: 0 auto 0 0;
+}
+
+.lexbunker-status:has(> .lexbunker-missing-link:is(:hover, :focus-visible)) > .lexbunker-mailed {
+	display: none;
+}
+
 /* The tip gives way to whatever is being read, in the same place, and wraps before it crowds the count. */
 .lexbunker-tip {
 	min-width: 0;

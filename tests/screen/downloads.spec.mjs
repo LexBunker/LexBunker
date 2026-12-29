@@ -474,3 +474,37 @@ test( 'An account that may read a case but not add a folder is told that an admi
 	const help = await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-help dt' ) ].find( ( term ) => term.textContent === 'See what is not here yet' ).nextElementSibling.textContent );
 	expect( help, 'Help' ).toBe( 'Once a case is added, and its folder holds NYSCEF’s Document List, a line under the list says how many papers that list names that the folder lacks. Choose it to see which. Sign in to NYSCEF yourself and download them into the folder. An administrator of this site then reads the folder again. LexBunker never connects to NYSCEF.' );
 } );
+
+test( 'The link in the foot reaches the foot\'s edges without making it taller, and the notice of added mail is never over it', async ( { page, roe, quiet, copyFolder } ) => {
+	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
+	const mine = { name: copyFolder( 'downloads' ) };
+	await addRoe( page, quiet, mine.name );
+	for ( const [ width, height ] of [ [ 1288, 900 ], [ 390, 844 ] ] ) {
+		await page.setViewportSize( { width, height } );
+		await page.waitForTimeout( 300 );
+		const found = await page.evaluate( () => {
+			const link = document.querySelector( '.lexbunker-missing-link' );
+			const bar = link.parentElement;
+			const notice = bar.querySelector( '.lexbunker-mailed' );
+			notice.textContent = 'Mail: 3 added';
+			const at = ( box ) => ( { left: box.left, right: box.right, top: box.top, bottom: box.bottom, height: box.height } );
+			const one = link.getBoundingClientRect();
+			const into = document.elementFromPoint( ( one.left + one.right ) / 2, ( one.top + one.bottom ) / 2 );
+			const got = { bar: at( bar.getBoundingClientRect() ), link: at( one ), notice: at( notice.getBoundingClientRect() ), onLink: into === link, status: parseFloat( getComputedStyle( bar ).minHeight ) };
+			notice.textContent = '';
+			return got;
+		} );
+		// The keys put the keyboard on the link, so that its ring is drawn.
+		await page.focus( '.lexbunker-missing-link' );
+		await page.keyboard.press( 'ArrowLeft' );
+		const ring = await page.evaluate( () => ( { drawn: document.activeElement.matches( ':focus-visible' ), offset: getComputedStyle( document.activeElement ).outlineOffset } ) );
+		const where = `at ${ width } wide`;
+		expect( found.link.height, `the link's height ${ where }` ).toBeGreaterThanOrEqual( found.status );
+		expect( found.bar.height, `the foot's height ${ where }, a pixel over its minimum at most for its rule` ).toBeLessThanOrEqual( found.status + 1 );
+		expect( Math.abs( found.link.bottom - found.bar.bottom ), `the link reaches the foot's lower edge ${ where }` ).toBeLessThanOrEqual( 1 );
+		expect( found.onLink, `what is at the link's centre while the notice shows ${ where }` ).toBe( true );
+		expect( found.notice.right <= found.link.left || found.notice.left >= found.link.right, `the notice and the link are side by side ${ where }` ).toBe( true );
+		expect( ring.drawn, `the link shows the keyboard on it ${ where }` ).toBe( true );
+		expect( parseFloat( ring.offset ), `the link's ring is drawn inside it ${ where }` ).toBeLessThan( 0 );
+	}
+} );
