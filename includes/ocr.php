@@ -86,7 +86,7 @@ function lexbunker_register_ocr_routes(): void {
 		'/papers/(?P<id>\d+)/pages/(?P<page>\d+)',
 		array(
 			'methods'             => 'POST',
-			'permission_callback' => 'lexbunker_can_write',
+			'permission_callback' => 'lexbunker_can_change_words',
 			'callback'            => 'lexbunker_route_fill_page',
 			'args'                => array(
 				'id'    => array(

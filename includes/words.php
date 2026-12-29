@@ -35,6 +35,18 @@ add_action( 'rest_api_init', 'lexbunker_register_words_routes' );
 /** The paper's meta that holds the corrections its file was read again without, by page number. */
 const LEXBUNKER_SET_ASIDE = '_lexbunker_set_aside';
 
+/**
+ * Who may change a page's words: someone who may change the record
+ * (lexbunker_can_write()), in person, which is signed in to this site in a
+ * browser on a request the screen signed. An application password may not.
+ *
+ * @param WP_REST_Request|null $request The request.
+ * @return bool|WP_Error
+ */
+function lexbunker_can_change_words( $request = null ) {
+	return lexbunker_in_person( $request, new WP_Error( 'lexbunker_words_in_person', __( 'A page\'s words are changed only by a person signed in to this site in a browser. An application password may not change them.', 'lexbunker' ), array( 'status' => 403 ) ) );
+}
+
 /** Registers the four routes the words pane uses: a paper's correctable pages, a correction, its putting back, and a correction set aside put back. */
 function lexbunker_register_words_routes(): void {
 	$paper = array(
@@ -60,7 +72,7 @@ function lexbunker_register_words_routes(): void {
 		'/papers/(?P<id>\d+)/words/(?P<page>\d+)',
 		array(
 			'methods'             => 'POST',
-			'permission_callback' => 'lexbunker_can_write',
+			'permission_callback' => 'lexbunker_can_change_words',
 			'callback'            => 'lexbunker_route_save_words',
 			'args'                => array(
 				'id'    => $paper,
@@ -78,7 +90,7 @@ function lexbunker_register_words_routes(): void {
 		'/papers/(?P<id>\d+)/words/(?P<page>\d+)/restore',
 		array(
 			'methods'             => 'POST',
-			'permission_callback' => 'lexbunker_can_write',
+			'permission_callback' => 'lexbunker_can_change_words',
 			'callback'            => 'lexbunker_route_restore_words',
 			'args'                => array(
 				'id'   => $paper,
@@ -91,7 +103,7 @@ function lexbunker_register_words_routes(): void {
 		'/papers/(?P<id>\d+)/words/(?P<page>\d+)/put-back',
 		array(
 			'methods'             => 'POST',
-			'permission_callback' => 'lexbunker_can_write',
+			'permission_callback' => 'lexbunker_can_change_words',
 			'callback'            => 'lexbunker_route_put_back_words',
 			'args'                => array(
 				'id'   => $paper,
