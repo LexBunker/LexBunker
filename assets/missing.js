@@ -78,11 +78,16 @@ const rowOf = ( paper ) => {
 	] );
 };
 
-/** Takes the link away: the case has nothing to say of what is not here. Nothing is said aloud. The keyboard, if it was on the link, goes to the list. */
+/**
+ * Takes the link and the dialog away: the case has nothing to say of what is not here, or it is not the case they were filled for. Nothing is said aloud. The dialog, if it is open, closes, and the keyboard, if it was on the link or in the dialog, goes to the list.
+ */
 const clear = () => {
-	const had = document.activeElement === link;
+	const had = document.activeElement === link || dialog.open;
 	held = 0;
 	link.hidden = true;
+	if ( dialog.open ) {
+		dialog.close();
+	}
 	if ( had ) {
 		toList();
 	}
@@ -90,8 +95,9 @@ const clear = () => {
 
 /**
  * Shows what the case lacks: the link in the foot, and the dialog's lines.
- * Only an answer the route gave is shown: a case whose list could not be
- * asked of is left as it was (the explorer does not call).
+ * An open dialog is filled again where it is, or closed when nothing is
+ * lacking any more. Only an answer the route gave is shown: a case whose
+ * list could not be asked of is left as it was (the explorer does not call).
  *
  * @param {Object}  answer What GET /missing answered: `listed`, `papers`, `folder`, `only` and `passed`.
  * @param {boolean} say    Whether to say aloud how many are lacking: after a reading, not each time a case is shown.
@@ -138,6 +144,12 @@ close.addEventListener( 'click', () => dialog.close() );
 again.addEventListener( 'click', () => {
 	dialog.close();
 	reread();
+} );
+// The browser returns the keyboard to the link that opened the dialog. A link that has gone since cannot take it, and the keyboard goes to the list.
+dialog.addEventListener( 'close', () => {
+	if ( link.hidden ) {
+		toList();
+	}
 } );
 
 /**

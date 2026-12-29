@@ -399,3 +399,27 @@ test( 'When every paper the list names has come into the folder, the link goes, 
 	expect( await page.evaluate( () => document.activeElement.id ), 'the keyboard, which was on the link' ).toBe( 'lexbunker-papers' );
 	expect( ( await ear.spoken( from ) ).filter( ( line ) => /Every paper/.test( line ) ), 'the line said once' ).toHaveLength( 1 );
 } );
+
+test( 'A foot that goes while its dialog is open closes the dialog, says why, and puts the keyboard on the list, not on a link that is gone', async ( { page, site, roe, quiet, copyFolder } ) => {
+	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
+	const mine = { name: copyFolder( 'downloads' ) };
+	mine.home = resolve( site.cases, mine.name );
+	const ear = await listenTo( page );
+	await addRoe( page, quiet, mine.name );
+	downloadTheRest( site, mine.home );
+	// The folder is read again from the menu; what is not here yet is asked for after it is listed, and the answer is held while the dialog is opened.
+	const gate = holding();
+	await page.route( asksMissing, async ( route ) => {
+		await gate.held;
+		await route.continue();
+	} );
+	await fromMenu( page, 'Read this folder again' );
+	await page.click( '.lexbunker-missing-link' );
+	await page.waitForSelector( '.lexbunker-missing[open]', { timeout: STEP_MS } );
+	const from = await ear.spokenSo();
+	gate.release();
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-missing' ).open, undefined, { timeout: SOON_MS } );
+	await ear.hearsInPage( from, /^Every paper NYSCEF’s Document List names is in the folder\.$/, SOON_MS );
+	expect( await footLink( page ), 'the foot' ).toBe( '' );
+	expect( await page.evaluate( () => document.activeElement.id ), 'the keyboard' ).toBe( 'lexbunker-papers' );
+} );
