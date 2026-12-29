@@ -87,7 +87,7 @@ Your papers, their words and your mail stay on your computer and your site. LexB
 
 The one request the plugin makes is the update check. About every twelve hours the Plugins screen asks GitHub's public API (api.github.com) for the newest release of LexBunker. The request carries no site address, no user, no list of what is installed and no identifier; GitHub sees, as for any request, the server's IP address and the plugin's name as the user agent. If GitHub cannot be reached the plugin says nothing and tries again later.
 
-Connecting an agent is your choice and happens on your computer. The settings you copy from "Connect an agent" point the agent's own app at your site. What a hosted agent reads of a case then goes to the company that runs it, under your own account with that company, which LexBunker does not control; what an agent running its model on your own computer reads stays there. The password in those settings opens only the MCP tools, which only read. Nothing is connected until you do it, and Clear on "What your agent has read" removes the list.
+Connecting an agent is your choice and happens on your computer. The settings you copy from "Connect an agent" point the agent's own app at your site. What a hosted agent reads of a case then goes to the company that runs it, under your own account with that company, which LexBunker does not control; what an agent running its model on your own computer reads stays there. The password in those settings opens only the MCP tools, which only read, and deactivating or deleting LexBunker removes it. Nothing is connected until you do it, and Clear on "What your agent has read" removes the list.
 
 The OCR engine and its language data come inside the plugin; no page is sent for reading.
 

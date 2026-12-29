@@ -44,7 +44,7 @@ const copy = el( 'button', { className: 'lexbunker-button is-primary', type: 'bu
 const close = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Close', onclick: () => connect.close() } );
 const title = el( 'h2', { id: 'lexbunker-connect-title', textContent: 'Connect an agent' } );
 // What making them does to settings made before is said before the button is pressed; with nothing to make, it is not.
-const about = el( 'p', { id: 'lexbunker-connect-about', textContent: `An agent reads this site’s cases through these settings, over MCP (Model Context Protocol), and can only read.${ site.blocked ? '' : ' Making them again ends the ones made before.' }` } );
+const about = el( 'p', { id: 'lexbunker-connect-about', textContent: `An agent reads this site’s cases through these settings, over MCP (Model Context Protocol), and can only read. Deactivating LexBunker ends them.${ site.blocked ? '' : ' Making them again ends the ones made before.' }` } );
 
 /** The dialog itself, for the explorer to place. */
 export const connect = el( 'dialog', { className: 'lexbunker-dialog lexbunker-connect' }, [

@@ -43,6 +43,34 @@ const LEXBUNKER_AGENT_APP_ID = '3e4c1a8d-7996-4252-8b7e-78f189d7ac0b';
  */
 const LEXBUNKER_AGENT_PASSWORD_NAMES = array( 'Agent (LexBunker)', 'Assistant (LexBunker)', 'Claude (LexBunker)' );
 
+/**
+ * Ends every application password the plugin knows as the agent's, for every
+ * user that has one. The limit that keeps the password to the MCP tools lives
+ * in this plugin's hooks, so once the plugin is off the password would be an
+ * ordinary one with its user's full powers.
+ *
+ * @return int How many were removed.
+ */
+function lexbunker_end_agent_passwords(): int {
+	if ( ! class_exists( 'WP_Application_Passwords' ) ) {
+		return 0;
+	}
+	$ended = 0;
+	foreach ( get_users(
+		array(
+			'meta_key' => '_application_passwords',
+			'fields'   => 'ID',
+		)
+	) as $user_id ) {
+		foreach ( WP_Application_Passwords::get_user_application_passwords( (int) $user_id ) as $item ) {
+			if ( lexbunker_is_agent_password( $item ) && WP_Application_Passwords::delete_application_password( (int) $user_id, $item['uuid'] ) === true ) {
+				++$ended;
+			}
+		}
+	}
+	return $ended;
+}
+
 add_action( 'wp_authenticate_application_password_errors', 'lexbunker_agent_password_errors', 10, 3 );
 add_filter( 'rest_authentication_errors', 'lexbunker_agent_password_said', 91 );
 add_filter( 'rest_pre_dispatch', 'lexbunker_agent_password_dispatch', PHP_INT_MAX, 3 );

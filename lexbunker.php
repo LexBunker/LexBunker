@@ -83,3 +83,4 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 }
 
 register_activation_hook( __FILE__, 'lexbunker_install' );
+register_deactivation_hook( __FILE__, 'lexbunker_end_agent_passwords' );
