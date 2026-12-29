@@ -69,6 +69,13 @@ const holding = () => {
 	const held = new Promise( ( done ) => ( release = done ) );
 	return { held, release };
 };
+/** Whether a request is for what is not here yet, the list's foot (GET /missing). */
+const asksMissing = ( url ) => /lexbunker\/v1\/missing/.test( decodeURIComponent( url.href ) );
+/** Chooses an item of the More menu by its words. */
+const fromMenu = async ( page, words ) => {
+	await page.click( '.lexbunker-more' );
+	await page.evaluate( ( text ) => [ ...document.querySelectorAll( '.lexbunker-menu button' ) ].find( ( b ) => b.textContent === text ).click(), words );
+};
 test( 'A folder that holds several cases asks which, as a list walked with the keys; the case chosen is its own PDFs and its Document List, and the foot counts what the list names that the folder lacks', async ( { page, site, roe, quiet, copyFolder } ) => {
 	const mine = { name: copyFolder( 'downloads' ) };
 	mine.home = resolve( site.cases, mine.name );
@@ -345,4 +352,23 @@ test( 'While a case is being added the question holds still: Back does nothing, 
 	await page.waitForTimeout( LATE_MS );
 	expect( await ear.alerts( from ), 'failures said aloud' ).toEqual( [] );
 	expect( await page.evaluate( () => document.querySelector( '.lexbunker-dialog' ).open ), 'the chooser, which was closed' ).toBe( false );
+} );
+
+test( 'A question for what is not here yet that cannot be answered leaves the foot as it was and never says every paper is here', async ( { page, site, roe, quiet, copyFolder } ) => {
+	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
+	const mine = { name: copyFolder( 'downloads' ) };
+	mine.home = resolve( site.cases, mine.name );
+	const ear = await listenTo( page );
+	await addRoe( page, quiet, mine.name );
+	expect( await footLink( page ), 'the foot before' ).toBe( '3 papers not here yet' );
+	// The folder gets a paper and is read again, and what is not here yet can no longer be asked.
+	copyFileSync( paperOf( site, 'nyscef', 6 ), resolve( mine.home, basename( paperOf( site, 'nyscef', 6 ) ) ) );
+	await page.route( asksMissing, ( route ) => route.fulfill( { status: 500, contentType: 'application/json', body: JSON.stringify( { code: 'lexbunker_test', message: 'This cannot be answered.' } ) } ) );
+	const from = await ear.spokenSo();
+	await fromMenu( page, 'Read this folder again' );
+	await page.waitForFunction( () => document.querySelector( '.lexbunker-count' ).textContent === '8 files' && ! document.querySelector( '.lexbunker-reading' ).textContent, undefined, { timeout: STEP_MS } );
+	await quiet();
+	expect( await footLink( page ), 'the foot, which could not be asked' ).toBe( '3 papers not here yet' );
+	expect( ( await ear.spoken( from ) ).filter( ( line ) => /Every paper/.test( line ) ), 'lines that say every paper is here' ).toEqual( [] );
+	expect( await ear.alerts( from ), 'failures said aloud' ).toEqual( [] );
 } );

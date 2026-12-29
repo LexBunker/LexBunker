@@ -10,7 +10,9 @@
  * LexBunker never contacts NYSCEF, so what is missing is only what the list
  * the person saved from NYSCEF says is: a case with no Document List in its
  * folder has no link. The answer comes from GET /missing; the explorer asks
- * for it when a case is shown and when a reading of its folder ends.
+ * for it when a case is shown and when a reading of its folder ends. An
+ * answer that could not be had changes nothing, so the foot never says that
+ * every paper is here when that is not known.
  */
 import { api } from './rest.js';
 import { el } from './dom.js';
@@ -18,6 +20,9 @@ import { voice, speak } from './speak.js';
 import { tipText, putAwayTip } from './tip.js';
 
 const plural = ( n, one, many ) => `${ n.toLocaleString() } ${ n === 1 ? one : many }`;
+
+/** What is said when the count of papers not here falls to none. */
+const ALL_HERE = 'Every paper NYSCEF’s Document List names is in the folder.';
 
 /** How a day of the court's list is said: "June 3, 2024". */
 const DAY = { year: 'numeric', month: 'long', day: 'numeric' };
@@ -59,6 +64,9 @@ dialog.setAttribute( 'aria-describedby', about.id );
 let held = 0;
 let reread = () => {};
 
+/** Puts the keyboard on the list, which is what the link is about, when the link it was on is gone. */
+const toList = () => document.getElementById( 'lexbunker-papers' )?.focus( { preventScroll: true } );
+
 /** One paper the list names: its document number and type, then the day it was received and the rest of what the list says of it. */
 const rowOf = ( paper ) => {
 	const day = dayOf( paper.filed );
@@ -70,28 +78,37 @@ const rowOf = ( paper ) => {
 	] );
 };
 
+/** Takes the link away: the case has nothing to say of what is not here. Nothing is said aloud. The keyboard, if it was on the link, goes to the list. */
+const clear = () => {
+	const had = document.activeElement === link;
+	held = 0;
+	link.hidden = true;
+	if ( had ) {
+		toList();
+	}
+};
+
 /**
  * Shows what the case lacks: the link in the foot, and the dialog's lines.
+ * Only an answer the route gave is shown: a case whose list could not be
+ * asked of is left as it was (the explorer does not call).
  *
- * @param {Object|null} answer What GET /missing answered: `papers`, `folder`, `only` and `passed`; null for a case with nothing to ask about.
- * @param {boolean}     say    Whether to say aloud how it stands: after a reading, not each time a case is shown.
+ * @param {Object}  answer What GET /missing answered: `listed`, `papers`, `folder`, `only` and `passed`.
+ * @param {boolean} say    Whether to say aloud how many are lacking: after a reading, not each time a case is shown.
  */
 const set = ( answer, say = false ) => {
-	const papers = answer ? answer.papers : [];
+	const papers = answer.listed ? answer.papers : [];
 	const before = held;
-	held = papers.length;
-	const had = document.activeElement === link;
-	link.hidden = ! held;
-	if ( had && ! held ) {
-		// The link the keyboard was on is gone: it goes to the list, which is what the link is about.
-		document.getElementById( 'lexbunker-papers' )?.focus( { preventScroll: true } );
-	}
-	if ( ! held ) {
-		if ( say && before ) {
-			speak( 'Every paper NYSCEF’s Document List names is in the folder.' );
+	if ( ! papers.length ) {
+		clear();
+		// Nothing is lacking, which is said only after a reading, of a list that was read and had named papers the folder lacked a moment ago.
+		if ( say && answer.listed && before ) {
+			speak( ALL_HERE );
 		}
 		return;
 	}
+	held = papers.length;
+	link.hidden = false;
 	const count = plural( held, 'paper', 'papers' );
 	link.textContent = `${ count } not here yet`;
 	tipText( link, `Choose to see which ${ held === 1 ? 'one it is' : 'they are' }, and how to add ${ held === 1 ? 'it' : 'them' }.` );
@@ -126,12 +143,13 @@ again.addEventListener( 'click', () => {
 /**
  * The foot's link and the dialog it opens.
  *
- * @type {{ link: HTMLElement, dialog: HTMLElement, set: Function, onReread: Function }}
+ * @type {{ link: HTMLElement, dialog: HTMLElement, set: Function, clear: Function, onReread: Function }}
  */
 export const notYet = {
 	link,
 	dialog,
 	set,
+	clear,
 	/** Gives the explorer's way to read the open case's folder again, which the dialog's button asks for once it has closed. */
 	onReread: ( fn ) => {
 		reread = fn;

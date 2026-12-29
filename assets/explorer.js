@@ -1263,17 +1263,19 @@ const addFolder = async ( folder, note, pick = {} ) => {
 	}
 };
 
-/** What NYSCEF's Document List names that the open case's folder lacks, asked for when the case is shown and when its folder has been read; it is said aloud only after a reading. A case with no such list has none to ask. */
+/** What NYSCEF's Document List names that the open case's folder lacks, asked for when the case is shown and when its folder has been read; the count is said aloud only after a reading. A case with no such list has none to ask. A question that fails changes nothing: that nothing is lacking is said only when the route said so. */
 const showMissing = async ( say = false ) => {
 	const asked = state.caseId;
 	const current = state.cases.find( ( c ) => c.id === asked );
-	let answer = null;
-	if ( current && 'nyscef' === current.court && current.listed ) {
-		try {
-			answer = await call( '/missing', {}, `case=${ asked }` );
-		} catch ( error ) {
-			answer = null;
-		}
+	if ( ! current || 'nyscef' !== current.court || ! current.listed ) {
+		notYet.clear();
+		return;
+	}
+	let answer;
+	try {
+		answer = await call( '/missing', {}, `case=${ asked }` );
+	} catch ( error ) {
+		return;
 	}
 	// Another case may have been opened while this was asked.
 	if ( asked === state.caseId ) {
