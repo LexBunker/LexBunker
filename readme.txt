@@ -12,7 +12,7 @@ A court case's papers in one place: browse the files, search every page, and let
 
 == Description ==
 
-LexBunker reads the PDFs you downloaded from NYSCEF or PACER, in the folder they are already in, and keeps a record of them in WordPress. The files are never copied or sent anywhere. It can also add to a case the mail you choose, from Apple Mail on a Mac or from a mailbox exported from any mail program.
+LexBunker reads the PDFs you downloaded from NYSCEF or PACER, in the folder they are already in, and keeps a record of them in WordPress. Scanned pages, which have no text of their own, are read with OCR for you, with nothing else to install, so they can be searched and cited like the rest. The files are never copied or sent anywhere. It can also add to a case the mail you choose, from Apple Mail on a Mac or from a mailbox exported from any mail program.
 
 It does two things with that record.
 
