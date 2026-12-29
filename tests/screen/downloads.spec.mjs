@@ -45,6 +45,17 @@ const footLink = ( page ) => page.evaluate( () => {
 	return link && ! link.hidden ? link.textContent : '';
 } );
 
+/** Adds the first case the question of the Downloads folder gives, Roe's, and waits for the foot to count the papers its list names that the folder lacks. */
+const addRoe = async ( page, quiet, folder ) => {
+	await toCases( page );
+	await openFolder( page, folder );
+	await addIt( page, DIRECT_PDFS );
+	await asked( page );
+	await page.keyboard.press( 'Enter' );
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open && document.querySelector( '.lexbunker-count' ).textContent === '7 files', undefined, { timeout: STEP_MS } );
+	await quiet();
+	await page.waitForFunction( () => document.querySelector( '.lexbunker-missing-link' ) && ! document.querySelector( '.lexbunker-missing-link' ).hidden, undefined, { timeout: STEP_MS } );
+};
 test( 'A folder that holds several cases asks which, as a list walked with the keys; the case chosen is its own PDFs and its Document List, and the foot counts what the list names that the folder lacks', async ( { page, site, roe, quiet, copyFolder } ) => {
 	const mine = { name: copyFolder( 'downloads' ) };
 	mine.home = resolve( site.cases, mine.name );
@@ -223,4 +234,61 @@ test( 'The whole folder can be chosen, and is then every PDF under it, as a fold
 	await page.click( '.lexbunker-which-list >> text=The whole folder' );
 	// The seventeen PDFs in the folder and the one inside it.
 	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open && document.querySelector( '.lexbunker-count' ).textContent === '18 files', undefined, { timeout: STEP_MS } );
+} );
+
+test( 'A folder that already has a case for one number asks which case again, without the whole folder, which the folder cannot be as well', async ( { page, site, roe, quiet, copyFolder } ) => {
+	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
+	const mine = { name: copyFolder( 'downloads' ) };
+	await addRoe( page, quiet, mine.name );
+	await toCases( page );
+	await openFolder( page, mine.name );
+	await addIt( page, DIRECT_PDFS );
+	await asked( page );
+	const again = await question( page );
+	expect( again.choices, 'the choices once a case for one number keeps the folder' ).toEqual( CHOICES.slice( 0, 3 ) );
+	expect( again.about, 'what it says' ).toBe( `“${ mine.name }” holds the papers of 3 cases, and 7 other PDFs. Choose the case to add. A case chosen by its index number is read from the PDFs whose NYSCEF names carry it, with its Document List; every other PDF is passed over.` );
+	// A second case of the folder, and the first read again, are each a choice that is made.
+	await page.click( '.lexbunker-which-list >> text=Acme Widgets' );
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open && /Acme/.test( document.querySelector( '.lexbunker-case' ).selectedOptions[ 0 ].textContent ), undefined, { timeout: STEP_MS } );
+	await quiet();
+} );
+
+test( 'One case with a few other PDFs asks, as a case already kept by its number, and says what it reads and what it passes over without contradicting itself', async ( { page, site, roe, quiet, copyFolder } ) => {
+	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
+	// Roe's papers beside six other PDFs: asked about, one more than a folder of one case allows.
+	const name = copyFolder( 'hearings' );
+	const home = resolve( site.cases, name );
+	for ( const paper of readdirSync( home ) ) {
+		rmSync( resolve( home, paper ), { recursive: true } );
+	}
+	const nyscef = resolve( site.cases, 'nyscef' );
+	for ( const paper of readdirSync( nyscef ).filter( ( one ) => /^[123]_I2099000123/.test( one ) ) ) {
+		copyFileSync( resolve( nyscef, paper ), resolve( home, paper ) );
+	}
+	for ( let at = 1; at <= 6; at++ ) {
+		copyFileSync( resolve( nyscef, 'notes.pdf' ), resolve( home, `Other ${ at }.pdf` ) );
+	}
+	await toCases( page );
+	await openFolder( page, name );
+	await addIt( page, 9 );
+	await asked( page );
+	const first = await question( page );
+	expect( first.choices, 'the choices' ).toEqual( [ 'Jane Q Roe v. John Q Public I2099000123, 3 papers', CHOICES[ 3 ] ] );
+	expect( first.about, 'what it says' ).toBe( `“${ name }” holds the papers of one case, Jane Q Roe v. John Q Public, beside 6 other PDFs. Add that case alone, or every PDF in the folder as one case. A case chosen by its index number is read from the PDFs whose NYSCEF names carry it, with its Document List; every other PDF is passed over.` );
+	await page.keyboard.press( 'Enter' );
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open && /I2099000123/.test( document.querySelector( '.lexbunker-case' ).selectedOptions[ 0 ].textContent ), undefined, { timeout: STEP_MS } );
+	await quiet();
+	// Two of the other PDFs are put away: the folder is now one case with few others, and it is asked about again, since the case for its number keeps it.
+	rmSync( resolve( home, 'Other 1.pdf' ) );
+	rmSync( resolve( home, 'Other 2.pdf' ) );
+	await toCases( page );
+	await openFolder( page, name );
+	await addIt( page, 7 );
+	await asked( page );
+	const second = await question( page );
+	expect( second.choices, 'the one case, and not the whole folder' ).toEqual( [ 'Jane Q Roe v. John Q Public I2099000123, 3 papers' ] );
+	expect( second.about, 'what it says' ).toBe( `“${ name }” holds the papers of one case, Jane Q Roe v. John Q Public, beside 4 other PDFs. Choose the case to add. A case chosen by its index number is read from the PDFs whose NYSCEF names carry it, with its Document List; every other PDF is passed over.` );
+	await page.keyboard.press( 'Enter' );
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open, undefined, { timeout: STEP_MS } );
+	await quiet();
 } );

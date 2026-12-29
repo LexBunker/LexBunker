@@ -8,6 +8,8 @@
  *
  * The choices are a list walked as the chooser's folders are: one stop for
  * Tab, then the arrow keys, Home, End and a letter; Enter or Space chooses.
+ * The whole folder is a choice only where it can be made the case: not while a
+ * case limited to an index number already keeps the folder (`whole` is false).
  * The chooser places the list, and the explorer sets its heading and the line
  * under it from whichAbout(), so the dialog's description is the question.
  */
@@ -26,7 +28,7 @@ const nameOf = ( path ) => path.split( '/' ).filter( Boolean ).pop() || 'Compute
  * What the question says over the choices: what the folder holds, and what
  * choosing does.
  *
- * @param {Object} choose What the import route answered: `folder`, `cases` (each with `number`, `caption` and `papers`), `others`, `cut` and `entries`.
+ * @param {Object} choose What the import route answered: `folder`, `cases` (each with `number`, `caption` and `papers`), `others`, `cut`, `entries` and `whole`.
  * @return {string} The sentences.
  */
 export const whichAbout = ( choose ) => {
@@ -38,7 +40,7 @@ export const whichAbout = ( choose ) => {
 			? `${ name } holds the papers of ${ cases.length } cases${ choose.others ? `, and ${ others }` : '' }.`
 			: `${ name } holds the papers of one case, ${ cases[ 0 ].caption || cases[ 0 ].number }, beside ${ others }.`,
 		choose.cut ? `It holds more files than the ${ choose.entries.toLocaleString() } LexBunker looks at, so some PDFs may not be counted.` : '',
-		cases.length > 1 ? 'Choose the case to add.' : 'Add that case alone, or every PDF in the folder as one case.',
+		cases.length > 1 || false === choose.whole ? 'Choose the case to add.' : 'Add that case alone, or every PDF in the folder as one case.',
 		// Of the case choices only: the whole folder, a choice of its own, reads every PDF in it.
 		'A case chosen by its index number is read from the PDFs whose NYSCEF names carry it, with its Document List; every other PDF is passed over.',
 	].filter( Boolean ).join( ' ' );
@@ -79,7 +81,7 @@ export const whichCase = ( pick ) => {
 		show( choose ) {
 			list.replaceChildren(
 				...choose.cases.map( ( one ) => choice( one.caption || `Index number ${ one.number }`, `${ one.number }, ${ plural( one.papers, 'paper', 'papers' ) }`, () => pick( { number: one.number } ) ) ),
-				choice( 'The whole folder', 'Every PDF in it and in every folder inside it, however deep, as one case', () => pick( { whole: true } ) )
+				...( false === choose.whole ? [] : [ choice( 'The whole folder', 'Every PDF in it and in every folder inside it, however deep, as one case', () => pick( { whole: true } ) ) ] )
 			);
 			options().forEach( ( option, at ) => ( option.tabIndex = at ? -1 : 0 ) );
 			list.scrollTop = 0;
