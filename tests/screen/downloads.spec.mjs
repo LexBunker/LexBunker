@@ -183,7 +183,7 @@ test( 'On a first visit, with no case yet, the folder of several cases asks whic
 	await page.route( ( url ) => /lexbunker\/v1\/cases/.test( decodeURIComponent( url.href ) ), ( route ) => bare && route.request().method() === 'GET' ? route.fulfill( { contentType: 'application/json', body: '[]' } ) : route.continue() );
 	await page.goto( `${ site.url }/`, { waitUntil: 'networkidle' } );
 	expect( await page.evaluate( () => !! document.querySelector( '.lexbunker-bar' ).offsetParent ), 'the bar of a case is not on a first visit' ).toBe( false );
-	await page.click( '.lexbunker-first button' );
+	await page.click( '.lexbunker-first .is-primary' );
 	await page.waitForSelector( '.lexbunker-dialog[open]', { timeout: STEP_MS } );
 	await inCases( page );
 	await openFolder( page, mine );
