@@ -82,6 +82,8 @@ const downloadTheRest = ( site, home ) => {
 		copyFileSync( paperOf( site, 'nyscef', number ), resolve( home, basename( paperOf( site, 'nyscef', number ) ) ) );
 	}
 };
+/** Whether a request is for a case's papers (GET /papers). */
+const asksPapers = ( url ) => /lexbunker\/v1\/papers/.test( decodeURIComponent( url.href ) );
 test( 'A folder that holds several cases asks which, as a list walked with the keys; the case chosen is its own PDFs and its Document List, and the foot counts what the list names that the folder lacks', async ( { page, site, roe, quiet, copyFolder } ) => {
 	const mine = { name: copyFolder( 'downloads' ) };
 	mine.home = resolve( site.cases, mine.name );
@@ -422,4 +424,21 @@ test( 'A foot that goes while its dialog is open closes the dialog, says why, an
 	await ear.hearsInPage( from, /^Every paper NYSCEF’s Document List names is in the folder\.$/, SOON_MS );
 	expect( await footLink( page ), 'the foot' ).toBe( '' );
 	expect( await page.evaluate( () => document.activeElement.id ), 'the keyboard' ).toBe( 'lexbunker-papers' );
+} );
+
+test( 'The foot of a case is gone as another case is opened, not left under it while its papers are fetched', async ( { page, roe, quiet, copyFolder } ) => {
+	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
+	const mine = { name: copyFolder( 'downloads' ) };
+	await addRoe( page, quiet, mine.name );
+	expect( await footLink( page ), 'the foot of the case just added' ).toBe( '3 papers not here yet' );
+	const gate = holding();
+	await page.route( asksPapers, async ( route ) => {
+		await gate.held;
+		await route.continue();
+	} );
+	await page.selectOption( '.lexbunker-case', String( roe.id ) );
+	// Its papers have not come, and what the other case lacks is not shown under it.
+	await page.waitForFunction( () => document.querySelector( '.lexbunker-missing-link' ).hidden, undefined, { timeout: SOON_MS } );
+	gate.release();
+	await quiet();
 } );

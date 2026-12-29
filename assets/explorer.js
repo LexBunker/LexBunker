@@ -165,6 +165,8 @@ const showCase = () => {
 	const current = state.cases.find( ( c ) => c.id === state.caseId );
 	caseName.textContent = current ? caseLabel( current ) : '';
 	caseName.hidden = ! current;
+	// What the list's foot says is lacking is the open case's: another case does not show it while its own is asked for.
+	notYet.open( state.caseId );
 };
 const picker = el( 'select', { className: 'lexbunker-case', ariaLabel: 'Case' } );
 const list = el( 'div', { id: 'lexbunker-papers', className: 'lexbunker-list', tabIndex: 0, role: 'grid', ariaLabel: 'Papers' } );
@@ -1556,15 +1558,16 @@ const removeCase = async () => {
 };
 removeItem.addEventListener( 'click', () => removeCase().catch( listFailed ) );
 
-/** Lists the open case's folder again and reads what is new in it. A case made of one index number's PDFs stays so: only those are looked for. */
-const rereadFolder = async () => {
-	closeWords();
+/** Lists a case's folder again and reads what is new in it, when the case is still the open one: a dialog that was filled for another case reads nothing. A case made of one index number's PDFs stays so: only those are looked for. */
+const rereadFolder = async ( caseId ) => {
 	const current = state.cases.find( ( c ) => c.id === state.caseId );
-	if ( current ) {
-		await addFolder( current.folder, reading, current.only ? { number: current.only } : {} );
+	if ( ! current || current.id !== caseId ) {
+		return;
 	}
+	closeWords();
+	await addFolder( current.folder, reading, current.only ? { number: current.only } : {} );
 };
-rereadItem.addEventListener( 'click', rereadFolder );
+rereadItem.addEventListener( 'click', () => rereadFolder( state.caseId ) );
 notYet.onReread( rereadFolder );
 
 // A narrow window gives a paper's row two lines (explorer.css): when the window's width changes the height of a row, the list is laid out again at it, with the chosen row in view.
