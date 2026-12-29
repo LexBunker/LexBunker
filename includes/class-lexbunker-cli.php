@@ -1041,7 +1041,7 @@ class Lexbunker_CLI {
 	 *
 	 *     $ wp lexbunker forget I2099000123
 	 *     Remove "Jane Q Roe v. John Q Public" and its 11 papers from the record? The PDFs and the folder /Users/you/Cases/Roe are not touched. [y/n] y
-	 *     Success: Jane Q Roe v. John Q Public: 11 papers and 11 pages removed from the record. The PDFs and the folder are untouched.
+	 *     Success: Jane Q Roe v. John Q Public: 11 papers (0 of them mail), 11 pages and 0 lines of what an agent read removed from the record. The PDFs and the folder are untouched.
 	 *
 	 * @param array $args       The case.
 	 * @param array $assoc_args Whether to ask first, and whether to remove a case that is being read.
@@ -1052,9 +1052,9 @@ class Lexbunker_CLI {
 		if ( ! $force && lexbunker_case_reading( $case['id'] ) ) {
 			WP_CLI::error( 'This case is being read right now. Try again when the reading finishes, or add --force to remove it anyway.' );
 		}
-		WP_CLI::confirm( sprintf( 'Remove "%s" and its %d papers from the record? The PDFs and the folder %s are not touched.', $case['name'], $case['papers'], $case['folder'] ), $assoc_args );
+		WP_CLI::confirm( sprintf( 'Remove "%s", its %d papers with their words and corrections, any mail added to it and the list of what an agent has read of it from the record? The PDFs and the folder %s are not touched.', $case['name'], $case['papers'], $case['folder'] ), $assoc_args );
 		$gone = self::answer( lexbunker_forget_case( $case['id'], $force ) );
-		WP_CLI::success( sprintf( '%s: %d papers and %d pages removed from the record. The PDFs and the folder are untouched.', $gone['name'], $gone['papers'], $gone['pages'] ) );
+		WP_CLI::success( sprintf( '%s: %d papers (%d of them mail), %d pages and %d lines of what an agent read removed from the record. The PDFs and the folder are untouched.', $gone['name'], $gone['papers'], $gone['mail'], $gone['pages'], $gone['reads'] ) );
 	}
 
 	/**

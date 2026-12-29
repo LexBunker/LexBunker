@@ -1382,7 +1382,7 @@ const removeCase = async () => {
 	const yes = await askFirst( {
 		title: `Remove “${ current.name }” from this site?`,
 		about: [
-			`Its ${ plural( held ? papers.length : current.papers, 'paper', 'papers' ) } and their words leave this site${ corrected ? `, with the ${ plural( corrected, 'page', 'pages' ) } you corrected` : '' }, and so does any mail added to the case.`,
+			`Its ${ plural( held ? papers.length : current.papers, 'paper', 'papers' ) } and their words leave this site${ corrected ? `, with the ${ plural( corrected, 'page', 'pages' ) } you corrected` : '' }, and so do any mail added to the case and the list of what an agent has read of it.`,
 			`The PDFs stay in ${ current.folder }, and nothing in Apple Mail changes. Adding the folder again brings the papers back${ corrected ? ', but not your corrections' : '' }.`,
 		],
 		go: 'Remove the case',

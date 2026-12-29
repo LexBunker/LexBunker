@@ -66,7 +66,7 @@ test( 'A case added by mistake comes out again from "Remove this case…" in the
 	const asked = await removeIt();
 	await picture( page, 'remove-case-ask' );
 	expect( { title: asked.title, buttons: asked.buttons, on: asked.on }, 'the question' ).toEqual( { title: `Remove “${ added.name.replace( / \(.*\)$/, '' ) }” from this site?`, buttons: 'Keep it, Remove the case', on: 'Keep it' } );
-	expect( asked.about, 'what the question says goes and stays' ).toMatch( /^Its 8 papers and their words leave this site, and so does any mail added to the case\. The PDFs stay in \/.+, and nothing in Apple Mail changes\. Adding the folder again brings the papers back\.$/ );
+	expect( asked.about, 'what the question says goes and stays' ).toMatch( /^Its 8 papers and their words leave this site, and so do any mail added to the case and the list of what an agent has read of it\. The PDFs stay in \/.+, and nothing in Apple Mail changes\. Adding the folder again brings the papers back\.$/ );
 	await page.keyboard.press( 'Escape' );
 	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-ask' ).open );
 	expect( await page.$$eval( '.lexbunker-case option', ( options, id ) => options.some( ( o ) => Number( o.value ) === id ), added.id ), 'the case after Escape' ).toBe( true );

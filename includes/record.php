@@ -1004,7 +1004,10 @@ function lexbunker_cite( string $court, int|string $number, int $page = 0 ): str
  * touched, so reading the folder again brings the case back, without any
  * corrections made to its scanned pages. Mail added to the case goes with
  * it, the site's copies too (lexbunker_forget_mail_files()); Mail itself is
- * not touched, so the messages can be found and added again.
+ * not touched, so the messages can be found and added again. What an agent
+ * has read of the case (lexbunker_clear_reads()) and the case's turn at
+ * adding mail by itself go too; the case's other settings are term meta and
+ * go with the case.
  *
  * A case whose folder is being read is refused, since the reading would put
  * back what was removed, unless `$force` says to remove it anyway; the
@@ -1012,7 +1015,7 @@ function lexbunker_cite( string $court, int|string $number, int $page = 0 ): str
  *
  * @param int  $case_id The case.
  * @param bool $force   Whether to remove the case although it is being read.
- * @return array{name: string, folder: string, papers: int, pages: int}|WP_Error What was removed.
+ * @return array{name: string, folder: string, papers: int, pages: int, mail: int, reads: int}|WP_Error What was removed; `papers` counts the messages too, `mail` says how many of them.
  */
 function lexbunker_forget_case( int $case_id, bool $force = false ) {
 	$case = get_term( $case_id, LEXBUNKER_CASE );
@@ -1027,12 +1030,15 @@ function lexbunker_forget_case( int $case_id, bool $force = false ) {
 		'folder' => (string) get_term_meta( $case_id, 'folder', true ),
 		'papers' => 0,
 		'pages'  => 0,
+		'mail'   => 0,
+		'reads'  => 0,
 	);
 	$ids  = lexbunker_paper_ids( $case_id );
 	update_meta_cache( 'post', $ids );
 	wp_defer_term_counting( true );
 	foreach ( $ids as $id ) {
 		$gone['pages'] += (int) get_post_meta( $id, '_lexbunker_pages', true );
+		$gone['mail']  += (int) ( LEXBUNKER_KIND_MAIL === (string) get_post_meta( $id, '_lexbunker_kind', true ) );
 		// Deleted outright, not sent to the trash; lexbunker_forget_pages() takes the paper's pages.
 		if ( wp_delete_post( $id, true ) ) {
 			++$gone['papers'];
@@ -1041,5 +1047,6 @@ function lexbunker_forget_case( int $case_id, bool $force = false ) {
 	wp_defer_term_counting( false );
 	wp_delete_term( $case_id, LEXBUNKER_CASE );
 	delete_option( LEXBUNKER_MAIL_AUTO_TURN . $case_id );
+	$gone['reads'] = lexbunker_clear_reads( $case_id );
 	return $gone;
 }
