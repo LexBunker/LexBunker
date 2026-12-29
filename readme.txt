@@ -33,9 +33,9 @@ The plugin never calls a model. Its only outside request is the check for a newe
 1. Download lexbunker.zip from the latest release on the plugin's GitHub page, or install it from your site's Plugins screen with "Add New Plugin" and "Upload Plugin".
 2. Activate the plugin.
 3. Open your site's front page and sign in. LexBunker is the front page; nobody sees it without signing in.
-4. Choose "Choose a folder…" and open the folder that holds the case's PDFs. On your own computer that is the folder you downloaded them to.
+4. Choose "Choose a folder…" and open the folder that holds the case's PDFs. On your own computer that is the folder you downloaded them to. If it holds the papers of more than one case, as your Downloads folder may, LexBunker asks which case it is and reads only that case's PDFs and NYSCEF's Document List for it; every other PDF stays where it is.
 
-To read a folder from the command line: `wp lexbunker import /path/to/folder`.
+To read a folder from the command line: `wp lexbunker import /path/to/folder`, and for a folder of several cases `wp lexbunker import /path/to/folder --number=<index number>`.
 
 Installed from source rather than from a release, the plugin needs its OCR engine put in place once: `npm install && npm run vendor` in the plugin's folder. Without it everything else works and scanned pages are listed as not read.
 
@@ -64,6 +64,10 @@ Looking through the mailbox is for you alone, signed in to the site in your brow
 A message you add is part of the case. An agent you have connected can then read it like any paper. What a hosted agent reads goes to the company that runs it, under the terms of your own account with that company; what an agent running its model on your own computer reads stays there. Add a message from your own lawyer only if you mean an agent to see it.
 
 A message whose attachments Mail has not downloaded is added without them and says how many it lacks. Open it in Mail, remove it from the case and add it again to have them. Only PDFs are kept; other attachments are listed by name.
+
+= A paper of my case is not in the list. =
+
+LexBunker never connects to NYSCEF or to any court. When NYSCEF's Document List is in the folder and names papers that are not, the foot of the list says how many, such as "3 papers not here yet", and pressing it lists them. Sign in to NYSCEF yourself, download each paper into the folder or a folder directly inside it, keep the name NYSCEF gives the file, and choose "Read this folder again".
 
 = What about scanned pages? =
 
