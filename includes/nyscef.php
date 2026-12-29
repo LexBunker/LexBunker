@@ -34,6 +34,9 @@ const LEXBUNKER_NYSCEF_FILER_SLACK = 6;
 /** How many of a first page's lines, blank ones not counted, the list's heading and the head of its table sit within. */
 const LEXBUNKER_NYSCEF_HEADING_LINES = 14;
 
+/** What stands before the index number in a Document List's heading, "Index # I2099000123", with or without the colon; a pattern, to be put in another. */
+const LEXBUNKER_NYSCEF_INDEX_LABEL = 'Index\s*#\s*:?';
+
 /**
  * Whether a PDF's first page is NYSCEF's Document List, by its heading.
  *
@@ -53,6 +56,27 @@ function lexbunker_is_nyscef_list( string $text ): bool {
 	}
 	$lines = array_slice( array_values( array_filter( array_map( 'trim', preg_split( '/\r\n|\r|\n/', $text ) ), 'strlen' ) ), 0, LEXBUNKER_NYSCEF_HEADING_LINES );
 	return in_array( 'NYSCEF', $lines, true ) && in_array( 'Document List', $lines, true ) && (bool) preg_grep( '/^Doc#/', $lines );
+}
+
+/**
+ * The index number a Document List's heading gives, as it is printed there.
+ *
+ * The heading's line is "Index # I2099000123    Created on: 10/01/2024",
+ * the line lexbunker_read_nyscef_list() leaves out of the table, and it is
+ * found as that does, by its label and the "Created on:" after the number.
+ * A first page read as plain text can put the number on a line of its own
+ * under the label and the date elsewhere; then it is what follows the label.
+ *
+ * @param string $first The words on the list's first page.
+ *
+ * @return string The number as printed, or '' when the heading gives none.
+ */
+function lexbunker_nyscef_list_index( string $first ): string {
+	$label = LEXBUNKER_NYSCEF_INDEX_LABEL;
+	if ( 1 === preg_match( "/{$label}[ \t]*(\S[^\r\n]*?)\s*Created on:/i", $first, $m ) || 1 === preg_match( "/{$label}\s*(?!Created on:)(\S+)/i", $first, $m ) ) {
+		return trim( $m[1] );
+	}
+	return '';
 }
 
 /**
@@ -78,7 +102,7 @@ function lexbunker_read_nyscef_list( string $text ): array {
 	$col      = 0;
 	foreach ( preg_split( '/\r\n|\r|\n/', $text ) as $line ) {
 		$line = rtrim( $line );
-		if ( '' === trim( $line ) || preg_match( '/^\s*NYSCEF\s+Document List$|Index #.*Created on:|^\s*Case Caption:|^\s*Judge Name:|^\s*Page \d+ of \d+$/i', $line ) ) {
+		if ( '' === trim( $line ) || preg_match( '/^\s*NYSCEF\s+Document List$|' . LEXBUNKER_NYSCEF_INDEX_LABEL . '.*Created on:|^\s*Case Caption:|^\s*Judge Name:|^\s*Page \d+ of \d+$/i', $line ) ) {
 			continue;
 		}
 		if ( preg_match( '/^\s*Doc#\s*Document Type/i', $line ) ) {

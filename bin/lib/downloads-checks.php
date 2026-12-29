@@ -741,10 +741,10 @@ $check(
 $check(
 	'downloads-list-heading',
 	'Reading a case',
-	'A Document List is told for an index number by the heading the reader of the list knows, whether the first page lays it on one line or on lines apart, with the number on the label\'s line or under it, or followed by a year; a list of another number, a list that names none, and a paper that only mentions the list and the number are not taken for it',
+	'A Document List is told for an index number by the heading the reader of the list knows, whether the first page lays it on one line or on lines apart, with the number on the label\'s line or under it, or followed by a year, which the number is known with and without; a list of another number, a list that names none, and a paper that only mentions the list and the number are not taken for it',
 	static function () use ( $dl_roe, $dl_acme ) {
 		$key     = lexbunker_index_key( $dl_roe );
-		$for     = static fn ( string $first ): bool => lexbunker_is_nyscef_list( $first ) && lexbunker_list_index_key( $first ) === $key;
+		$for     = static fn ( string $first ): bool => lexbunker_is_nyscef_list( $first ) && in_array( $key, lexbunker_list_index_keys( $first ), true );
 		$columns = "       NYSCEF                                      Document List\n       Example County Supreme Court      Index # I2099000123       Created on:07/01/2031 10:00 AM\n\nCase Caption:   Jane Q Roe v. John Q Public\nJudge Name:     Pat Example\nDoc#     Document Type/Information        Status      Date Received      Filed By\n1        SUMMONS       Processed   01/06/2031      Roe, J.";
 		$apart   = "NYSCEF\nExample County Supreme Court\nCase Caption:\nJudge Name:\nDocument List\nIndex # I2099000123\nCreated on:07/01/2031 10:00 AM\nJane Q Roe v. John Q Public\nPat Example\nDoc#\nDocument Type/Information\nStatus\nDate Received\nFiled By\n1\nSUMMONS";
 		$shapes  = array(
@@ -758,6 +758,13 @@ $check(
 		$wrong = array_keys( array_filter( $shapes, static fn ( string $first ): bool => ! $for( $first ) ) );
 		if ( $wrong ) {
 			return 'The list was not told for its number where the heading was laid: ' . implode( '; ', $wrong ) . '.';
+		}
+		// A number printed with a year is known by the number alone and by the number with the year, as a download's name may carry either.
+		$year = lexbunker_list_index_keys( $shapes['a year after it'] );
+		foreach ( array( $key, lexbunker_index_key( $dl_roe . '2024' ) ) as $known ) {
+			if ( ! in_array( $known, $year, true ) ) {
+				return "A list that prints a year after its number was not known by {$known}, only by " . wp_json_encode( $year ) . '.';
+			}
 		}
 		$not = array(
 			'a list of another number'    => str_replace( 'I2099000123', $dl_acme, $columns ),
