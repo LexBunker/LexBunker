@@ -26,6 +26,7 @@ that holds one case it can be left out.
 | [`kind`](#wp-lexbunker-kind) | Shows what a paper is, sets it, or goes back to what the court gives. |
 | [`login-item`](#wp-lexbunker-login-item) | Says whether this site starts when the Mac starts, or stops it from |
 | [`mail`](#wp-lexbunker-mail) | Finds mail in Apple Mail to or from an address, and adds the messages chosen to a case. |
+| [`missing`](#wp-lexbunker-missing) | Lists the papers NYSCEF's Document List names that the case's folder lacks. |
 | [`ocr`](#wp-lexbunker-ocr) | Reads, on this computer, the scanned pages nothing has read yet. |
 | [`orders`](#wp-lexbunker-orders) | Lists the court's orders, oldest first, with the notices of entry tied to each. |
 | [`papers`](#wp-lexbunker-papers) | Lists a case's papers in the court's order. |
@@ -235,17 +236,35 @@ named from the files; after that only files that are new or changed
 are read, so it is safe to run after every download. A file that cannot
 be opened is named in a warning and tried again the next time.
 
+A folder that holds the papers of more than one case, or of one case
+among more than a few other PDFs, as the Downloads folder does, is not
+read until you say which: name the case's index number with --number,
+and only the PDFs in the folder and the folders directly inside it
+whose NYSCEF names carry that number are read, with the case's Document
+List, which is found by its first page. Every other PDF stays where it
+is, unread, and is counted. The same folder may be read again for
+another number as a case of its own.
+
 ```
-wp lexbunker import <folder>
+wp lexbunker import <folder> [--number=<index-number>] [--all]
 ```
 
 | Option | What it is | Default | One of |
 | --- | --- | --- | --- |
 | `<folder>` | The folder the case's PDFs are in. |  |  |
+| `[--number=<index-number>]` | Read only the PDFs for this NYSCEF index number, as it is written in the names of the downloads, such as I2099000123. |  |  |
+| `[--all]` | Read every PDF under the folder as one case, whatever else is in it, as a folder of one case is read. |  |  |
 
 ```
 $ wp lexbunker import ~/Cases/Roe
 Success: Jane Q Roe v. John Q Public: 11 added, 0 changed, 0 kept, 1 page unread.
+
+# A folder that holds more than one case asks which.
+$ wp lexbunker import ~/Downloads
+Error: That folder holds the papers of 2 cases: I2099000123 (Jane Q Roe v. John Q Public, 9 papers); I2099000222 (Acme Widgets v. Sam Sample, 4 papers). Say which case to read. ...
+$ wp lexbunker import ~/Downloads --number=I2099000123
+Not here yet: the Document List names 4 papers that are not in the folder: 4, 6, 7, 8. Download them from NYSCEF into /Users/you/Downloads, then run this command again.
+Success: Jane Q Roe v. John Q Public (I2099000123): 5 added, 0 changed, 0 kept, 1 page unread. 231 other PDFs were passed over: only the folder and the folders directly inside it are looked at.
 ```
 
 ## wp lexbunker kind
@@ -420,6 +439,36 @@ $ wp lexbunker mail I2099000123 --address=@poe-law.example --by-address
 
 # What you wrote to one address that was never answered.
 $ wp lexbunker mail I2099000123 --mailbox=~/Desktop/Export --address=counsel@example.com --mine=jane@example.com --unanswered
+```
+
+## wp lexbunker missing
+
+Lists the papers NYSCEF's Document List names that the case's folder lacks.
+
+Each is a document number the list names and the folder holds no paper
+for, with its type and the day NYSCEF received it, as the list gives
+them. Download each from NYSCEF, signed in as you are there, into the
+case's folder, then read the folder again with `import`. Only a NYSCEF
+case with its Document List in the folder has such a list; nothing is
+guessed from the numbers the folder does hold.
+
+```
+wp lexbunker missing [<case>] [--format=<format>]
+```
+
+| Option | What it is | Default | One of |
+| --- | --- | --- | --- |
+| `[<case>]` | The case: its name, case number, slug or id. Not needed when the site holds one case. |  |  |
+| `[--format=<format>]` | How to print the papers. | `table` | `table`, `json`, `csv`, `yaml`, `count` |
+
+```
+$ wp lexbunker missing I2099000123
++--------+----------------------------+------------+--------+
+| number | title                      | received   | motion |
++--------+----------------------------+------------+--------+
+| 4      | AFFIRMATION IN OPPOSITION  | 2024-02-20 | 1      |
+| 6      | NOTICE OF MOTION           | 2024-06-03 | 2      |
++--------+----------------------------+------------+--------+
 ```
 
 ## wp lexbunker ocr

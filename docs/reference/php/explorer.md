@@ -178,7 +178,28 @@ with the case, how many PDFs the folder holds and how many are still to
 read. The reading itself is asked for after, a few papers at a time. A
 folder that is already a case under another path is refused (409).
 
-- `WP_REST_Request $request`: The request, with the `folder`.
+A folder that holds the papers of several cases, or of one among many
+other PDFs, makes no case: it answers `choose`, the question the screen
+asks (the folder, each case's index number, caption and papers, how many
+other PDFs there are and whether the folder was more than is looked at),
+and is asked again with the `number` chosen, or with `whole`.
+
+- `WP_REST_Request $request`: The request, with the `folder`, and the `number` or `whole` when the case is a part of it.
+
+### lexbunker_route_missing()
+
+```php
+function lexbunker_route_missing( WP_REST_Request $request )
+```
+
+What a case's Document List names that its folder does not hold yet, for
+the line under the list: the papers (lexbunker_missing_listed()), each
+with its number, type, the day NYSCEF received it, its motion and its
+status, and what the person is to do about them: the folder to download
+into. With them the folder, the index number the case is limited to (`only`,
+empty for a whole folder), and how many PDFs it passed over.
+
+- `WP_REST_Request $request`: The request, with the `case`.
 
 ### lexbunker_route_read()
 

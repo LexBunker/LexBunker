@@ -196,6 +196,21 @@ one way of reading and separates a line's cells with tabs.
 - `bool $columns`: Whether to keep the columns of each line apart, for a page that is a table or is set in numbered lines.
 - Returns `list<string>`
 
+### lexbunker_pdf_first_page()
+
+```php
+function lexbunker_pdf_first_page( string $path ): string
+```
+
+The words on a PDF's first page, as lexbunker_pdf_pages() reads them, for
+a question only that page answers (whether a file is a court's list)
+without reading the rest. poppler is asked for the one page; the bundled
+parser has no such way and reads the whole file, so it is only for a PDF
+small enough that this is quick.
+
+- `string $path`: The PDF's path.
+- Returns `string`: '' when the file cannot be read or the page has no text layer.
+
 ### lexbunker_form_feed_pages()
 
 ```php

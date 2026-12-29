@@ -191,7 +191,7 @@ function lexbunker_tool_case( $input )
 The case a tool call is about, or an error that names the choices.
 
 - `mixed $input`: The tool's input.
-- Returns `array{id: int, slug: string, name: string, court: string, number: string, folder: string, papers: int, listed: bool}|WP_Error`
+- Returns `array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}|WP_Error`
 
 ### lexbunker_tool_case_status()
 

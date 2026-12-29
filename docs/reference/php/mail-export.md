@@ -16,7 +16,9 @@ message and its own name, nothing in a file or the list is the time of
 writing, and a file already there with the same bytes is left as it is.
 
 The folder is, unless another is named, `Correspondence` in the case's own
-folder, under the address asked for. Everything in that folder is the
+folder, under the address asked for, and for a case limited to an index
+number, under that number first, so that two cases of one folder do not
+write into each other's folder or list. Everything in that folder is the
 court's papers but this: the import passes over each file an export's
 list names (lexbunker_folder_pdfs()), so nothing written here comes back
 as a paper, and a PDF a person put in `Correspondence` by hand is read as
@@ -240,7 +242,9 @@ function lexbunker_export_folder( int $case_id, array $who )
 Where a case's mail is written out when no folder is named:
 `Correspondence` in the case's own folder, under the address asked for
 ("sam@example.com", "example.com" for a whole domain, several joined with
-" + "), or "All mail" when none was.
+" + "), or "All mail" when none was. A case limited to an index number
+(lexbunker_import_folder()) has a folder of its own in `Correspondence`,
+named for the number, as the folder may be the case of another number too.
 
 - `int $case_id`: The case.
 - `string[] $who`: The addresses and domains asked for.

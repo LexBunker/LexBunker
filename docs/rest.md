@@ -65,11 +65,19 @@ with the case, how many PDFs the folder holds and how many are still to
 read. The reading itself is asked for after, a few papers at a time. A
 folder that is already a case under another path is refused (409).
 
+A folder that holds the papers of several cases, or of one among many
+other PDFs, makes no case: it answers `choose`, the question the screen
+asks (the folder, each case's index number, caption and papers, how many
+other PDFs there are and whether the folder was more than is looked at),
+and is asked again with the `number` chosen, or with `whole`.
+
 Permission: `lexbunker_can_import()`. Who may add a case or have a folder read: an administrator, since it names a folder on the server's own disk.
 
 | Argument | Type | In the | Required | Default | What it is |
 | --- | --- | --- | --- | --- | --- |
 | `folder` | string | request | yes |  | The full path of the folder the case's PDFs are in. |
+| `number` | string | request |  |  | The NYSCEF index number to limit the case to, as the downloads' names write it (I2099000123): only the PDFs in the folder and the folders directly inside it that carry it, with the court's Document List for it, are the case. Left out, a folder of one case is every PDF under it, and a folder that holds several cases is asked about (`choose`). |
+| `whole` | boolean | request |  | `false` | Make every PDF under the folder one case, whatever else is in it, without asking which case. |
 
 Answered by `lexbunker_route_import()`.
 
@@ -308,6 +316,23 @@ Permission: `lexbunker_can_mail()`. Who may look through Mail and choose from it
 | `offset` | integer | request |  | `0` | How many of the messages the case lacks were left out or failed in earlier requests. |
 
 Answered by `lexbunker_route_mail_update()`.
+
+## GET `/lexbunker/v1/missing`
+
+What a case's Document List names that its folder does not hold yet, for
+the line under the list: the papers (lexbunker_missing_listed()), each
+with its number, type, the day NYSCEF received it, its motion and its
+status, and what the person is to do about them: the folder to download
+into. With them the folder, the index number the case is limited to (`only`,
+empty for a whole folder), and how many PDFs it passed over.
+
+Permission: `lexbunker_can_read()`. Who may read a case: someone signed in who can edit posts, or the command line.
+
+| Argument | Type | In the | Required | Default | What it is |
+| --- | --- | --- | --- | --- | --- |
+| `case` | integer | request | yes |  | The case, by id. |
+
+Answered by `lexbunker_route_missing()`.
 
 ## GET `/lexbunker/v1/papers`
 

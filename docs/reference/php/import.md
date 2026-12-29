@@ -18,6 +18,14 @@ one go; the file explorer lists, then reads a few papers at a time
 (assets/folder.js), so its screen never waits on a long request and a
 reading cut short is taken up where it stopped.
 
+A folder is one case of every PDF under it, or else, for a folder that
+holds the papers of several cases or one case among other PDFs such as
+the Downloads folder, a case limited to an index number: only the PDFs
+whose NYSCEF names carry the number, with the court's list for it, are
+its files (includes/downloads.php). Listing, reading and marking papers
+as gone all work from lexbunker_case_files(), the files a case is made
+of, so a case limited to a number never reads, or gives up, anything else.
+
 ## Constants
 
 ### LEXBUNKER_IMPORT_BOX
@@ -80,18 +88,20 @@ would otherwise be told by a cache it filled before.
 ### lexbunker_import_folder()
 
 ```php
-function lexbunker_import_folder( string $folder )
+function lexbunker_import_folder( string $folder, string $number = '', bool $whole = false )
 ```
 
 Reads a folder into its case in one go, making the case the first time.
 
 - `string $folder`: The folder's path.
+- `string $number`: The index number to limit the case to; '' to let the folder say (lexbunker_folder_scope()).
+- `bool $whole`: Whether to read every PDF under the folder as one case, whatever else is in it.
 - Returns `array{case: int, name: string, added: int, changed: int, kept: int, unread: int, total: int, left: int, read: list<int>, failed: list<int>, listed: bool}|WP_Error`
 
 ### lexbunker_list_folder()
 
 ```php
-function lexbunker_list_folder( string $folder )
+function lexbunker_list_folder( string $folder, string $number = '', bool $whole = false )
 ```
 
 Lists a folder as its case, making the case the first time: every PDF in
@@ -102,8 +112,17 @@ file that could not be opened the last time is put back in line, so each
 listing of the folder tries it once more. A folder that is not there, or
 gives up no PDF, is refused before anything is marked.
 
+A folder that holds the papers of more than one case, or of one among
+many other PDFs, is not made a case until it is said which: it answers
+with the question (lexbunker_which_case()), and is listed again with the
+`$number` chosen. With `$number` the case is limited to that index
+number's PDFs (lexbunker_only_files()); `$whole` says the whole folder is
+the case anyway.
+
 - `string $folder`: The folder's path.
-- Returns `array{case: int, name: string, total: int, left: int}|WP_Error`
+- `string $number`: The index number to limit the case to; '' to let the folder say (lexbunker_folder_scope()).
+- `bool $whole`: Whether to read every PDF under the folder as one case, whatever else is in it.
+- Returns `array{case: int, name: string, only: string, passed: int, total: int, left: int}|WP_Error`: `only` is the index number the case is limited to, '' for the whole folder, and `passed` how many PDFs in the folder are not the case's.
 
 ### lexbunker_read_folder()
 
@@ -308,30 +327,50 @@ case's name once anything else has named it.
 function lexbunker_folder_pdfs( string $folder ): array
 ```
 
-Every PDF under a folder, by path. A folder inside it that may not be
-opened is passed over, and what can be read is still listed.
+Every PDF under a folder, by path, however deep. A folder inside it that
+may not be opened is passed over, and what can be read is still listed.
 
 - `string $folder`: The folder's path.
 - Returns `list<string>`
 
+### lexbunker_walk_pdfs()
+
+```php
+function lexbunker_walk_pdfs( string $folder, int $depth = -1, int $entries = 0 ): array
+```
+
+The PDFs under a folder, by path, as far down and as many as is asked. A
+folder inside it that may not be opened is passed over, and what can be
+read is still listed.
+
+- `string $folder`: The folder's path.
+- `int $depth`: How many folders down to look: 0 is the folder alone, 1 adds the folders directly inside it; -1 is no limit.
+- `int $entries`: The most files and folders to look at in all; 0 is no limit. A walk that reaches it stops there.
+- Returns `array{files: list<string>, cut: bool}`: `cut` says the walk stopped at the limit of `$entries`, so there may be PDFs it did not reach.
+
 ### lexbunker_case_for_folder()
 
 ```php
-function lexbunker_case_for_folder( string $folder, array $files )
+function lexbunker_case_for_folder( string $folder, array $files, string $only = '' )
 ```
 
 The case a folder belongs to, made when the folder is new. Named by the
 caption in a NYSCEF download's name, or else by the folder.
 
 A folder is one case, known by the path the case keeps, letter for
-letter. A path no case keeps is not always a new folder: it can be
-another way to a folder a case already has (lexbunker_same_folder()), and
-is then refused, since read as a second case, or into the first under
-its other path, it would give every paper twice.
+letter, and the index number it is limited to (`only`). A path no case
+keeps is not always a new folder: it can be another way to a folder a
+case already has (lexbunker_same_folder()), and is then refused, since
+read as a second case, or into the first under its other path, it would
+give every paper twice. So is a folder that has a case of its whole and is
+asked for by index number, or the other way about: the one case would read
+what the other does. Two cases limited to different numbers read nothing
+in common, so one folder may keep several.
 
 - `string $folder`: The folder's full path.
-- `string[] $files`: The folder's PDFs.
-- Returns `int|WP_Error`: Term id; an error for a folder that is already a case under another path.
+- `string[] $files`: The PDFs the case is made of.
+- `string $only`: The index number the case is limited to; '' for a case of the whole folder.
+- Returns `int|WP_Error`: Term id; an error for a folder that is already a case under another path, or already read by a case that would read the same PDFs.
 
 ### lexbunker_case_folders()
 

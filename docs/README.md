@@ -44,6 +44,7 @@ feature that serves none of these does not belong here.
 | [includes/class-lexbunker-cli.php](reference/php/class-lexbunker-cli.md) | The command line: `wp lexbunker`, a command for every question the tools answer and for the work a screen does by itself (reading a folder, reading scanned pages, choosing mail), plus removing a case and saying what this host can do. |
 | [includes/connect.php](reference/php/connect.md) | What "Connect an agent…" in the explorer needs to know of this site: where the MCP server answers, who is signed in, where WordPress makes an application password for them, and, when it will not make one, why; and how far that password reaches, which is the MCP server and nothing else. |
 | [includes/doctor.php](reference/php/doctor.md) | What this computer and this site can do for the plugin, asked in one place: which programs read PDFs here, whether an agent can be given a password, where the MCP server answers, and how much the record holds. |
+| [includes/downloads.php](reference/php/downloads.md) | A case made from part of a folder: the PDFs in it that carry one index number. |
 | [includes/exhibits.php](reference/php/exhibits.md) | The exhibit lists of the Trial set: what each party's trial exhibit list names, line by line, with the page it is on, and which paper of the case a line may be. |
 | [includes/explorer.php](reference/php/explorer.md) | The file explorer: the site's front page. |
 | [includes/import.php](reference/php/import.md) | Import: a folder of PDFs becomes a case. |
@@ -90,6 +91,7 @@ feature that serves none of these does not belong here.
 | [assets/mail-watch.js](reference/js/mail-watch.md) | Asks for the automatic update of a case's kept mail again while the screen stays open and in view. |
 | [assets/mail.js](reference/js/mail.md) | "Mail": a dialog that finds, in Apple Mail on this Mac, the messages from, to or copied to one address, and adds to the open case the ones the person ticks. |
 | [assets/menu.js](reference/js/menu.md) | A button that opens a menu, as the keyboard and a screen reader expect one (the WAI-ARIA menu button): Enter, Space or the down arrow opens it with the first item ready, the arrows, Home, End and a letter move among the items, Escape closes it and goes back to the button, Tab closes it and moves on, and a click anywhere else closes it. |
+| [assets/missing.js](reference/js/missing.md) | "Not here yet": the papers NYSCEF's Document List names that the case's folder does not hold. |
 | [assets/ocr-page.js](reference/js/ocr-page.md) | A picture of one page of a PDF, drawn by pdf.js at the size OCR reads best. pdf.js takes the file apart in its own worker; only the drawing is done here. |
 | [assets/ocr-words.js](reference/js/ocr-words.md) | The words in a picture of a page, read by tesseract.js in a worker of its own, so the screen stays free while it reads. |
 | [assets/ocr.js](reference/js/ocr.md) | Reads the scanned pages of a case, so nobody has to ask for OCR. |
@@ -102,6 +104,7 @@ feature that serves none of these does not belong here.
 | [assets/text-control.js](reference/js/text-control.md) | How the text is shown, for a reader who needs more than the browser's own settings give (WCAG 1.4.8): how large the text that is read is, how long its running lines are, and the colours of the whole screen. |
 | [assets/tip.js](reference/js/tip.md) | The tip a word or a button carries for the pointer and the keyboard, in place of the browser's title tooltip, which cannot be put away, cannot be moved onto and goes by itself (WCAG 1.4.13). |
 | [assets/trial.js](reference/js/trial.md) | The Trial set on the screen (includes/trial.php): the choice that keeps the list to it, the words that say where the open paper stands in it, and the one button beside the paper's kind that adds the paper or takes it out. |
+| [assets/which.js](reference/js/which.md) | "Which case is this?": the step of the folder chooser that asks which case to add when the folder holds the papers of more than one, as a Downloads folder does, or of one among many other PDFs. |
 | [assets/window.js](reference/js/window.md) | A list that keeps in the page only the rows near what is in view, so a case of five thousand papers costs the browser about what fifty do. |
 | [assets/words.js](reference/js/words.md) | The words pane: one page's words in a plain box, to correct what OCR misread. |
 

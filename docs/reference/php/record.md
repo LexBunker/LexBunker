@@ -269,10 +269,12 @@ function lexbunker_case_meta(): array
 
 What a case keeps beside its name, by term meta key: the key's type and
 what it holds. Every one is set when the case is made from its folder
-(lexbunker_case_for_folder() in includes/import.php); `defendant` is read
-again each time the folder is (lexbunker_case_defendant()), and `court`
-and `number`, where the files' names gave neither, are told by the header
-on a paper when it is read (lexbunker_case_from_stamp()).
+(lexbunker_case_for_folder() in includes/import.php), except `only`,
+`lists` and `passed`, which only a case limited to an index number keeps
+(includes/downloads.php); `defendant` is read again each time the folder
+is (lexbunker_case_defendant()), and `court` and `number`, where the
+files' names gave neither, are told by the header on a paper when it is
+read (lexbunker_case_from_stamp()).
 
 - Returns `array<string, array{type: string, description: string}>`
 
@@ -317,7 +319,7 @@ function lexbunker_cases(): array
 
 Every case, by name.
 
-- Returns `list<array{id: int, slug: string, name: string, court: string, number: string, folder: string, papers: int, listed: bool}>`
+- Returns `list<array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}>`
 
 ### lexbunker_case_row()
 
@@ -326,11 +328,12 @@ function lexbunker_case_row( WP_Term $term ): array
 ```
 
 A case as the record keeps it: its name, its court, its case number, its
-folder, how many papers it has, and whether its folder holds the court's
-own list (`listed`).
+folder, the index number it is limited to (`only`, '' for a case of the
+whole folder) and how many PDFs it passed over, how many papers it has,
+and whether its folder holds the court's own list (`listed`).
 
 - `WP_Term $term`: The case's term.
-- Returns `array{id: int, slug: string, name: string, court: string, number: string, folder: string, papers: int, listed: bool}`
+- Returns `array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}`
 
 ### lexbunker_find_case()
 
@@ -339,10 +342,40 @@ function lexbunker_find_case( string $said = '' ): ?array
 ```
 
 The case a caller means: by id, slug, name or case number. With nothing
-said and one case on the site, that case.
+said and one case on the site, that case. Words that name more than one
+case (lexbunker_cases_named()) mean none: one of them is never taken for
+the others.
 
 - `string $said`: What the caller called the case: its id, slug, name or case number.
-- Returns `array{id: int, slug: string, name: string, court: string, number: string, folder: string, papers: int, listed: bool}|null`
+- Returns `array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}|null`
+
+### lexbunker_cases_named()
+
+```php
+function lexbunker_cases_named( string $said ): array
+```
+
+The cases a caller's words name: the one whose id or slug they are, and
+failing that every case with that name or case number. More than one
+case may have either: a folder holds a case for each of several index
+numbers that may be captioned alike, and a case number may be read from
+a folder of downloads and again from a folder of its own.
+
+- `string $said`: What the caller called the case.
+- Returns `list<array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}>`
+
+### lexbunker_case_choices()
+
+```php
+function lexbunker_case_choices( array $cases ): string
+```
+
+Cases as a person chooses between them, in a sentence: each case's name, and
+for a case that shares its name or case number with another the id, case
+number and folder that tell them apart; the id is what to say to mean it.
+
+- `array<int, array{id: int, slug: string, name: string, number: string, folder: string}> $cases`: The cases to choose between.
+- Returns `string`
 
 ### lexbunker_paper_ids()
 

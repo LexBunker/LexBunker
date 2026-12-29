@@ -15,6 +15,11 @@ own labels. An attachment counts only when its name gives the number and
 this case's number, and is offered as a copy to read by its file name: it
 is not the court's download and is never cited as the paper.
 
+What the person is shown of what is not here yet is only what NYSCEF's own
+Document List names (lexbunker_missing_listed()): it is the court's
+record, and reading it takes no message. The facts of one number, from
+every source, are lexbunker_missing_facts().
+
 ## Constants
 
 ### LEXBUNKER_MISSING_HOW
@@ -40,6 +45,27 @@ attachment's `name` and the `copy` to pass as `file` to read it).
 
 - `int $case_id`: The case.
 - Returns `array<int|string, list<array{source: string, file: string, date: string, subject: string, from: string, title: string, motion: string, relief: string, return_date: string, name?: string, copy?: string}>>`
+
+### lexbunker_missing_listed()
+
+```php
+function lexbunker_missing_listed( int $case_id ): array
+```
+
+The papers NYSCEF's Document List names that the case holds no paper for,
+by document number, each with what the list says of it: its type, the day
+NYSCEF received it, its motion and its status as NYSCEF prints it. The
+person is to download each from NYSCEF into the case's folder.
+
+Only a NYSCEF case has such a list. A number is held when any paper of the
+case has it, even one whose file has since left the folder, which the list
+of papers already shows as not found. A "Deleted" or "Error" row names no
+paper and is left out; one NYSCEF returned for correction is kept, and
+says so in its status. Nothing is guessed: a number the list does not name
+is not here, however far below the highest it falls.
+
+- `int $case_id`: The case.
+- Returns `list<array{number: int, title: string, filed: string, motion: int, status: string}>`: In the court's order; none when the case has no Document List or is not a NYSCEF case.
 
 ### lexbunker_missing_facts()
 

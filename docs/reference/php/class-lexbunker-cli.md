@@ -29,7 +29,7 @@ that holds one case it can be left out.
 ### Lexbunker_CLI::import()
 
 ```php
-public function import( array $args ): void
+public function import( array $args, array $assoc_args ): void
 ```
 
 Reads a folder of PDFs into its case.
@@ -39,7 +39,35 @@ named from the files; after that only files that are new or changed
 are read, so it is safe to run after every download. A file that cannot
 be opened is named in a warning and tried again the next time.
 
+A folder that holds the papers of more than one case, or of one case
+among more than a few other PDFs, as the Downloads folder does, is not
+read until you say which: name the case's index number with --number,
+and only the PDFs in the folder and the folders directly inside it
+whose NYSCEF names carry that number are read, with the case's Document
+List, which is found by its first page. Every other PDF stays where it
+is, unread, and is counted. The same folder may be read again for
+another number as a case of its own.
+
 - `array $args`: The folder.
+- `array $assoc_args`: The index number, or all.
+
+### Lexbunker_CLI::missing()
+
+```php
+public function missing( array $args, array $assoc_args ): void
+```
+
+Lists the papers NYSCEF's Document List names that the case's folder lacks.
+
+Each is a document number the list names and the folder holds no paper
+for, with its type and the day NYSCEF received it, as the list gives
+them. Download each from NYSCEF, signed in as you are there, into the
+case's folder, then read the folder again with `import`. Only a NYSCEF
+case with its Document List in the folder has such a list; nothing is
+guessed from the numbers the folder does hold.
+
+- `array $args`: The case, when given.
+- `array $assoc_args`: The format.
 
 ### Lexbunker_CLI::reread()
 
