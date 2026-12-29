@@ -42,7 +42,7 @@ $check(
 			$stale = static fn (): int => count( array_filter( $ids, static fn ( int $id ): bool => LEXBUNKER_READER !== (string) get_post_meta( $id, '_lexbunker_reader', true ) ) );
 			// What nothing had read before any paper waited: a scan no OCR has reached is unread whoever reads the rest.
 			$unread = array_map( static fn ( array $row ): int => $row['unread'], $reread_rows( $case ) );
-			$before = lexbunker_tool_case_status( array( 'case' => get_term( $case )->name ) );
+			$before = lexbunker_tool_case_status( array( 'case' => (string) $case ) );
 			if ( is_wp_error( $before ) ) {
 				return $before->get_error_message();
 			}
@@ -56,7 +56,7 @@ $check(
 			$rows  = $reread_rows( $case );
 			$again = count( array_filter( $rows, static fn ( array $row ): bool => $row['again'] ) );
 			$kept  = array_map( static fn ( array $row ): int => $row['unread'], $rows ) === $unread;
-			$said  = lexbunker_tool_case_status( array( 'case' => get_term( $case )->name ) );
+			$said  = lexbunker_tool_case_status( array( 'case' => (string) $case ) );
 			if ( count( $ids ) !== $again || ! $kept || is_wp_error( $said ) || $said['unread'] !== $before['unread'] ) {
 				return "While they wait, {$again} of " . count( $ids ) . ' papers say they are being read again, ' . ( $kept ? 'each with the pages it had' : 'some with fewer pages read than they had' ) . ', and the status tool calls ' . ( is_wp_error( $said ) ? $said->get_error_message() : count( $said['unread'] ) . ' unread where it called ' . count( $before['unread'] ) ) . '.';
 			}
