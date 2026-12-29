@@ -331,8 +331,10 @@ function lexbunker_route_forget( WP_REST_Request $request ) {
  * A folder that holds the papers of several cases, or of one among many
  * other PDFs, makes no case: it answers `choose`, the question the screen
  * asks (the folder, each case's index number, caption and papers, how many
- * other PDFs there are and whether the folder was more than is looked at),
- * and is asked again with the `number` chosen, or with `whole`.
+ * other PDFs there are, whether the folder was more than is looked at, and
+ * whether the whole folder may be chosen as the case, which it may not while
+ * a case limited to an index number keeps the folder), and is asked again
+ * with the `number` chosen, or with `whole`.
  *
  * @param WP_REST_Request $request The request, with the `folder`, and the `number` or `whole` when the case is a part of it.
  */

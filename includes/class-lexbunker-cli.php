@@ -82,7 +82,9 @@ class Lexbunker_CLI {
 	public function import( array $args, array $assoc_args ): void {
 		$listed = lexbunker_list_folder( $args[0], (string) ( $assoc_args['number'] ?? '' ), ! empty( $assoc_args['all'] ) );
 		if ( is_wp_error( $listed ) && 'lexbunker_which_case' === $listed->get_error_code() ) {
-			WP_CLI::error( $listed->get_error_message() . ' Run the command again with --number=<index number> for one of them, or with --all to read every PDF under the folder as one case.' );
+			// The whole folder is not offered where a case limited to a number already keeps it.
+			$whole = (bool) ( ( (array) $listed->get_error_data() )['whole'] ?? true );
+			WP_CLI::error( $listed->get_error_message() . ' Run the command again with --number=<index number> for one of them' . ( $whole ? ', or with --all to read every PDF under the folder as one case.' : '.' ) );
 		}
 		$tally = self::answer( lexbunker_read_folder( self::answer( $listed )['case'] ) );
 		if ( $tally['failed'] ) {

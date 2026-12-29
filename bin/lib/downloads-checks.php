@@ -360,6 +360,60 @@ $check(
 );
 
 $check(
+	'downloads-limited-kept',
+	'Reading a case',
+	'A folder that already has a case limited to an index number, added again with none, asks which case and does not offer the whole folder, which the folder cannot be as well; a folder with no case of its own still offers it.',
+	static function () use ( $dl_put, $dl_of, $dl_base, $dl_roe, $dl_forget ) {
+		$home = "{$dl_base}/kept";
+		$one  = static function ( string $home ) use ( $dl_put, $dl_of ): void {
+			foreach ( array( 1, 2, 3 ) as $number ) {
+				$dl_put( $dl_of( 'nyscef', $number ), $home, basename( $dl_of( 'nyscef', $number ) ) );
+			}
+			$dl_put( '/cases/nyscef/notes.pdf', $home, 'notes.pdf' );
+		};
+		$one( $home );
+		$roe = lexbunker_list_folder( $home, $dl_roe );
+		if ( is_wp_error( $roe ) ) {
+			return $roe->get_error_message();
+		}
+		try {
+			$asked = lexbunker_list_folder( $home );
+			if ( ! is_wp_error( $asked ) || 'lexbunker_which_case' !== $asked->get_error_code() ) {
+				return 'A folder with a case limited to a number, added with none, was answered ' . wp_json_encode( is_wp_error( $asked ) ? array( $asked->get_error_code(), $asked->get_error_message() ) : $asked ) . '.';
+			}
+			$data = (array) $asked->get_error_data();
+			if ( false !== ( $data['whole'] ?? null ) || array( $dl_roe ) !== array_column( (array) ( $data['cases'] ?? array() ), 'number' ) ) {
+				return 'The question named ' . wp_json_encode( $data ) . ' where Roe\'s number alone, and no whole folder, was expected.';
+			}
+			// The number chosen reads that case again, the one case on the site.
+			$count = count( lexbunker_cases() );
+			$again = lexbunker_list_folder( $home, $dl_roe );
+			if ( is_wp_error( $again ) || $again['case'] !== $roe['case'] || count( lexbunker_cases() ) !== $count ) {
+				return 'The number chosen was answered ' . wp_json_encode( is_wp_error( $again ) ? $again->get_error_message() : $again ) . '.';
+			}
+			// The whole folder is refused with words that name the case, as it was.
+			$refused = lexbunker_list_folder( $home, '', true );
+			if ( ! is_wp_error( $refused ) || 'lexbunker_folder_taken' !== $refused->get_error_code() ) {
+				return 'The whole folder, asked for where a case for a number keeps it, was not refused.';
+			}
+			// A folder with no case of its own offers the whole folder beside the number.
+			$fresh = "{$dl_base}/kept-fresh";
+			$one( $fresh );
+			foreach ( range( 1, LEXBUNKER_OTHERS_MAX ) as $at ) {
+				$dl_put( '/cases/nyscef/notes.pdf', $fresh, "Other {$at}.pdf" );
+			}
+			$offered = lexbunker_folder_scope( $fresh );
+			if ( ! is_wp_error( $offered ) || true !== ( (array) $offered->get_error_data() )['whole'] ) {
+				return 'A folder with no case of its own was not offered as a whole.';
+			}
+			return true;
+		} finally {
+			$dl_forget( array( $roe['case'] ) );
+		}
+	}
+);
+
+$check(
 	'downloads-bound',
 	'Reading a case',
 	'A folder is looked at only as far as its bound: the folder and the folders directly inside it, never deeper, and no more files and folders than the limit, past which the walk says it stopped, so a folder that is too big to look through is asked about even for one case',
@@ -464,8 +518,8 @@ $check(
 			),
 		);
 		$others = 2 + LEXBUNKER_OTHERS_MAX + 1;
-		if ( ( $data['cases'] ?? null ) !== $expect || $others !== ( $data['others'] ?? 0 ) || 3 + $others !== ( $data['files'] ?? 0 ) || ! empty( $data['cut'] ) ) {
-			return 'The question named ' . wp_json_encode( $data ) . ' where one case of 3 papers, ' . $others . ' other PDFs and ' . ( 3 + $others ) . ' in all were expected.';
+		if ( ( $data['cases'] ?? null ) !== $expect || $others !== ( $data['others'] ?? 0 ) || 3 + $others !== ( $data['files'] ?? 0 ) || ! empty( $data['cut'] ) || true !== ( $data['whole'] ?? null ) ) {
+			return 'The question named ' . wp_json_encode( $data ) . ' where one case of 3 papers, ' . $others . ' other PDFs, ' . ( 3 + $others ) . ' in all, and the whole folder as a choice were expected.';
 		}
 		if ( ! lexbunker_folder_asks( lexbunker_folder_survey_whole( $home, lexbunker_folder_survey( $home ), 4 ) ) ) {
 			return 'A walk of all the folder that stopped at its limit was not asked about.';

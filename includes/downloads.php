@@ -27,7 +27,9 @@
  * folder that holds several cases, or one among many other PDFs, is asked
  * about (lexbunker_folder_asks()). The other PDFs are counted as far down as
  * the whole folder is read, which is every folder inside it
- * (lexbunker_folder_survey_whole()).
+ * (lexbunker_folder_survey_whole()). A folder that already has a case limited
+ * to an index number is asked about, and not offered as a case of everything
+ * in it as well.
  *
  * @package LexBunker
  */
@@ -76,7 +78,9 @@ function lexbunker_index_key( string $number ): string {
  * such a folder is read again as it always was and never asked about. Any
  * other folder is looked at (lexbunker_folder_survey()), and asked about
  * only when it holds several cases or one among many other PDFs, counted as
- * deep as the whole folder would be read.
+ * deep as the whole folder would be read. A folder that already has a case
+ * limited to a number is asked about whenever it holds one, since it cannot
+ * be a case of every PDF as well, and the question does not offer that.
  *
  * @param string $folder The folder's full path.
  * @param string $number The index number chosen; '' when none was.
@@ -104,12 +108,14 @@ function lexbunker_folder_scope( string $folder, string $number = '', bool $whol
 	if ( $whole || lexbunker_whole_case_on( $folder ) ) {
 		return '';
 	}
+	// A folder that has a case limited to a number cannot also be a case of every PDF in it: the number is asked, and the whole folder is not offered.
+	$kept   = lexbunker_limited_case_on( $folder );
 	$survey = lexbunker_folder_survey( $folder );
-	if ( 1 === count( $survey['numbers'] ) && ! lexbunker_folder_asks( $survey ) ) {
+	if ( ! $kept && 1 === count( $survey['numbers'] ) && ! lexbunker_folder_asks( $survey ) ) {
 		// None chosen, every PDF under the folder is read as the case: the other PDFs are counted as deep as they go.
 		$survey = lexbunker_folder_survey_whole( $folder, $survey );
 	}
-	return $survey['numbers'] && lexbunker_folder_asks( $survey ) ? lexbunker_which_case( $folder, $survey ) : '';
+	return $survey['numbers'] && ( $kept || lexbunker_folder_asks( $survey ) ) ? lexbunker_which_case( $folder, $survey, ! $kept ) : '';
 }
 
 /**
@@ -121,8 +127,34 @@ function lexbunker_folder_scope( string $folder, string $number = '', bool $whol
  * @return bool
  */
 function lexbunker_whole_case_on( string $folder ): bool {
+	return lexbunker_case_kept_on( $folder, false );
+}
+
+/**
+ * Whether a case limited to an index number is already on the site for a
+ * folder, kept under this path or another way to the same folder.
+ *
+ * @param string $folder The folder's full path.
+ *
+ * @return bool
+ */
+function lexbunker_limited_case_on( string $folder ): bool {
+	return lexbunker_case_kept_on( $folder, true );
+}
+
+/**
+ * Whether a case of a kind keeps a folder: one limited to an index number, or
+ * one of every PDF in it.
+ *
+ * @param string $folder  The folder's full path.
+ * @param bool   $limited Whether to look for a case limited to an index number; false for a case of the whole folder.
+ *
+ * @return bool
+ */
+function lexbunker_case_kept_on( string $folder, bool $limited ): bool {
 	foreach ( lexbunker_case_folders() as $case_id => $kept ) {
-		if ( '' === (string) get_term_meta( $case_id, 'only', true ) && lexbunker_same_folder( $kept, $folder ) ) {
+		$is_limited = '' !== (string) get_term_meta( $case_id, 'only', true );
+		if ( $is_limited === $limited && lexbunker_same_folder( $kept, $folder ) ) {
 			return true;
 		}
 	}
@@ -250,10 +282,11 @@ function lexbunker_folder_asks( array $survey ): bool {
  *
  * @param string $folder The folder's full path.
  * @param array  $survey What lexbunker_folder_survey() found.
+ * @param bool   $whole  Whether the whole folder is offered as a case too; not while a case limited to an index number keeps the folder.
  *
  * @return WP_Error
  */
-function lexbunker_which_case( string $folder, array $survey ): WP_Error {
+function lexbunker_which_case( string $folder, array $survey, bool $whole = true ): WP_Error {
 	$cases = array_map(
 		static fn ( array $one ): string => sprintf(
 			/* translators: 1: an index number; 2: a case's caption; 3: how many papers. */
@@ -300,6 +333,7 @@ function lexbunker_which_case( string $folder, array $survey ): WP_Error {
 			'others'  => $survey['others'],
 			'cut'     => $survey['cut'],
 			'entries' => LEXBUNKER_ONLY_ENTRIES,
+			'whole'   => $whole,
 		)
 	);
 }
