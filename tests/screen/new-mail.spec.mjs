@@ -16,6 +16,19 @@ const INTERVAL_PASSED_MS = 11 * 60 * 1000;
 /** How long the page is watched after the time has passed, for something it should not do. */
 const QUIET_MS = 1000;
 
+// The messages the test lets arrive are taken out of the made-up Mail store again: the later tests on this worker's site share the store, and one of them counts sam@poe-law.example's messages.
+test.afterEach( async ( { page } ) => {
+	const answers = await page.evaluate( async () => {
+		const base = window.lexbunker.rest.replace( /lexbunker\/v1/, 'lexbunker-screen/v1' );
+		const statuses = [];
+		for ( const n of [ 1, 2 ] ) {
+			statuses.push( ( await fetch( `${ base }/arrive`, { method: 'DELETE', headers: { 'X-WP-Nonce': window.lexbunker.nonce, 'Content-Type': 'application/json' }, body: JSON.stringify( { n } ) } ) ).status );
+		}
+		return statuses;
+	} );
+	expect( answers ).toEqual( [ 200, 200 ] );
+} );
+
 test( 'Mail that arrives while the page is open is added on the next turn without a reload, is flagged new, counted on the Mail button and let go when opened; a page out of view asks for nothing until it is shown again', async ( { page, roe, site, quiet } ) => {
 	const said = await ( async () => {
 		const button = () => page.$eval( '.lexbunker-mail-open', ( node ) => `${ node.getAttribute( 'aria-label' ) || '' }|${ node.textContent }` );
