@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.6.0
+Stable tag: 0.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -93,6 +93,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.6.1 =
+Security fixes: deactivating or deleting LexBunker removes the agent's password, only a person at the screen may change a page's words, and a mailed PDF can no longer pass for the court's list.
+
 = 0.6.0 =
 The agent's password now opens only its tools, a tenth tool lists the Trial set, the screen's text and colours can be changed, and a case can be removed.
 
@@ -136,6 +139,13 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.6.1 =
+* Security: deactivating or deleting LexBunker removes the application password "Connect an agent…" made, since its limit to the agent's tools works only while the plugin is on.
+* Security: the routes that change a page's words, put them back or fill them in with OCR refuse an application password.
+* A PDF that came with a message is no longer taken for the court's Document List or docket.
+* Reading a scanned page with the host's own OCR no longer stops with an error during the screen's import.
+* Removing a case is refused while its folder is being read, and now also clears what an agent read of it.
 
 = 0.6.0 =
 * Security: the application password "Connect an agent…" makes now reaches the MCP tools and nothing else; every other REST route refuses it, and XML-RPC refuses to sign it in.

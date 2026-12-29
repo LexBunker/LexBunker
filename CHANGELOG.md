@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
 - Removing a case while its folder is being read is refused with "This case is being read right now. Try again when the reading finishes." by "Remove this case…" and by `wp lexbunker forget`, which takes `--force` to remove it anyway, and a reading that carries on after its case is removed writes nothing and answers that the case is gone, where before it could leave papers that belong to no case.
 - Removing a case now also clears the list of what an agent has read of it, which kept the case's name, the agent's search words and the pages it read, and the question and `wp lexbunker forget` name everything that goes.
