@@ -67,12 +67,46 @@ jobs:
             exit 1
           fi
 
+  changes:
+    # Whether the screen has anything to test: a change to nothing but the docs, the notes, readme.txt or the website's picture scripts leaves it as it was.
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      screen: ${{ steps.screen.outputs.screen }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: screen
+        env:
+          # A pull request is checked out as its merge into main, whose first parent is main; a push is compared with what main was before it.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
+        run: |
+          if git rev-parse --verify --quiet "${BASE}^{commit}" > /dev/null; then
+            files=$(git diff --name-only "${BASE}" HEAD)
+          else
+            files='(nothing to compare with)'
+          fi
+          echo "${files}"
+          if grep -qvE '^(docs/.*|[^/]+\.md|readme\.txt|bin/site-[a-z]+\.mjs)$' <<< "${files}"; then
+            echo 'screen=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'screen=false' >> "$GITHUB_OUTPUT"
+          fi
+
   screen:
     # tests/screen: each test on a case of its own in a throwaway WordPress, in the runner's Chrome.
-    # One test at a time, with a second try for one that fails: about 35 minutes since the checks of a folder of several cases.
+    # Split four ways by file, since on one runner they took over 30 minutes; one test at a time on each, with a second try for one that fails.
+    # They run unless "What changed" says they have nothing to test, so a failure of that job runs them too.
     name: The screen
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.screen != 'false' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [ 1, 2, 3, 4 ]
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
@@ -86,11 +120,11 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run vendor
-      - run: npm run screen
+      - run: npm run screen -- --shard=${{ matrix.shard }}/4
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: screen-traces
+          name: screen-traces-${{ matrix.shard }}
           path: .screen/
           include-hidden-files: true
           retention-days: 7
