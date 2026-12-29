@@ -279,7 +279,10 @@ const openCase = async ( screen, scheme, caseName = CASE ) => {
 	await page.waitForSelector( '.lexbunker-row', { timeout: 120000 } );
 	const value = await page.$eval( '.lexbunker-case', ( select, wanted ) => [ ...select.options ].find( ( o ) => o.text.startsWith( wanted ) ).value, caseName );
 	if ( value !== await page.$eval( '.lexbunker-case', ( select ) => select.value ) ) {
+		// Until the chosen case's papers come, the rows are still the first case's under the chosen case's name: wait for its papers, not for any row.
+		const papers = page.waitForResponse( ( response ) => /\/papers(?:[?&]|$)/.test( response.url() ) && new RegExp( `[?&]case=${ value }(?:&|$)` ).test( response.url() ), { timeout: 120000 } );
 		await page.select( '.lexbunker-case', value );
+		await papers;
 		await wait( 500 );
 		await page.waitForSelector( '.lexbunker-row', { timeout: 120000 } );
 	}
