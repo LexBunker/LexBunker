@@ -226,9 +226,12 @@ function lexbunker_ocr_page( string $path, int $page ): string {
 	if ( ! $pdftoppm || ! $tesseract ) {
 		return '';
 	}
-	$stem = wp_tempnam( 'lexbunker-ocr' );
-	$png  = $stem . '.png';
-	$out  = array();
+	$stem = tempnam( get_temp_dir(), 'lexbunker-ocr' );
+	if ( false === $stem ) {
+		return '';
+	}
+	$png = $stem . '.png';
+	$out = array();
 	// phpcs:disable WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- pdftoppm and tesseract are programs; lexbunker_program() found them only where PHP may run one, and every argument is escaped.
 	exec( sprintf( '%s -png -gray -r %d -f %d -l %d -singlefile %s %s 2>/dev/null', escapeshellarg( $pdftoppm ), LEXBUNKER_OCR_DPI, $page, $page, escapeshellarg( $path ), escapeshellarg( $stem ) ) );
 	if ( is_readable( $png ) ) {

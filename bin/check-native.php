@@ -22,9 +22,14 @@ if ( 'cli' !== PHP_SAPI ) {
 
 define( 'ABSPATH', __DIR__ . '/' );
 
-/** Stands in for WordPress's wp_tempnam(): a new, empty file in the system's temp folder. */
-function wp_tempnam( string $name = '' ): string {
-	return (string) tempnam( sys_get_temp_dir(), $name );
+/** Stands in for WordPress's get_temp_dir(), which is loaded on every request. wp_tempnam() is not stood in for: it lives in wp-admin, which a REST request does not load, so reading a scan must not call it. */
+function get_temp_dir(): string {
+	return trailingslashit( sys_get_temp_dir() );
+}
+
+/** Stands in for WordPress's trailingslashit(). */
+function trailingslashit( string $value ): string {
+	return rtrim( $value, '/\\' ) . '/';
 }
 
 /** Stands in for WordPress's wp_delete_file(). */
