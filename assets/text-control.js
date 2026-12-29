@@ -110,7 +110,13 @@ const change = ( which, by ) => {
 const choices = ( colourId, props ) => {
 	const sizeName = el( 'span', { className: 'lexbunker-text-value' } );
 	const widthName = el( 'span', { className: 'lexbunker-text-value' } );
-	const step = ( label, text, onclick ) => el( 'button', { className: 'lexbunker-step', type: 'button', textContent: text, ariaLabel: label, onclick } );
+	// At the end of its range a step is marked unavailable, not disabled, so it keeps the keyboard: a disabled button lets it fall to the page, where Escape closes the pane.
+	const step = ( label, text, onclick ) => {
+		const button = el( 'button', { className: 'lexbunker-step', type: 'button', textContent: text, ariaLabel: label } );
+		button.addEventListener( 'click', () => button.getAttribute( 'aria-disabled' ) !== 'true' && onclick() );
+		return button;
+	};
+	const end = ( button, at ) => ( at ? button.setAttribute( 'aria-disabled', 'true' ) : button.removeAttribute( 'aria-disabled' ) );
 	/** One choice: what it is called and what it is now, which go one under the other where the room is narrow, then the two buttons that change it. */
 	const row = ( name, value, less, more ) => el( 'div', { className: 'lexbunker-text-row' }, [
 		el( 'span', { className: 'lexbunker-text-name' }, [ el( 'span', { textContent: name } ), value ] ),
@@ -131,10 +137,10 @@ const choices = ( colourId, props ) => {
 		colour.value = String( chosen.colours );
 		sizeName.textContent = sizeSaid();
 		widthName.textContent = widthSaid();
-		smaller.disabled = chosen.size === 0;
-		larger.disabled = chosen.size === SIZES.length - 1;
-		narrower.disabled = chosen.width === WIDTHS.length - 1;
-		wider.disabled = chosen.width === 0;
+		end( smaller, chosen.size === 0 );
+		end( larger, chosen.size === SIZES.length - 1 );
+		end( narrower, chosen.width === WIDTHS.length - 1 );
+		end( wider, chosen.width === 0 );
 	} );
 	const group = el( 'div', props, [
 		row( 'Text size', sizeName, smaller, larger ),

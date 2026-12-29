@@ -129,6 +129,9 @@ test( `A paper OCR read offers "Check the words" and a paper with the court's ow
 		for ( let press = 0; press < SHORTER_PRESSES; press++ ) {
 			await page.click( '.lexbunker-text-panel button[aria-label="Longer lines"]' );
 		}
+		// Back at the longest line the button is marked unavailable and keeps the keyboard, two frames on, so Escape is still the control's.
+		const kept = await page.evaluate( () => new Promise( ( done ) => requestAnimationFrame( () => requestAnimationFrame( () => done( `${ document.activeElement.ariaLabel } ${ document.activeElement.getAttribute( 'aria-disabled' ) }` ) ) ) ) );
+		expect( kept, 'the keyboard after the last "Longer lines"' ).toBe( 'Longer lines true' );
 		await page.keyboard.press( 'Escape' );
 		expect( await page.evaluate( () => `${ document.querySelector( '.lexbunker-text-panel' ).hidden ? 'shut' : 'open' } | ${ document.querySelector( '.lexbunker-words' ).hidden ? 'pane shut' : 'pane open' } | ${ document.activeElement.textContent }` ), 'after Escape' ).toBe( 'shut | pane open | Text' );
 		await page.focus( '.lexbunker-words-box' );

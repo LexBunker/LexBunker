@@ -9,6 +9,7 @@
 - The first visit's screen is the page's main landmark, and the skip link is put away while there is no list to skip to.
 - Help reads true before a case exists: its steps say "Once a case is added" where they need the list, search, Mail or the More menu, and it says where to start.
 - The accessibility page marks Identify Purpose (1.3.6) Met, with how the landmarks, names and fields were checked.
+- The − and + buttons of Text and colours keep the keyboard at the end of their range, marked unavailable, where a disabled button had let it fall to the page, so that Escape closed the words pane and not the control.
 
 ## 0.6.1
 

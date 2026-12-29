@@ -834,8 +834,10 @@ body {
 	cursor: pointer;
 }
 
-.lexbunker-step:disabled {
-	opacity: 0.5;
+/* A step at the end of its range keeps the keyboard (text-control.js), so only its sign and edge fade: the focus ring stays whole. */
+.lexbunker-step[aria-disabled="true"] {
+	border-color: color-mix(in srgb, var(--lexbunker-line) 50%, transparent);
+	color: color-mix(in srgb, currentcolor 50%, transparent);
 	cursor: default;
 }
 
@@ -2487,6 +2489,11 @@ body {
 	.lexbunker-link:disabled {
 		color: GrayText;
 		opacity: 1;
+	}
+
+	.lexbunker-step[aria-disabled="true"] {
+		border-color: GrayText;
+		color: GrayText;
 	}
 
 	.lexbunker-button:disabled,
