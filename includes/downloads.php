@@ -25,7 +25,9 @@
  * A folder that holds the papers of one case, or of one beside a handful of
  * other PDFs, is still one case of everything in it, as it always was; only a
  * folder that holds several cases, or one among many other PDFs, is asked
- * about (lexbunker_folder_asks()).
+ * about (lexbunker_folder_asks()). The other PDFs are counted as far down as
+ * the whole folder is read, which is every folder inside it
+ * (lexbunker_folder_survey_whole()).
  *
  * @package LexBunker
  */
@@ -73,7 +75,8 @@ function lexbunker_index_key( string $number ): string {
  * in it, whether by this path or another way to it, there is no number:
  * such a folder is read again as it always was and never asked about. Any
  * other folder is looked at (lexbunker_folder_survey()), and asked about
- * only when it holds several cases or one among many other PDFs.
+ * only when it holds several cases or one among many other PDFs, counted as
+ * deep as the whole folder would be read.
  *
  * @param string $folder The folder's full path.
  * @param string $number The index number chosen; '' when none was.
@@ -102,7 +105,11 @@ function lexbunker_folder_scope( string $folder, string $number = '', bool $whol
 		return '';
 	}
 	$survey = lexbunker_folder_survey( $folder );
-	return lexbunker_folder_asks( $survey ) ? lexbunker_which_case( $folder, $survey ) : '';
+	if ( 1 === count( $survey['numbers'] ) && ! lexbunker_folder_asks( $survey ) ) {
+		// None chosen, every PDF under the folder is read as the case: the other PDFs are counted as deep as they go.
+		$survey = lexbunker_folder_survey_whole( $folder, $survey );
+	}
+	return $survey['numbers'] && lexbunker_folder_asks( $survey ) ? lexbunker_which_case( $folder, $survey ) : '';
 }
 
 /**
@@ -185,6 +192,37 @@ function lexbunker_folder_survey( string $folder, int $depth = LEXBUNKER_ONLY_DE
 		'numbers' => $numbers,
 		'others'  => $others,
 		'cut'     => $walk['cut'],
+	);
+}
+
+/**
+ * The survey of a folder that holds one case within the bound, weighed by
+ * every PDF that reading all of it would read. Reading the whole folder goes
+ * into every folder inside it, however deep, so a folder whose top is tidy
+ * can still hold hundreds of other PDFs. The case is as the bound found it,
+ * with the papers choosing it would read; the other PDFs are all the rest,
+ * at any depth, and the walk says whether it was cut short.
+ *
+ * @param string $folder  The folder's full path.
+ * @param array  $survey  What lexbunker_folder_survey() found within the bound: one case.
+ * @param int    $entries The most files and folders to look at.
+ *
+ * @return array The survey, with `files`, `others` and `cut` for the whole folder.
+ */
+function lexbunker_folder_survey_whole( string $folder, array $survey, int $entries = LEXBUNKER_ONLY_ENTRIES ): array {
+	$deep = lexbunker_folder_survey( $folder, -1, $entries );
+	$key  = lexbunker_index_key( $survey['numbers'][0]['number'] );
+	$own  = 0;
+	foreach ( $deep['numbers'] as $one ) {
+		if ( lexbunker_index_key( $one['number'] ) === $key ) {
+			$own = $one['papers'];
+		}
+	}
+	return array(
+		'files'   => $deep['files'],
+		'numbers' => $survey['numbers'],
+		'others'  => $deep['files'] - $own,
+		'cut'     => $deep['cut'],
 	);
 }
 

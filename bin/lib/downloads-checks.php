@@ -429,6 +429,62 @@ $check(
 );
 
 $check(
+	'downloads-deep',
+	'Reading a case',
+	'A folder is asked about by every PDF that reading all of it would read, however deep: one case with a few other PDFs at the top and more in the folders below is asked about, with the PDFs below counted among the others, and a folder that is already one case of all it holds is not.',
+	static function () use ( $dl_put, $dl_of, $dl_base, $dl_roe, $dl_forget ) {
+		$home = "{$dl_base}/deep";
+		foreach ( array( 1, 2, 3 ) as $number ) {
+			$dl_put( $dl_of( 'nyscef', $number ), $home, basename( $dl_of( 'nyscef', $number ) ) );
+		}
+		foreach ( array( 'notes.pdf', 'Bank statement.pdf' ) as $name ) {
+			$dl_put( '/cases/nyscef/notes.pdf', $home, $name );
+		}
+		$few = lexbunker_folder_scope( $home );
+		if ( '' !== $few ) {
+			return 'A case of three papers beside two other PDFs was answered ' . wp_json_encode( is_wp_error( $few ) ? $few->get_error_message() : $few ) . '.';
+		}
+		// More than the few allowed, two folders down: the survey of the bound does not reach them, and reading all of the folder does.
+		foreach ( range( 1, LEXBUNKER_OTHERS_MAX + 1 ) as $at ) {
+			$dl_put( '/cases/nyscef/notes.pdf', $home, "Old/Archive/Statement {$at}.pdf" );
+		}
+		if ( lexbunker_folder_asks( lexbunker_folder_survey( $home ) ) ) {
+			return 'The folder was asked about by what lies within the bound, where the PDFs it is asked about for lie beyond it.';
+		}
+		$asked = lexbunker_folder_scope( $home );
+		if ( ! is_wp_error( $asked ) || 'lexbunker_which_case' !== $asked->get_error_code() ) {
+			return 'A case of three papers beside ' . ( 2 + LEXBUNKER_OTHERS_MAX + 1 ) . ' other PDFs, most of them two folders down, was answered ' . wp_json_encode( is_wp_error( $asked ) ? $asked->get_error_message() : $asked ) . ', and reading all of it would read them.';
+		}
+		$data   = (array) $asked->get_error_data();
+		$expect = array(
+			array(
+				'number'  => $dl_roe,
+				'caption' => 'Jane Q Roe v. John Q Public',
+				'papers'  => 3,
+			),
+		);
+		$others = 2 + LEXBUNKER_OTHERS_MAX + 1;
+		if ( ( $data['cases'] ?? null ) !== $expect || $others !== ( $data['others'] ?? 0 ) || 3 + $others !== ( $data['files'] ?? 0 ) || ! empty( $data['cut'] ) ) {
+			return 'The question named ' . wp_json_encode( $data ) . ' where one case of 3 papers, ' . $others . ' other PDFs and ' . ( 3 + $others ) . ' in all were expected.';
+		}
+		if ( ! lexbunker_folder_asks( lexbunker_folder_survey_whole( $home, lexbunker_folder_survey( $home ), 4 ) ) ) {
+			return 'A walk of all the folder that stopped at its limit was not asked about.';
+		}
+		// A folder that is already a case of everything in it is read again as it was, never asked about.
+		$whole = lexbunker_list_folder( $home, '', true );
+		if ( is_wp_error( $whole ) ) {
+			return $whole->get_error_message();
+		}
+		try {
+			$again = lexbunker_folder_scope( $home );
+			return '' === $again ? true : 'A folder that is a case of everything in it was asked about again.';
+		} finally {
+			$dl_forget( array( $whole['case'] ) );
+		}
+	}
+);
+
+$check(
 	'downloads-lists',
 	'Reading a case',
 	'A Document List is told by its first page and the number its heading names, only when the folder is listed and never while it is read: one found stays while its file is as it was, without being opened again; one that has changed is asked of again; and one that came into the folder after it was listed is the case\'s when the folder is next listed',
