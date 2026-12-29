@@ -1493,11 +1493,11 @@ const addChosen = async ( pick ) => {
 	}
 	addingFolder = true;
 	which.busy( true );
-	chooserBack.disabled = true;
+	chooserBack.setAttribute( 'aria-disabled', 'true' );
 	const done = await addFolder( chooserAsked, chooserNote, pick );
 	addingFolder = false;
 	which.busy( false );
-	chooserBack.disabled = false;
+	chooserBack.removeAttribute( 'aria-disabled' );
 	if ( true === done ) {
 		chooser.close();
 		list.focus( { preventScroll: true } );

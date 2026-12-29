@@ -303,13 +303,15 @@ body {
 	cursor: default;
 }
 
-/* In a dialog a waiting button is drawn plain, a primary one too: its words stay as readable as the quiet text, and its broken edge says it cannot be pressed yet. */
-.lexbunker-dialog .lexbunker-button:disabled {
+/* In a dialog a waiting button is drawn plain, a primary one too: its words stay as readable as the quiet text, and its broken edge says it cannot be pressed yet. One held still, not disabled, so that the keyboard stays where it is, looks the same. */
+.lexbunker-dialog .lexbunker-button:disabled,
+.lexbunker-dialog .lexbunker-button[aria-disabled="true"] {
 	opacity: 1;
 	border-style: dashed;
 	border-color: var(--lexbunker-line);
 	background: var(--lexbunker-surface);
 	color: var(--lexbunker-quiet);
+	cursor: default;
 }
 
 /* One ring for everything that takes the keyboard: solid, stood off from the edge, never removed. Inside a pane or a list it is drawn within the edge, where the pane does not cut it off. */
@@ -2619,6 +2621,7 @@ body {
 	}
 
 	.lexbunker-button:disabled,
+	.lexbunker-button[aria-disabled="true"],
 	.lexbunker-button.is-primary:disabled {
 		border-color: GrayText;
 		background: Canvas;

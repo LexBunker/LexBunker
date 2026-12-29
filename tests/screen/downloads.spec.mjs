@@ -341,9 +341,14 @@ test( 'While a case is being added the question holds still: Back does nothing, 
 	gate = holding();
 	await page.keyboard.press( 'Enter' );
 	const back = page.locator( '.lexbunker-dialog-row >> text=Back to the folders' );
-	await expect( back, 'Back while the case is added' ).toBeDisabled( { timeout: SOON_MS } );
-	await back.evaluate( ( button ) => button.click() );
+	await expect( back, 'Back while the case is added' ).toHaveAttribute( 'aria-disabled', 'true', { timeout: SOON_MS } );
+	// It is held, not disabled, so the keyboard can be on it, and pressing it from there changes nothing.
+	expect( await back.evaluate( ( button ) => button.disabled ), 'Back disabled, which would take the keyboard from it' ).toBe( false );
+	await back.focus();
+	expect( await page.evaluate( () => document.activeElement.textContent ), 'where the keyboard is after it is sent to Back' ).toBe( 'Back to the folders' );
+	await page.keyboard.press( 'Enter' );
 	expect( await page.evaluate( () => document.querySelector( '#lexbunker-chooser-title' ).textContent ), 'the dialog after Back was pressed' ).toBe( 'Which case is this?' );
+	expect( await page.evaluate( () => document.activeElement.textContent ), 'where the keyboard is after Back was pressed' ).toBe( 'Back to the folders' );
 	gate.release();
 	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open && document.querySelector( '.lexbunker-count' ).textContent === '7 files', undefined, { timeout: STEP_MS } );
 	await quiet();
