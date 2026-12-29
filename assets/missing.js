@@ -124,7 +124,9 @@ const set = ( answer, say = false ) => {
 	about.textContent = `NYSCEF’s Document List names ${ count } that ${ held === 1 ? 'is' : 'are' } not in this case’s folder.`;
 	rows.replaceChildren( ...papers.map( rowOf ) );
 	const inside = answer.only ? `${ answer.folder } or a folder directly inside it` : `${ answer.folder } or a folder inside it`;
-	how.textContent = `Sign in to NYSCEF yourself and download ${ held === 1 ? 'it' : 'each' } as a PDF into ${ inside }, keeping the name NYSCEF gives the file. LexBunker never connects to NYSCEF. Then read the folder again, and ${ held === 1 ? 'the paper appears' : 'the papers appear' } in the case.`;
+	// Only an account that may read a folder reads it again; the others are told who does.
+	const then = api.canImport ? 'Then read the folder again, and' : 'Then an administrator of this site reads the folder again, and';
+	how.textContent = `Sign in to NYSCEF yourself and download ${ held === 1 ? 'it' : 'each' } as a PDF into ${ inside }, keeping the name NYSCEF gives the file. LexBunker never connects to NYSCEF. ${ then } ${ held === 1 ? 'the paper appears' : 'the papers appear' } in the case.`;
 	scope.textContent = answer.only
 		? `This case is the PDFs in that folder whose names carry ${ answer.only }, with its Document List.${ answer.passed ? ` ${ plural( answer.passed, 'other PDF was', 'other PDFs were' ) } passed over when the folder was last read.` : '' }`
 		: '';

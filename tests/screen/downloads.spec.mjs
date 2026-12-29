@@ -442,3 +442,35 @@ test( 'The foot of a case is gone as another case is opened, not left under it w
 	gate.release();
 	await quiet();
 } );
+
+test( 'An account that may read a case but not add a folder is told that an administrator reads the folder again, in the dialog and in Help, and is not offered the button', async ( { page, site, roe, quiet, copyFolder } ) => {
+	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
+	const mine = { name: copyFolder( 'downloads' ) };
+	await addRoe( page, quiet, mine.name );
+	// The screen as the site gives it to an account that cannot add: the same page, with the right to add taken away.
+	await page.addInitScript( () => {
+		let held;
+		Object.defineProperty( window, 'lexbunker', {
+			configurable: true,
+			get: () => held,
+			set: ( value ) => {
+				held = { ...value, canImport: false };
+			},
+		} );
+	} );
+	await page.reload( { waitUntil: 'domcontentloaded' } );
+	await page.waitForFunction( () => document.querySelector( '.lexbunker-missing-link' ) && ! document.querySelector( '.lexbunker-missing-link' ).hidden, undefined, { timeout: STEP_MS } );
+	await page.click( '.lexbunker-missing-link' );
+	await page.waitForSelector( '.lexbunker-missing[open]', { timeout: STEP_MS } );
+	const dialog = await page.evaluate( () => ( {
+		how: [ ...document.querySelectorAll( '.lexbunker-missing p' ) ].map( ( p ) => p.textContent ).find( ( text ) => /^Sign in to NYSCEF/.test( text ) ),
+		buttons: [ ...document.querySelectorAll( '.lexbunker-missing .lexbunker-dialog-row button' ) ].filter( ( button ) => button.getClientRects().length ).map( ( button ) => button.textContent ),
+	} ) );
+	expect( dialog.how, 'what to do' ).toMatch( /LexBunker never connects to NYSCEF\. Then an administrator of this site reads the folder again, and the papers appear in the case\.$/ );
+	expect( dialog.buttons, 'its buttons' ).toEqual( [ 'Close' ] );
+	await page.keyboard.press( 'Escape' );
+	await fromMenu( page, 'Help…' );
+	await page.waitForSelector( '.lexbunker-help[open]', { timeout: STEP_MS } );
+	const help = await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-help dt' ) ].find( ( term ) => term.textContent === 'See what is not here yet' ).nextElementSibling.textContent );
+	expect( help, 'Help' ).toBe( 'Once a case is added, and its folder holds NYSCEF’s Document List, a line under the list says how many papers that list names that the folder lacks. Choose it to see which. Sign in to NYSCEF yourself and download them into the folder. An administrator of this site then reads the folder again. LexBunker never connects to NYSCEF.' );
+} );
