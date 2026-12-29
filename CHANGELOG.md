@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The Trial set groups statements of net worth by the party each is for when the court's Document List says so (a filer written as counsel for a side, a party appearing for themselves, or a note naming one side), and by the filer only when it does not, which each paper's `party_from` says.
+- The Trial set tool and `wp lexbunker trial` list each trial exhibit list with the exhibits it names and the page of each, the newest of a party's lists told from the older, and the paper each exhibit is tied to when the line names a document number or a person said which.
+- An exhibit line that gives the day of one order is only suggested that order, a line that mentions an exhibit and cannot be read is counted with its page, and nothing says an exhibit named on a list was received.
+
 ## 0.6.1
 
 - Removing a case while its folder is being read is refused with "This case is being read right now. Try again when the reading finishes." by "Remove this case…" and by `wp lexbunker forget`, which takes `--force` to remove it anyway, and a reading that carries on after its case is removed writes nothing and answers that the case is gone, where before it could leave papers that belong to no case.

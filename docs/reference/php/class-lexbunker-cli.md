@@ -116,13 +116,15 @@ public function trial( array $args, array $assoc_args ): void
 Lists the Trial set: the papers a trial commonly rests on, and why each is in.
 
 Every order and every order to show cause not marked proposed, every
-statement of net worth, by filer, with each filer's latest by filing day
-and the older ones superseded, and the papers of the kinds a trial or a
+statement of net worth, by the party it is for (the filer only when the
+court's list does not say), with each party's latest by filing day and
+the older ones superseded, each trial exhibit list with the exhibits it
+names and the paper each is tied to, if any, and the papers of the kinds a trial or a
 hearing gives, then the papers a person added at the screen and those a
 person took out, which stay out. What a paper is comes from the court's
 Document List, the name of the court's download, a transcript's pages or
-a person; no paper's words are read. The last lines say how far the
-court's list runs, and what the set is not. It is the answer of the
+a person; no paper's words are read but an exhibit list's lines. The last
+lines say how far the court's list runs, and what the set is not. It is the answer of the
 trial tool. A federal case has no Trial set yet.
 
 - `array $args`: The case, when given.

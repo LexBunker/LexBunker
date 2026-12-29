@@ -67,6 +67,7 @@ require_once __DIR__ . '/includes/mail-tools.php';
 require_once __DIR__ . '/includes/missing.php';
 require_once __DIR__ . '/includes/orders.php';
 require_once __DIR__ . '/includes/trial.php';
+require_once __DIR__ . '/includes/exhibits.php';
 require_once __DIR__ . '/includes/pdf-write.php';
 require_once __DIR__ . '/includes/mail-export.php';
 require_once __DIR__ . '/includes/search.php';

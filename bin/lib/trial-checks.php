@@ -114,7 +114,7 @@ $check(
 		$standing = static function () use ( $trial_name, $trial_run ): array {
 			$said = array();
 			foreach ( $trial_run( $trial_name )['net_worth'] ?? array() as $row ) {
-				$said[ $row['number'] ] = trim( $row['filer'] . ' ' . $row['status'] . ' ' . implode( ', ', $row['superseded_by'] ?? array() ) );
+				$said[ $row['number'] ] = trim( $row['party'] . ' ' . $row['status'] . ' ' . implode( ', ', $row['superseded_by'] ?? array() ) );
 			}
 			return $said;
 		};
@@ -308,6 +308,127 @@ $check(
 	}
 );
 
+// A case whose filers are counsel as often as the parties: the court's list says which party a paper is for in its filer or its note, or does not say.
+$party_row = static fn ( string $title, string $filed, string $filer, string $note = '' ): array => array(
+	'title'  => $title,
+	'filed'  => $filed,
+	'motion' => 0,
+	'filer'  => $filer,
+	'status' => 'Processed',
+	'note'   => $note,
+);
+$party_rows = array(
+	5  => $party_row( 'ORDER', '2099-05-20', 'Court User' ),
+	10 => $party_row( 'STATEMENT OF NET WORTH', '2099-03-01', 'Doe, Alex (Attorney for Plaintiff)' ),
+	11 => $party_row( 'STATEMENT OF NET WORTH', '2099-06-01', 'Smith, Pat (Attorney for the Plaintiff)' ),
+	12 => $party_row( 'STATEMENT OF NET WORTH', '2099-05-01', 'Poe, Morgan (Attorney for Defendant)' ),
+	13 => $party_row( 'STATEMENT OF NET WORTH', '2099-02-01', 'Roe, Jane (Pro Se)' ),
+	14 => $party_row( 'STATEMENT OF NET WORTH', '2099-07-01', 'Doe, Alex', 'Statement of Net Worth of Defendant' ),
+	15 => $party_row( 'STATEMENT OF NET WORTH', '2099-07-02', 'Smith, Pat', 'Plaintiff and Defendant' ),
+	16 => $party_row( 'TRIAL - EXHIBIT LIST', '2099-09-01', 'Doe, Alex (Attorney for Plaintiff)' ),
+	17 => $party_row( 'TRIAL - EXHIBIT LIST', '2099-09-05', 'Smith, Pat (Attorney for Plaintiff)' ),
+);
+$party_name = 'Roe v. Roe (parties)';
+$party_case = scorecard_orders_case(
+	$party_name,
+	'nyscef',
+	array_map( static fn ( int $number, array $row ): array => array( $number, $row['title'], $row['filed'] ), array_keys( $party_rows ), $party_rows ),
+	$party_rows
+);
+if ( $party_case ) {
+	$exhibit_list = (int) lexbunker_paper_by_number( $party_case, 17 )['id'];
+	lexbunker_write_page(
+		$exhibit_list,
+		1,
+		array(
+			'source' => 'text',
+			'body'   => "EXHIBIT LIST\nPlaintiff's Exhibit A - Order dated May 20, 2099\nExhibit B: Bank statements for 2098\nEx. C. See NYSCEF Doc. No. 14\nThis list also mentions exhibit stickers to be supplied",
+		),
+		true
+	);
+	lexbunker_write_page(
+		$exhibit_list,
+		2,
+		array(
+			'source' => 'text',
+			'body'   => 'Exhibit D - Transcript of June 10, 2099',
+		),
+		true
+	);
+}
+$party_run = static fn () => wp_get_ability( 'lexbunker/trial' )->execute( array( 'case' => $party_name ) );
+
+$check(
+	'trial-party',
+	'Trial set',
+	'A statement of net worth is grouped by the party the court\'s Document List says it is for (a filer written as counsel for a side, a filer appearing for themselves, or a note naming one side), so two counsel for one party are one party and one counsel for two parties are two, and only where the list says nothing is it grouped by its filer, and says so',
+	static function () use ( $party_case, $party_run ) {
+		if ( ! $party_case ) {
+			return 'The case could not be made.';
+		}
+		$rows = array();
+		foreach ( $party_run()['net_worth'] ?? array() as $row ) {
+			$rows[ $row['number'] ] = "{$row['party']} {$row['party_from']} {$row['status']}";
+		}
+		$want = array(
+			14 => 'Defendant note latest',
+			12 => 'Defendant counsel superseded',
+			13 => 'Roe, Jane pro-se latest',
+			10 => 'Plaintiff counsel superseded',
+			11 => 'Plaintiff counsel latest',
+			15 => 'Smith, Pat filer latest',
+		);
+		ksort( $rows );
+		ksort( $want );
+		if ( $want !== $rows ) {
+			return 'The statements stood as ' . wp_json_encode( $rows ) . '.';
+		}
+		$why = array_column( $party_run()['net_worth'], 'why', 'number' );
+		return str_contains( $why[11], 'the plaintiff filed' ) && str_contains( $why[12], 'the defendant filed' ) ? true : 'Why they were told apart was said as ' . wp_json_encode( $why ) . '.';
+	}
+);
+
+$check(
+	'trial-exhibits',
+	'Trial set',
+	'Each trial exhibit list is read line by line with its page: the newest of a party\'s lists is told from the older, a line that names a document number is tied, one order filed on the day a line gives is only suggested, a person\'s tie outranks both and is kept, a line that mentions an exhibit and begins as none is counted as not read, and nothing says an exhibit was received',
+	static function () use ( $party_case, $party_run ) {
+		if ( ! $party_case ) {
+			return 'The case could not be made.';
+		}
+		$lists = $party_run()['exhibit_lists'] ?? array();
+		$stand = array_column( $lists, 'status', 'number' );
+		if ( array(
+			16 => 'superseded',
+			17 => 'latest',
+		) !== $stand ) {
+			return 'The lists stood as ' . wp_json_encode( $stand ) . '.';
+		}
+		$ex = static fn ( array $lists ): array => array_map( static fn ( array $line ): string => "{$line['label']} p{$line['page']} {$line['tie']}" . ( $line['tied_to'] ? " {$line['tied_to']}" : '' ), $lists[1]['exhibits'] );
+		$id = (int) lexbunker_paper_by_number( $party_case, 17 )['id'];
+		if ( array( 'A p1 suggested NYSCEF Doc. No. 5', 'B p1 none', 'C p1 named NYSCEF Doc. No. 14', 'D p2 none' ) !== $ex( $lists ) || array( 1 ) !== array_column( $lists[1]['unread'], 'page' ) ) {
+			return 'The lines were read as ' . wp_json_encode( array( $ex( $lists ), $lists[1]['unread'] ) ) . '.';
+		}
+		if ( 'NYSCEF Doc. No. 17 at 2' !== $lists[1]['exhibits'][3]['cite'] ) {
+			return 'A line was cited as ' . $lists[1]['exhibits'][3]['cite'] . '.';
+		}
+		lexbunker_set_exhibit_tie( $id, 'A', 12 );
+		lexbunker_set_exhibit_tie( $id, 'B', 12 );
+		$tied = $ex( $party_run()['exhibit_lists'] );
+		$bad  = array(
+			lexbunker_set_exhibit_tie( $id, 'Z', 12 ),
+			lexbunker_set_exhibit_tie( $id, 'B', 999 ),
+		);
+		lexbunker_set_exhibit_tie( $id, 'A', 0 );
+		lexbunker_set_exhibit_tie( $id, 'B', 0 );
+		$back = $ex( $party_run()['exhibit_lists'] );
+		if ( 'A p1 person NYSCEF Doc. No. 12' !== $tied[0] || 'B p1 person NYSCEF Doc. No. 12' !== $tied[1] || 'A p1 suggested NYSCEF Doc. No. 5' !== $back[0] || metadata_exists( 'post', $id, LEXBUNKER_EXHIBIT_TIES_KEY ) ) {
+			return 'With ties made the lines were ' . wp_json_encode( $tied ) . ' and once cleared ' . wp_json_encode( $back ) . '.';
+		}
+		return array( true, true ) === array( is_wp_error( $bad[0] ), is_wp_error( $bad[1] ) ) ? true : 'A tie to no such exhibit or paper was kept.';
+	}
+);
+
 $check(
 	'cli-trial',
 	'Command line',
@@ -322,7 +443,7 @@ $check(
 		$want  = array(
 			'Orders and orders to show cause (2):',
 			'  NYSCEF Doc. No. 3, ORDER TO SHOW CAUSE, filed 2099-03-01. Its kind is order-to-show-cause, from the court\'s Document List.',
-			'  NYSCEF Doc. No. 12, STATEMENT OF NET WORTH, filed 2099-03-10 by Roe, Jane: superseded by NYSCEF Doc. No. 31.',
+			'  NYSCEF Doc. No. 12, STATEMENT OF NET WORTH, filed 2099-03-10 for Roe, Jane (the filer; the list does not say the party): superseded by NYSCEF Doc. No. 31.',
 			'  Doc. No. 48 (not in the folder; on the court\'s Document List), TRIAL/HEARING MINUTES, received 2099-09-20. Its kind is trial-minutes, from the court\'s Document List.',
 			'Added by a person (none).',
 			'Taken out by a person (1):',
@@ -336,6 +457,9 @@ $check(
 	}
 );
 
+if ( $party_case ) {
+	lexbunker_forget_case( $party_case );
+}
 if ( $trial_case ) {
 	lexbunker_forget_case( $trial_case );
 }

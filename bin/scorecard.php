@@ -818,8 +818,8 @@ $check(
 				}
 			}
 		}
-		// Adding mail to a case and taking it out again are guarded by something tighter still (the `mail-in-person` check), and so are saying what a paper is (the `kind-in-person` check), and changing a page's words (the `words-in-person` check), and whether the site starts with the Mac (the `login-item-route` check), and so is removing a case, which tests/screen/add.spec.mjs asks with an application password.
-		$loose = array_keys( array_filter( $writes, static fn ( $may ): bool => ! in_array( $may, array( 'lexbunker_can_write', 'lexbunker_can_import', 'lexbunker_can_mail', 'lexbunker_can_clear_reads', 'lexbunker_can_set_kind', 'lexbunker_can_change_words', 'lexbunker_can_set_trial', 'lexbunker_can_set_login_item', 'lexbunker_can_forget' ), true ) ) );
+		// Adding mail to a case and taking it out again are guarded by something tighter still (the `mail-in-person` check), and so are saying what a paper is (the `kind-in-person` check), and changing a page's words (the `words-in-person` check), and tying an exhibit to a paper (the `trial-exhibit-route` check), and whether the site starts with the Mac (the `login-item-route` check), and so is removing a case, which tests/screen/add.spec.mjs asks with an application password.
+		$loose = array_keys( array_filter( $writes, static fn ( $may ): bool => ! in_array( $may, array( 'lexbunker_can_write', 'lexbunker_can_import', 'lexbunker_can_mail', 'lexbunker_can_clear_reads', 'lexbunker_can_set_kind', 'lexbunker_can_change_words', 'lexbunker_can_set_trial', 'lexbunker_can_tie_exhibit', 'lexbunker_can_set_login_item', 'lexbunker_can_forget' ), true ) ) );
 		if ( $loose || count( $writes ) < 5 ) {
 			return $loose ? 'Guarded by something else: ' . implode( ', ', $loose ) . '.' : 'Only ' . count( $writes ) . ' writing routes were found.';
 		}

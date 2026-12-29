@@ -241,13 +241,15 @@ class Lexbunker_CLI {
 	 * Lists the Trial set: the papers a trial commonly rests on, and why each is in.
 	 *
 	 * Every order and every order to show cause not marked proposed, every
-	 * statement of net worth, by filer, with each filer's latest by filing day
-	 * and the older ones superseded, and the papers of the kinds a trial or a
+	 * statement of net worth, by the party it is for (the filer only when the
+	 * court's list does not say), with each party's latest by filing day and
+	 * the older ones superseded, each trial exhibit list with the exhibits it
+	 * names and the paper each is tied to, if any, and the papers of the kinds a trial or a
 	 * hearing gives, then the papers a person added at the screen and those a
 	 * person took out, which stay out. What a paper is comes from the court's
 	 * Document List, the name of the court's download, a transcript's pages or
-	 * a person; no paper's words are read. The last lines say how far the
-	 * court's list runs, and what the set is not. It is the answer of the
+	 * a person; no paper's words are read but an exhibit list's lines. The last
+	 * lines say how far the court's list runs, and what the set is not. It is the answer of the
 	 * trial tool. A federal case has no Trial set yet.
 	 *
 	 * ## OPTIONS
@@ -304,7 +306,19 @@ class Lexbunker_CLI {
 			WP_CLI::line( $trial[ $part ] ? sprintf( '%s (%d):', $heading, count( $trial[ $part ] ) ) : "{$heading} (none)." );
 			foreach ( $trial[ $part ] as $row ) {
 				$standing = isset( $row['status'] ) ? ': ' . str_replace( '_', ' ', $row['status'] ) . ( empty( $row['superseded_by'] ) ? '' : ' by ' . implode( ', ', $row['superseded_by'] ) ) . '.' : '. ' . $row['why'];
-				WP_CLI::line( '  ' . self::paper_line( $row ) . ( 'net_worth' === $part && '' !== $row['filer'] ? " by {$row['filer']}" : '' ) . $standing );
+				WP_CLI::line( '  ' . self::paper_line( $row ) . ( 'net_worth' === $part && '' !== $row['party'] ? " for {$row['party']}" . ( 'filer' === $row['party_from'] ? ' (the filer; the list does not say the party)' : '' ) : '' ) . $standing );
+			}
+		}
+		foreach ( $trial['exhibit_lists'] as $list ) {
+			WP_CLI::line( sprintf( 'Exhibit list, %s (%s): %s', self::paper_line( $list ), str_replace( '_', ' ', $list['status'] ), $list['party'] ) );
+			foreach ( $list['exhibits'] as $exhibit ) {
+				WP_CLI::line( sprintf( '  Ex. %s, "%s" (%s): %s', $exhibit['label'], $exhibit['description'], $exhibit['cite'], 'none' === $exhibit['tie'] ? 'no paper tied' : ( 'suggested' === $exhibit['tie'] ? "one paper fits, {$exhibit['tied_to']}; not confirmed" : "{$exhibit['tie']}: {$exhibit['tied_to']}" ) ) );
+			}
+			foreach ( $list['unread'] as $line ) {
+				WP_CLI::line( "  A line that mentions an exhibit was not read, page {$line['page']}." );
+			}
+			if ( '' !== $list['say'] ) {
+				WP_CLI::line( '  ' . $list['say'] );
 			}
 		}
 		WP_CLI::line( $trial['looked_in']['say'] );

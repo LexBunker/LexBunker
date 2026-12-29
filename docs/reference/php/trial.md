@@ -14,7 +14,10 @@ their word outranks the kind. Of each filer's statements of net worth the
 latest by filing day is told from the older ones, which stay listed as
 superseded.
 
-Nothing here reads a paper's words, and nothing here says what the court
+Of a statement of net worth the latest is told per party, the party the
+court's Document List says it is for (lexbunker_trial_party()) and only
+else its filer. Only an exhibit list's lines are read from a paper's words
+(includes/exhibits.php); nothing here says what the court
 received, admitted or may consider: the set is papers the case holds, or
 that the court's Document List names, sorted by what they are. A federal
 case has no Trial set yet.
@@ -72,10 +75,18 @@ What the tool and the command line say a federal case has.
 ### LEXBUNKER_TRIAL_SAYS
 
 ```php
-const LEXBUNKER_TRIAL_SAYS = 'These are papers of the kinds a trial commonly rests on, sorted by what each is, and the papers a person added; a person\'s word outranks a paper\'s kind. They are not a finding of what the court received, admitted or may consider, and trial exhibits are not listed.';
+const LEXBUNKER_TRIAL_SAYS = 'These are papers of the kinds a trial commonly rests on, sorted by what each is, and the papers a person added; a person\'s word outranks a paper\'s kind. They are not a finding of what the court received, admitted or may consider, and an exhibit named on a list is not one the court received.';
 ```
 
 What the Trial set is and is not, said with every answer.
+
+### LEXBUNKER_TRIAL_SIDES
+
+```php
+const LEXBUNKER_TRIAL_SIDES = 'Plaintiff|Defendant|Petitioner|Respondent|Third-Party Plaintiff|Third-Party Defendant|Claimant|Appellant|Appellee';
+```
+
+The sides a party is told by, as the court's Document List words them, each by the word a filer or a note uses.
 
 ## Functions
 
@@ -178,7 +189,7 @@ function lexbunker_tool_trial( $input )
 The Trial set of a case.
 
 The answer holds `orders`, `net_worth`, `trial_papers`, `added` and
-`taken_out`, each at most LEXBUNKER_TRIAL_LIMIT papers, each paper as
+`taken_out` (and `exhibit_lists`, as lexbunker_exhibit_lists() gives them), each at most LEXBUNKER_TRIAL_LIMIT papers, each paper as
 lexbunker_order_row() gives it with `why`, a sentence, and `from`, the
 source of its kind (`list`, `name`, `pages`, `person`) or `person` for a
 paper a person added or took out; a statement of net worth also has its
@@ -209,6 +220,24 @@ of it.
 - `array $listed`: The court's list, as lexbunker_court_list() gives it.
 - Returns `list<array>`: Each as lexbunker_order_entries() gives it, with `kind`, `source` and `trial`.
 
+### lexbunker_trial_party()
+
+```php
+function lexbunker_trial_party( array $entry ): array
+```
+
+The party a paper is for, as far as the court's Document List says, and
+where that was read. In order: a filer written as counsel for a side
+("Doe, Alex (Attorney for Plaintiff)"); a filer who appears for
+themselves ("Roe, Jane (Pro Se)"), who is then the party; a note under the
+type that names exactly one side. Nothing else is read: a paper's words
+are not, and a name is not matched to the caption. When none of these
+says, the party is the filer, and `from` says so, because the filer is
+often the lawyer.
+
+- `array $entry`: The paper, as lexbunker_trial_entries() gives it.
+- Returns `array{key: string, label: string, from: string}`: `from` is `counsel`, `pro-se`, `note` or `filer`; `key` groups the party's papers.
+
 ### lexbunker_net_worth_status()
 
 ```php
@@ -220,7 +249,7 @@ by filer: the latest by filing day, the ones it supersedes, and those
 that cannot be compared. A statement a person took out is still a filing,
 so it still supersedes and is superseded: taking out the latest does not
 make an older one the latest. One the court's list marks returned for
-correction supersedes nothing, nor does one with no day or no filer.
+correction supersedes nothing, nor does one with no day or whose party and filer are both unknown.
 
 - `array $case`: The case, as lexbunker_case_row() gives it.
 - `array $entries`: Its papers, as lexbunker_trial_entries() gives them.

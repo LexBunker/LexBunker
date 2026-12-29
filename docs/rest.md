@@ -329,6 +329,20 @@ Permission: `lexbunker_can_read()`. Who may read a case: someone signed in who c
 
 Answered by `lexbunker_route_papers()`.
 
+## POST `/lexbunker/v1/papers/<id>/exhibit-tie`
+
+Keeps which paper a person says an exhibit is (lexbunker_set_exhibit_tie()).
+
+Permission: `lexbunker_can_tie_exhibit()`. Who may tie an exhibit to a paper: a person, as for setting a paper's kind (lexbunker_in_person()).
+
+| Argument | Type | In the | Required | Default | What it is |
+| --- | --- | --- | --- | --- | --- |
+| `id` | integer | address |  |  | The exhibit list, by paper id. |
+| `label` | string | request | yes |  | The exhibit's label on the list, such as A or 2. |
+| `number` | Array | request | yes |  | The document number of the paper the exhibit is, or 0 to clear the tie. A person's word outranks a number the line names. |
+
+Answered by `lexbunker_route_tie_exhibit()`.
+
 ## POST `/lexbunker/v1/papers/<id>/kind`
 
 Keeps what a person at the screen says a paper is
