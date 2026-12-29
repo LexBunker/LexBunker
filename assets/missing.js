@@ -36,7 +36,7 @@ const rows = el( 'ul', { className: 'lexbunker-missing-list' } );
 // The list scrolls in a box of its own that the keyboard can reach, as Help's text does.
 const box = el( 'div', { className: 'lexbunker-missing-box', tabIndex: 0, role: 'group', ariaLabel: 'Papers not here yet' }, [ rows ] );
 const how = el( 'p' );
-const scope = el( 'p' );
+const scope = el( 'p', { className: 'lexbunker-missing-scope' } );
 const again = el( 'button', { className: 'lexbunker-button is-primary', type: 'button', textContent: 'Read this folder again', hidden: ! api.canImport } );
 const close = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Close' } );
 
@@ -94,7 +94,7 @@ const set = ( answer, say = false ) => {
 	}
 	const count = plural( held, 'paper', 'papers' );
 	link.textContent = `${ count } not here yet`;
-	tipText( link, `${ count } NYSCEF’s Document List names ${ held === 1 ? 'is' : 'are' } not in this case’s folder yet. Choose to see which, and how to add ${ held === 1 ? 'it' : 'them' }.` );
+	tipText( link, `Choose to see which ${ held === 1 ? 'one it is' : 'they are' }, and how to add ${ held === 1 ? 'it' : 'them' }.` );
 	about.textContent = `NYSCEF’s Document List names ${ count } that ${ held === 1 ? 'is' : 'are' } not in this case’s folder.`;
 	rows.replaceChildren( ...papers.map( rowOf ) );
 	const inside = answer.only ? `${ answer.folder } or a folder directly inside it` : `${ answer.folder } or a folder inside it`;
@@ -104,7 +104,7 @@ const set = ( answer, say = false ) => {
 		: '';
 	scope.hidden = ! answer.only;
 	if ( say ) {
-		speak( `${ count } NYSCEF’s Document List names ${ held === 1 ? 'is' : 'are' } not in the folder yet.` );
+		speak( about.textContent );
 	}
 };
 

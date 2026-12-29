@@ -71,11 +71,12 @@ body {
 	--lexbunker-dialog-wide: 1040px;
 	/* A list inside a dialog has a height the window sets and what it holds does not, so three lines or three hundred move nothing: this much at least, and more in a taller window, by what the rest of its dialog takes (--lexbunker-list-around). */
 	--lexbunker-folders-height: 280px;
+	--lexbunker-list-most: 44rem;
 	--lexbunker-list-around: 22rem;
-	--lexbunker-list-tall: clamp(min(var(--lexbunker-folders-height), 50vh), 100vh - var(--lexbunker-list-around), 44rem);
+	--lexbunker-list-tall: clamp(min(var(--lexbunker-folders-height), 50vh), 100vh - var(--lexbunker-list-around), var(--lexbunker-list-most));
 	/* Help's text has a heading and one button around it, so it is given more of the window than a list is. */
 	--lexbunker-help-around: 14rem;
-	--lexbunker-help-tall: clamp(min(var(--lexbunker-folders-height), 50vh), 100vh - var(--lexbunker-help-around), 44rem);
+	--lexbunker-help-tall: clamp(min(var(--lexbunker-folders-height), 50vh), 100vh - var(--lexbunker-help-around), var(--lexbunker-list-most));
 	/* The kept addresses: the least width of the field that keeps another beside its choices. */
 	--lexbunker-kept-field-min: 16rem;
 	/* A day and a time of day, "2031-03-10 14:32", in a list's column. */
@@ -1193,8 +1194,9 @@ body {
 	overflow-wrap: anywhere;
 }
 
-/* What is said of how far the folder is looked at, under the choices. */
-.lexbunker-dialog .lexbunker-which-note {
+/* What is said of how far the folder is looked at, under the choices; and of what a case is made of, under the list of what it lacks. */
+.lexbunker-dialog .lexbunker-which-note,
+.lexbunker-dialog .lexbunker-missing-scope {
 	color: var(--lexbunker-quiet);
 	font-size: var(--lexbunker-small);
 }
@@ -2353,9 +2355,13 @@ body {
 	}
 }
 
-/* "Not here yet": a list of papers in a box whose height the window sets, which alone scrolls, as the other lists in dialogs are; the keyboard can reach the box, so it can be scrolled without a pointer. */
+/* "Not here yet": a list of papers in a box whose height the window sets and what it holds does not, as the other lists in dialogs are, and which alone scrolls; the keyboard can reach the box, so it can be scrolled without a pointer. Around the box stand what the dialog is, how to add the papers and what the case is made of, which take more lines in a narrow dialog. */
+.lexbunker-missing {
+	--lexbunker-missing-around: 26rem;
+}
+
 .lexbunker-missing-box {
-	height: var(--lexbunker-list-tall);
+	height: clamp(min(var(--lexbunker-folders-height), 30vh), 100vh - var(--lexbunker-missing-around), var(--lexbunker-list-most));
 	margin-bottom: var(--lexbunker-gap);
 	border: 1px solid var(--lexbunker-line);
 	border-radius: var(--lexbunker-radius);
@@ -2364,16 +2370,19 @@ body {
 }
 
 .lexbunker-missing-list {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	column-gap: var(--lexbunker-gap);
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-/* A paper is its document number and its type on one line, and under the type the day NYSCEF received it and what else the list says of it. */
+/* A paper is its document number and its type on one line, and under the type the day NYSCEF received it and what else the list says of it. The rows share the list's two columns, so every type starts where the longest number ends. */
 .lexbunker-missing-row {
 	display: grid;
-	grid-template-columns: max-content minmax(0, 1fr);
-	column-gap: var(--lexbunker-gap);
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
 	padding: var(--lexbunker-row-pad);
 	border-bottom: 1px solid var(--lexbunker-rule);
 }
@@ -2405,12 +2414,21 @@ body {
 
 /* In a narrow window the number, the type and the rest are one column, each as wide as the dialog. */
 @media (max-width: 600px) {
-	.lexbunker-missing-row {
+	.lexbunker-missing {
+		--lexbunker-missing-around: 32rem;
+	}
+
+	.lexbunker-missing-list {
 		grid-template-columns: minmax(0, 1fr);
 	}
 
 	.lexbunker-missing-meta {
 		grid-column: 1;
+	}
+
+	.lexbunker-missing-no {
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 }
 
