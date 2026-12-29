@@ -592,6 +592,41 @@ $check(
 );
 
 $check(
+	'downloads-list-alone',
+	'Reading a case',
+	'A case limited to an index number whose folder holds only its Document List is a NYSCEF case of that number, named by it, so the list names every paper as not yet in the folder.',
+	static function () use ( $dl_put, $dl_base, $dl_roe, $dl_forget ) {
+		$home = "{$dl_base}/list-alone";
+		$dl_put( '/cases/nyscef/Document List.pdf', $home, 'NYSCEF Document List (1).pdf' );
+		$made = lexbunker_list_folder( $home, $dl_roe );
+		if ( is_wp_error( $made ) ) {
+			return $made->get_error_message();
+		}
+		try {
+			$read = lexbunker_read_folder( $made['case'] );
+			if ( is_wp_error( $read ) ) {
+				return $read->get_error_message();
+			}
+			$had = array(
+				'name'   => get_term( $made['case'], LEXBUNKER_CASE )->name,
+				'court'  => (string) get_term_meta( $made['case'], 'court', true ),
+				'number' => (string) get_term_meta( $made['case'], 'number', true ),
+			);
+			if ( array(
+				'name'   => $dl_roe,
+				'court'  => 'nyscef',
+				'number' => $dl_roe,
+			) !== $had ) {
+				return 'A case made from its Document List alone was ' . wp_json_encode( $had ) . ', where a NYSCEF case named by its number was expected.';
+			}
+			return lexbunker_missing_listed( $made['case'] ) ? true : 'The list of a case made from it alone names no paper as not yet in the folder.';
+		} finally {
+			$dl_forget( array( $made['case'] ) );
+		}
+	}
+);
+
+$check(
 	'downloads-list-swapped',
 	'Reading a case',
 	'A Document List a limited case has found is trusted only while its file is as it was, when the case is read as when its folder is listed: a file that comes to hold another case\'s list is not read into the case, and at the next listing it leaves the case though it is still there, with the list of what is not here yet; put back, it returns',

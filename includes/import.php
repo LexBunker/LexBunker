@@ -716,7 +716,7 @@ function lexbunker_walk_pdfs( string $folder, int $depth = -1, int $entries = 0 
  *
  * @param string   $folder The folder's full path.
  * @param string[] $files  The PDFs the case is made of.
- * @param string   $only   The index number the case is limited to; '' for a case of the whole folder.
+ * @param string   $only   The index number the case is limited to; '' for a case of the whole folder. A case limited to a number is a NYSCEF case of that number, named by it when no download's name gives a caption.
  * @return int|WP_Error Term id; an error for a folder that is already a case under another path, or already read by a case that would read the same PDFs.
  */
 function lexbunker_case_for_folder( string $folder, array $files, string $only = '' ) {
@@ -768,7 +768,10 @@ function lexbunker_case_for_folder( string $folder, array $files, string $only =
 			break;
 		}
 	}
-	$name = $said && '' !== $said['caption'] ? $said['caption'] : basename( $folder );
+	// A case limited to a number is a NYSCEF case of it, though no download's name says so: its Document List may be the only file that carries the number.
+	$court  = $said['court'] ?? ( '' !== $only ? 'nyscef' : '' );
+	$number = $said['case_number'] ?? $only;
+	$name   = $said && '' !== $said['caption'] ? $said['caption'] : ( '' !== $only ? $only : basename( $folder ) );
 	// The slug is told apart by the folder, and by the number for a case limited to one: two numbers in a folder may carry one caption.
 	$term = wp_insert_term( $name, LEXBUNKER_CASE, array( 'slug' => sanitize_title( $name . '-' . substr( md5( '' === $only ? $folder : $folder . "\0" . $key ), 0, 6 ) ) ) );
 	if ( is_wp_error( $term ) ) {
@@ -780,8 +783,8 @@ function lexbunker_case_for_folder( string $folder, array $files, string $only =
 		update_term_meta( $case_id, 'only', $only );
 	}
 	update_term_meta( $case_id, 'defendant', $defendant );
-	update_term_meta( $case_id, 'court', $said['court'] ?? '' );
-	update_term_meta( $case_id, 'number', $said['case_number'] ?? '' );
+	update_term_meta( $case_id, 'court', $court );
+	update_term_meta( $case_id, 'number', $number );
 	return $case_id;
 }
 
