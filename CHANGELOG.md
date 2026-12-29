@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - The Trial set groups statements of net worth by the party each is for when the court's Document List says so (a filer written as counsel for a side, a party appearing for themselves, or a note naming one side), and by the filer only when it does not, which each paper's `party_from` says.
 - The Trial set tool and `wp lexbunker trial` list each trial exhibit list with the exhibits it names and the page of each, the newest of a party's lists told from the older, and the paper each exhibit is tied to when the line names a document number or a person said which.

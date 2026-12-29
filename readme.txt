@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.6.1
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -97,6 +97,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.7.0 =
+A Downloads folder of several cases asks which case to add, the list's foot says how many papers NYSCEF's Document List names that the folder lacks, and the Trial set lists each trial exhibit list.
+
 = 0.6.1 =
 Security fixes: deactivating or deleting LexBunker removes the agent's password, only a person at the screen may change a page's words, and a mailed PDF can no longer pass for the court's list.
 
@@ -143,6 +146,15 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.7.0 =
+* New: a folder that holds the papers of more than one case, as Downloads does, asks which case to add, and reads only the PDFs whose NYSCEF names carry its index number, with its Document List; `wp lexbunker import <folder> --number=<index number>` does the same, and `--all` reads every PDF under the folder as one case.
+* New: the foot of the list says how many papers NYSCEF's Document List names that the case's folder lacks, and lists them; `wp lexbunker missing` and `GET /missing` say the same.
+* New: the Trial set tool and `wp lexbunker trial` list each trial exhibit list with its exhibits, the page of each and the paper each is tied to.
+* The Trial set groups statements of net worth by the party each is for when the court's Document List says so.
+* A case name or number that two cases share no longer finds the first of them: an agent's tools ask which, by id.
+* The first visit has Help and Text and colours, its screen is the page's main landmark, and Help reads true before a case exists.
+* The − and + buttons of Text and colours keep the keyboard at the end of their range, so that Escape closes the control and not the words pane.
 
 = 0.6.1 =
 * Security: deactivating or deleting LexBunker removes the application password "Connect an agent…" made, since its limit to the agent's tools works only while the plugin is on.
