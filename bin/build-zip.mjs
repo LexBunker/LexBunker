@@ -26,7 +26,7 @@ import { BUILD, SLUG, buildRelease, filesIn } from './release.mjs';
 const plugin = resolve( dirname( fileURLToPath( import.meta.url ) ), '..' );
 
 /** The release's folders PHP is linted in: the plugin's own code, not Composer's packages. */
-const OWN_PHP = [ 'lexbunker.php', 'includes' ];
+const OWN_PHP = [ 'lexbunker.php', 'uninstall.php', 'includes' ];
 
 /** A sentence per place the version is written that does not agree with the plugin header. */
 export function versionFaults( folder = plugin ) {

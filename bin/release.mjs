@@ -33,11 +33,12 @@ export const BUILD = resolve( plugin, 'build' );
 export const SLUG = 'lexbunker';
 
 /** What is copied from this tree as it stands. assets/vendor and vendor/ are built, not copied. */
-const COPIED = [ 'lexbunker.php', 'includes', 'assets', 'readme.txt', 'LICENSE', 'composer.json' ];
+const COPIED = [ 'lexbunker.php', 'uninstall.php', 'includes', 'assets', 'readme.txt', 'LICENSE', 'composer.json' ];
 
 /** Files a release cannot work without, one from each part of it. */
 export const MUST_SHIP = [
 	'lexbunker.php',
+	'uninstall.php',
 	'readme.txt',
 	'LICENSE',
 	'composer.json',
