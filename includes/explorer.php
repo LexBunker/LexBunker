@@ -258,6 +258,16 @@ function lexbunker_register_routes(): void {
 					'required'    => true,
 					'description' => 'The full path of the folder the case\'s PDFs are in.',
 				),
+				'number' => array(
+					'type'        => 'string',
+					'default'     => '',
+					'description' => 'The NYSCEF index number to limit the case to, as the downloads\' names write it (I2099000123): only the PDFs in the folder and the folders directly inside it that carry it, with the court\'s Document List for it, are the case. Left out, a folder of one case is every PDF under it, and a folder that holds several cases is asked about (`choose`).',
+				),
+				'whole'  => array(
+					'type'        => 'boolean',
+					'default'     => false,
+					'description' => 'Make every PDF under the folder one case, whatever else is in it, without asking which case.',
+				),
 			),
 		)
 	);
@@ -268,6 +278,22 @@ function lexbunker_register_routes(): void {
 			'methods'             => 'POST',
 			'permission_callback' => 'lexbunker_can_import',
 			'callback'            => 'lexbunker_route_read',
+			'args'                => array(
+				'case' => array(
+					'type'        => 'integer',
+					'required'    => true,
+					'description' => 'The case, by id.',
+				),
+			),
+		)
+	);
+	register_rest_route(
+		LEXBUNKER_REST,
+		'/missing',
+		array(
+			'methods'             => 'GET',
+			'permission_callback' => 'lexbunker_can_read',
+			'callback'            => 'lexbunker_route_missing',
 			'args'                => array(
 				'case' => array(
 					'type'        => 'integer',
@@ -302,10 +328,49 @@ function lexbunker_route_forget( WP_REST_Request $request ) {
  * read. The reading itself is asked for after, a few papers at a time. A
  * folder that is already a case under another path is refused (409).
  *
- * @param WP_REST_Request $request The request, with the `folder`.
+ * A folder that holds the papers of several cases, or of one among many
+ * other PDFs, makes no case: it answers `choose`, the question the screen
+ * asks (the folder, each case's index number, caption and papers, how many
+ * other PDFs there are and whether the folder was more than is looked at),
+ * and is asked again with the `number` chosen, or with `whole`.
+ *
+ * @param WP_REST_Request $request The request, with the `folder`, and the `number` or `whole` when the case is a part of it.
  */
 function lexbunker_route_import( WP_REST_Request $request ) {
-	return lexbunker_list_folder( (string) $request['folder'] );
+	$listed = lexbunker_list_folder( (string) $request['folder'], (string) $request['number'], (bool) $request['whole'] );
+	// Not a failure: nothing is wrong, and it is what the screen asks next.
+	if ( is_wp_error( $listed ) && 'lexbunker_which_case' === $listed->get_error_code() ) {
+		$asked = (array) $listed->get_error_data();
+		unset( $asked['status'] );
+		return array( 'choose' => array( 'message' => $listed->get_error_message() ) + $asked );
+	}
+	return $listed;
+}
+
+/**
+ * What a case's Document List names that its folder does not hold yet, for
+ * the line under the list: the papers (lexbunker_missing_listed()), each
+ * with its number, type, the day NYSCEF received it, its motion and its
+ * status, and what the person is to do about them: the folder to download
+ * into. With them the folder, the index number the case is limited to (`only`,
+ * empty for a whole folder), and how many PDFs it passed over.
+ *
+ * @param WP_REST_Request $request The request, with the `case`.
+ */
+function lexbunker_route_missing( WP_REST_Request $request ) {
+	$term = get_term( (int) $request['case'], LEXBUNKER_CASE );
+	if ( ! $term instanceof WP_Term ) {
+		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
+	}
+	$case = lexbunker_case_row( $term );
+	return array(
+		'case'   => $case['id'],
+		'folder' => $case['folder'],
+		'only'   => $case['only'],
+		'passed' => $case['passed'],
+		'listed' => $case['listed'],
+		'papers' => lexbunker_missing_listed( $case['id'] ),
+	);
 }
 
 /**
