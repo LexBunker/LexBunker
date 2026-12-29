@@ -6,7 +6,8 @@
  *
  * Two parts. axe-core (WCAG 2.0 to 2.2, A to AAA, and its best practices)
  * is run on the screen in each state a reader can reach: the list, a paper
- * open, the words pane with its text control, the More menu, and each dialog.
+ * open, the words pane with its text control, the More menu, each dialog, the
+ * question a folder of several cases asks, and the list of what is not here yet.
  * Then a walk by keyboard: Tab reaches every control and comes back round
  * with focus showing at each stop, each dialog opens from the keyboard,
  * keeps focus inside, and closes with Escape with focus back where it was.
@@ -706,6 +707,8 @@ try {
 			await wait( SETTLE_MS );
 		}
 		await page.waitForFunction( () => /^Add this folder · \d+ PDFs$/.test( document.querySelector( '.lexbunker-dialog .is-primary' ).textContent ), { timeout: BOOT_MS } );
+		// The cases there are before one is added, so that only the one this check adds is taken off again: bin/reflow-check.mjs runs beside it on one site, with a case of its own.
+		const before = await page.$$eval( 'select.lexbunker-case option', ( options ) => options.map( ( option ) => option.value ) );
 		await page.$eval( '.lexbunker-dialog .is-primary', ( node ) => node.click() );
 		const asked = await page.waitForFunction( () => document.querySelector( '#lexbunker-chooser-title' )?.textContent === 'Which case is this?' && document.querySelector( '.lexbunker-which-list .lexbunker-folder' ), { timeout: BOOT_MS } ).then( () => true, () => false );
 		report( 'axe: the folder chooser asking which case', asked ? await axeFinds( page ) : 'a folder of three cases did not ask which' );
@@ -747,11 +750,17 @@ try {
 				report( 'keys: the list of what is not here yet opens from the keyboard, keeps focus and closes with Escape', ! opened ? 'did not open' : ! kept ? 'focus left the dialog' : ( await dialogOpen() ) ? 'Escape did not close it' : '' );
 				report( '2.4.3: after the list of what is not here yet closes, focus is on the link that opened it', ( await page.evaluate( () => document.activeElement.matches( '.lexbunker-missing-link' ) ) ) ? '' : 'it is elsewhere' );
 			}
-			// The case added for this is taken off the site again, so the states after it are the ones they were.
-			await page.evaluate( async () => {
-				const { rest, nonce } = window.lexbunker;
-				await fetch( `${ rest }/cases/${ document.querySelector( '.lexbunker-case' ).value }`, { method: 'DELETE', headers: { 'X-WP-Nonce': nonce } } );
-			} );
+			// The case added for this is taken off the site again, so the states after it are the ones they were; only a case that was not there before is taken.
+			const added = await page.$eval( 'select.lexbunker-case', ( select ) => select.value );
+			report( 'the case chosen from the question is a case of its own', before.includes( added ) ? 'the picker shows a case that was there before' : '' );
+			if ( ! before.includes( added ) ) {
+				const gone = await page.evaluate( async ( id ) => {
+					const { rest, nonce } = window.lexbunker;
+					const answer = await fetch( `${ rest }/cases/${ id }`, { method: 'DELETE', headers: { 'X-WP-Nonce': nonce } } );
+					return answer.ok ? '' : `the site answered ${ answer.status }`;
+				}, added );
+				report( 'the case added for this check is taken off the site again', gone );
+			}
 		} else {
 			await press( 'Escape' );
 		}

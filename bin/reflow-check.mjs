@@ -9,8 +9,9 @@
  * (the laptop, the desktop, and the 320px width that is 1280px at 400% zoom)
  * and for each condition (as it is; with the text-spacing overrides of
  * 1.4.12; with the text at 200%) it asserts that the page does not scroll
- * sideways and that no text is cut off, in the list, with Help and the Mail dialog
- * open, and with a paper open. A pane that scrolls inside itself is allowed;
+ * sideways and that no text is cut off, in the list, with Help, the Mail dialog,
+ * the question a folder of several cases asks and the list of what is not here
+ * yet open, and with a paper open. A pane that scrolls inside itself is allowed;
  * text that an ellipsis shortens is not, unless it is said whole in the
  * element's tip (its data-tip). The document viewer is the court's PDF and is not measured.
  *
@@ -59,8 +60,8 @@ const CONDITIONS = [
 
 /** A made-up address nobody writes from, kept for a moment so the list of kept addresses has a row to measure. */
 const KEPT_ADDRESS = 'nobody@kept.example';
-/** The made-up Downloads folder (bin/lib/generated-case.mjs): the papers of three cases among PDFs that are no court's. */
-const DOWNLOADS = 'downloads';
+/** The made-up Downloads folder (bin/lib/generated-case.mjs) this check adds a case from: the papers of three cases among PDFs that are no court's. bin/a11y-check.mjs runs beside this check on one site and adds one from its own. */
+const DOWNLOADS = 'downloads-reflow';
 /** The case in it whose papers are read, so that its Document List names papers the folder lacks. */
 const DOWNLOADS_NUMBER = 'I2099000123';
 const wait = ( ms ) => new Promise( ( done ) => setTimeout( done, ms ) );
@@ -140,6 +141,9 @@ try {
 		const page = await open();
 		const listed = await ask( page, 'POST', '/import', { folder: `/cases/${ DOWNLOADS }`, number: DOWNLOADS_NUMBER } );
 		downloadsCase = listed.case || 0;
+		if ( ! downloadsCase ) {
+			report( 'the case made of the Downloads folder', { sideways: '', cut: [ `the folder was not added: ${ JSON.stringify( listed ).slice( 0, 120 ) }` ], spill: [] } );
+		}
 		for ( let left = Infinity; downloadsCase; ) {
 			const batch = await ask( page, 'POST', '/import/read', { case: downloadsCase } );
 			if ( batch.failed || ! batch.left || batch.left >= left ) {
@@ -306,10 +310,12 @@ try {
 			await browser.setCookie( ...JSON.parse( process.env.LEXBUNKER_COOKIES ) );
 		}
 		await page.goto( url, { waitUntil: 'networkidle2', timeout: BOOT_MS } );
-		await page.evaluate( async ( id ) => {
+		const gone = await page.evaluate( async ( id ) => {
 			const { rest, nonce } = window.lexbunker;
-			await fetch( `${ rest }/cases/${ id }`, { method: 'DELETE', headers: { 'X-WP-Nonce': nonce } } );
+			const answer = await fetch( `${ rest }/cases/${ id }`, { method: 'DELETE', headers: { 'X-WP-Nonce': nonce } } );
+			return answer.ok ? '' : `the site answered ${ answer.status }`;
 		}, downloadsCase );
+		report( 'the case made of the Downloads folder is taken off the site again', { sideways: '', cut: gone ? [ gone ] : [], spill: [] } );
 	}
 	await browser.close();
 }

@@ -12,7 +12,7 @@
 // of the cases lie among PDFs that are no court's. Every name, number and
 // date is invented.
 //
-//   node bin/lib/generated-case.mjs <folder>     writes <folder>/nyscef, <folder>/pacer, <folder>/saved, <folder>/hearings, <folder>/stamped, <folder>/loose and <folder>/downloads
+//   node bin/lib/generated-case.mjs <folder>     writes <folder>/nyscef, <folder>/pacer, <folder>/saved, <folder>/hearings, <folder>/stamped, <folder>/loose, <folder>/downloads and <folder>/downloads-reflow
 
 import { mkdirSync, writeFileSync, readFileSync, readdirSync, copyFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -654,5 +654,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	writeStampedCase(join(folder, 'stamped'));
 	writeLooseCase(join(folder, 'loose'));
 	writeDownloadsFolder(join(folder, 'downloads'), folder);
-	console.log(`Wrote ${join(folder, 'nyscef')}, ${join(folder, 'pacer')}, ${join(folder, 'saved')}, ${join(folder, 'hearings')}, ${join(folder, 'stamped')}, ${join(folder, 'loose')} and ${join(folder, 'downloads')}.`);
+	// bin/reflow-check.mjs runs beside bin/a11y-check.mjs on one site, and each adds a case from a Downloads folder and takes it off again: a folder of its own for each, so that neither takes off the case the other holds.
+	writeDownloadsFolder(join(folder, 'downloads-reflow'), folder);
+	console.log(`Wrote ${join(folder, 'nyscef')}, ${join(folder, 'pacer')}, ${join(folder, 'saved')}, ${join(folder, 'hearings')}, ${join(folder, 'stamped')}, ${join(folder, 'loose')}, ${join(folder, 'downloads')} and ${join(folder, 'downloads-reflow')}.`);
 }
