@@ -296,10 +296,12 @@ function lexbunker_fold_waiting( float $seconds ): int {
 /**
  * What a case keeps beside its name, by term meta key: the key's type and
  * what it holds. Every one is set when the case is made from its folder
- * (lexbunker_case_for_folder() in includes/import.php); `defendant` is read
- * again each time the folder is (lexbunker_case_defendant()), and `court`
- * and `number`, where the files' names gave neither, are told by the header
- * on a paper when it is read (lexbunker_case_from_stamp()).
+ * (lexbunker_case_for_folder() in includes/import.php), except `only`,
+ * `lists` and `passed`, which only a case limited to an index number keeps
+ * (includes/downloads.php); `defendant` is read again each time the folder
+ * is (lexbunker_case_defendant()), and `court` and `number`, where the
+ * files' names gave neither, are told by the header on a paper when it is
+ * read (lexbunker_case_from_stamp()).
  *
  * @return array<string, array{type: string, description: string}>
  */
@@ -307,7 +309,19 @@ function lexbunker_case_meta(): array {
 	return array(
 		'folder'        => array(
 			'type'        => 'string',
-			'description' => 'The full path of the folder the case\'s PDFs are in. The folder is linked, never copied, and it is how a folder read again finds its case. No two cases keep one folder: a second path to a folder that is already a case is refused.',
+			'description' => 'The full path of the folder the case\'s PDFs are in. The folder is linked, never copied, and it is how a folder read again finds its case. A folder is one case, or several limited to different index numbers (`only`), and never two cases that would read the same PDF: a second path to a folder that is already a case is refused.',
+		),
+		'only'          => array(
+			'type'        => 'string',
+			'description' => 'The index number the case is limited to, for a case made from a part of a folder such as the Downloads folder: only the PDFs in `folder`, and in the folders directly inside it, whose NYSCEF names carry this number belong to the case, with the court\'s Document List whose first page names it (`lists`). Not kept for a case of a whole folder, which reads every PDF under it. The same folder may keep several cases limited to different numbers, never two with the same number.',
+		),
+		'lists'         => array(
+			'type'        => 'object',
+			'description' => 'For a case limited to an index number: the Document Lists found for it, by the PDF\'s path, each with the file\'s size and the moment it last changed (`size:mtime`). A list\'s name need not carry the number, so a PDF is opened to tell (lexbunker_only_files() in includes/downloads.php), and only when the folder is listed, never when it is read; a list found is kept while its file is as it was.',
+		),
+		'passed'        => array(
+			'type'        => 'integer',
+			'description' => 'For a case limited to an index number: how many PDFs the folder held, within the limits of what is looked at, that are not the case\'s, as of the last time the folder was listed or read.',
 		),
 		'court'         => array(
 			'type'        => 'string',
@@ -549,7 +563,7 @@ function lexbunker_forget_pages( int $post_id ): void {
 /**
  * Every case, by name.
  *
- * @return list<array{id: int, slug: string, name: string, court: string, number: string, folder: string, papers: int, listed: bool}>
+ * @return list<array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}>
  */
 function lexbunker_cases(): array {
 	$terms = get_terms(
@@ -567,11 +581,12 @@ function lexbunker_cases(): array {
 
 /**
  * A case as the record keeps it: its name, its court, its case number, its
- * folder, how many papers it has, and whether its folder holds the court's
- * own list (`listed`).
+ * folder, the index number it is limited to (`only`, '' for a case of the
+ * whole folder) and how many PDFs it passed over, how many papers it has,
+ * and whether its folder holds the court's own list (`listed`).
  *
  * @param WP_Term $term The case's term.
- * @return array{id: int, slug: string, name: string, court: string, number: string, folder: string, papers: int, listed: bool}
+ * @return array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}
  */
 function lexbunker_case_row( WP_Term $term ): array {
 	return array(
@@ -581,6 +596,8 @@ function lexbunker_case_row( WP_Term $term ): array {
 		'court'  => (string) get_term_meta( $term->term_id, 'court', true ),
 		'number' => (string) get_term_meta( $term->term_id, 'number', true ),
 		'folder' => (string) get_term_meta( $term->term_id, 'folder', true ),
+		'only'   => (string) get_term_meta( $term->term_id, 'only', true ),
+		'passed' => (int) get_term_meta( $term->term_id, 'passed', true ),
 		'papers' => (int) $term->count,
 		'listed' => lexbunker_case_has_list( $term->term_id ),
 	);
@@ -591,7 +608,7 @@ function lexbunker_case_row( WP_Term $term ): array {
  * said and one case on the site, that case.
  *
  * @param string $said What the caller called the case: its id, slug, name or case number.
- * @return array{id: int, slug: string, name: string, court: string, number: string, folder: string, papers: int, listed: bool}|null
+ * @return array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}|null
  */
 function lexbunker_find_case( string $said = '' ): ?array {
 	$cases = lexbunker_cases();

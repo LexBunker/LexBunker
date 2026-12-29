@@ -16,6 +16,14 @@
  * (assets/folder.js), so its screen never waits on a long request and a
  * reading cut short is taken up where it stopped.
  *
+ * A folder is one case of every PDF under it, or else, for a folder that
+ * holds the papers of several cases or one case among other PDFs such as
+ * the Downloads folder, a case limited to an index number: only the PDFs
+ * whose NYSCEF names carry the number, with the court's list for it, are
+ * its files (includes/downloads.php). Listing, reading and marking papers
+ * as gone all work from lexbunker_case_files(), the files a case is made
+ * of, so a case limited to a number never reads, or gives up, anything else.
+ *
  * @package LexBunker
  */
 
@@ -69,10 +77,12 @@ function lexbunker_case_stands( int $case_id ): bool {
  * Reads a folder into its case in one go, making the case the first time.
  *
  * @param string $folder The folder's path.
+ * @param string $number The index number to limit the case to; '' to let the folder say (lexbunker_folder_scope()).
+ * @param bool   $whole  Whether to read every PDF under the folder as one case, whatever else is in it.
  * @return array{case: int, name: string, added: int, changed: int, kept: int, unread: int, total: int, left: int, read: list<int>, failed: list<int>, listed: bool}|WP_Error
  */
-function lexbunker_import_folder( string $folder ) {
-	$listed = lexbunker_list_folder( $folder );
+function lexbunker_import_folder( string $folder, string $number = '', bool $whole = false ) {
+	$listed = lexbunker_list_folder( $folder, $number, $whole );
 	return is_wp_error( $listed ) ? $listed : lexbunker_read_folder( $listed['case'] );
 }
 
@@ -85,21 +95,48 @@ function lexbunker_import_folder( string $folder ) {
  * listing of the folder tries it once more. A folder that is not there, or
  * gives up no PDF, is refused before anything is marked.
  *
+ * A folder that holds the papers of more than one case, or of one among
+ * many other PDFs, is not made a case until it is said which: it answers
+ * with the question (lexbunker_which_case()), and is listed again with the
+ * `$number` chosen. With `$number` the case is limited to that index
+ * number's PDFs (lexbunker_only_files()); `$whole` says the whole folder is
+ * the case anyway.
+ *
  * @param string $folder The folder's path.
- * @return array{case: int, name: string, total: int, left: int}|WP_Error
+ * @param string $number The index number to limit the case to; '' to let the folder say (lexbunker_folder_scope()).
+ * @param bool   $whole  Whether to read every PDF under the folder as one case, whatever else is in it.
+ * @return array{case: int, name: string, only: string, passed: int, total: int, left: int}|WP_Error
+ *         `only` is the index number the case is limited to, '' for the whole folder, and `passed` how many PDFs in the folder are not the case's.
  */
-function lexbunker_list_folder( string $folder ) {
+function lexbunker_list_folder( string $folder, string $number = '', bool $whole = false ) {
 	$folder = realpath( $folder );
 	if ( ! $folder || ! is_dir( $folder ) ) {
 		return new WP_Error( 'lexbunker_no_folder', __( 'That folder is not on this computer, or WordPress may not read it. If it was moved or renamed, put it back as it was, then try again.', 'lexbunker' ) );
 	}
-	$files = lexbunker_folder_pdfs( $folder );
-	if ( ! $files ) {
-		return new WP_Error( 'lexbunker_no_papers', __( 'That folder holds no PDFs. Choose the folder your case’s PDFs are in.', 'lexbunker' ) );
+	$only = lexbunker_folder_scope( $folder, $number, $whole );
+	if ( is_wp_error( $only ) ) {
+		return $only;
 	}
-	$case_id = lexbunker_case_for_folder( $folder, $files );
+	if ( '' === $only ) {
+		$found = array(
+			'files'  => lexbunker_folder_pdfs( $folder ),
+			'lists'  => array(),
+			'passed' => 0,
+		);
+	} else {
+		// The lists a case of this number has found before are kept while their files are as they were; others are looked for only here, never while reading.
+		$found = lexbunker_only_files( $folder, $only, lexbunker_case_lists( lexbunker_case_at( $folder, $only ) ), true );
+	}
+	$files = $found['files'];
+	if ( ! $files ) {
+		return lexbunker_no_papers( $only );
+	}
+	$case_id = lexbunker_case_for_folder( $folder, $files, $only );
 	if ( is_wp_error( $case_id ) ) {
 		return $case_id;
+	}
+	if ( '' !== $only ) {
+		lexbunker_keep_scope( $case_id, $found );
 	}
 
 	$back = lexbunker_mark_gone( $case_id, $files );
@@ -125,10 +162,12 @@ function lexbunker_list_folder( string $folder ) {
 		lexbunker_apply_court_list( $case_id );
 	}
 	return array(
-		'case'  => $case_id,
-		'name'  => get_term( $case_id )->name,
-		'total' => count( $files ) + count( array_filter( array_column( $waiting, 'mail' ) ) ),
-		'left'  => count( $waiting ),
+		'case'   => $case_id,
+		'name'   => get_term( $case_id )->name,
+		'only'   => $only,
+		'passed' => $found['passed'],
+		'total'  => count( $files ) + count( array_filter( array_column( $waiting, 'mail' ) ) ),
+		'left'   => count( $waiting ),
 	);
 }
 
@@ -157,7 +196,8 @@ function lexbunker_read_folder( int $case_id, float $box = 0.0, ?callable $ocr =
 		return new WP_Error( 'lexbunker_no_case', __( 'That case is no longer on this site. Reload the page to see the cases it has.', 'lexbunker' ), array( 'status' => 404 ) );
 	}
 	$folder  = (string) get_term_meta( $case_id, 'folder', true );
-	$files   = '' !== $folder && is_dir( $folder ) ? lexbunker_folder_pdfs( $folder ) : array();
+	$found   = lexbunker_case_files( $case_id );
+	$files   = $found['files'];
 	$waiting = lexbunker_files_to_read( $case_id, $files );
 	// The PDFs that came with mail are kept by the site, not in the folder: they are read, and counted, even when the folder is not there.
 	$total = count( $files ) + count( array_filter( array_column( $waiting, 'mail' ) ) );
@@ -165,7 +205,10 @@ function lexbunker_read_folder( int $case_id, float $box = 0.0, ?callable $ocr =
 		// A folder that gives up no PDF, emptied or closed to this site, does not say that its papers have been read.
 		return '' === $folder || ! is_dir( $folder )
 			? new WP_Error( 'lexbunker_no_folder', __( 'That folder is not on this computer, or WordPress may not read it. If it was moved or renamed, put it back as it was, then try again.', 'lexbunker' ) )
-			: new WP_Error( 'lexbunker_no_papers', __( 'That folder holds no PDFs. Choose the folder your case’s PDFs are in.', 'lexbunker' ) );
+			: lexbunker_no_papers( (string) get_term_meta( $case_id, 'only', true ) );
+	}
+	if ( '' !== (string) get_term_meta( $case_id, 'only', true ) ) {
+		lexbunker_keep_scope( $case_id, $found );
 	}
 	$tally = array(
 		'case'    => $case_id,
@@ -591,19 +634,40 @@ function lexbunker_retitle_from_names( int $case_id, string $was, string $now ):
 }
 
 /**
- * Every PDF under a folder, by path. A folder inside it that may not be
- * opened is passed over, and what can be read is still listed.
+ * Every PDF under a folder, by path, however deep. A folder inside it that
+ * may not be opened is passed over, and what can be read is still listed.
  *
  * @param string $folder The folder's path.
  * @return list<string>
  */
 function lexbunker_folder_pdfs( string $folder ): array {
+	return lexbunker_walk_pdfs( $folder )['files'];
+}
+
+/**
+ * The PDFs under a folder, by path, as far down and as many as is asked. A
+ * folder inside it that may not be opened is passed over, and what can be
+ * read is still listed.
+ *
+ * @param string $folder  The folder's path.
+ * @param int    $depth   How many folders down to look: 0 is the folder alone, 1 adds the folders directly inside it; -1 is no limit.
+ * @param int    $entries The most files and folders to look at in all; 0 is no limit. A walk that reaches it stops there.
+ * @return array{files: list<string>, cut: bool} `cut` says the walk stopped at the limit of `$entries`, so there may be PDFs it did not reach.
+ */
+function lexbunker_walk_pdfs( string $folder, int $depth = -1, int $entries = 0 ): array {
 	$files = array();
+	$cut   = false;
 	try {
 		$walk = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $folder, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD );
+		$walk->setMaxDepth( $depth );
 		// What an export of the case's mail wrote into the folder is not the court's: each folder's own list says which files those are (lexbunker_manifest_names()).
 		$written = array();
+		$seen    = 0;
 		foreach ( $walk as $file ) {
+			if ( $entries && ++$seen > $entries ) {
+				$cut = true;
+				break;
+			}
 			if ( $file->isFile() && 'pdf' === strtolower( $file->getExtension() ) && '.' !== $file->getFilename()[0] ) {
 				$in             = $file->getPath();
 				$written[ $in ] = $written[ $in ] ?? lexbunker_manifest_names( $in );
@@ -614,10 +678,16 @@ function lexbunker_folder_pdfs( string $folder ): array {
 		}
 	} catch ( UnexpectedValueException $e ) {
 		// The folder itself may not be opened: it holds nothing this site can read.
-		return array();
+		return array(
+			'files' => array(),
+			'cut'   => false,
+		);
 	}
 	natcasesort( $files );
-	return array_values( $files );
+	return array(
+		'files' => array_values( $files ),
+		'cut'   => $cut,
+	);
 }
 
 /**
@@ -625,36 +695,59 @@ function lexbunker_folder_pdfs( string $folder ): array {
  * caption in a NYSCEF download's name, or else by the folder.
  *
  * A folder is one case, known by the path the case keeps, letter for
- * letter. A path no case keeps is not always a new folder: it can be
- * another way to a folder a case already has (lexbunker_same_folder()), and
- * is then refused, since read as a second case, or into the first under
- * its other path, it would give every paper twice.
+ * letter, and the index number it is limited to (`only`). A path no case
+ * keeps is not always a new folder: it can be another way to a folder a
+ * case already has (lexbunker_same_folder()), and is then refused, since
+ * read as a second case, or into the first under its other path, it would
+ * give every paper twice. So is a folder that has a case of its whole and is
+ * asked for by index number, or the other way about: the one case would read
+ * what the other does. Two cases limited to different numbers read nothing
+ * in common, so one folder may keep several.
  *
  * @param string   $folder The folder's full path.
- * @param string[] $files  The folder's PDFs.
- * @return int|WP_Error Term id; an error for a folder that is already a case under another path.
+ * @param string[] $files  The PDFs the case is made of.
+ * @param string   $only   The index number the case is limited to; '' for a case of the whole folder.
+ * @return int|WP_Error Term id; an error for a folder that is already a case under another path, or already read by a case that would read the same PDFs.
  */
-function lexbunker_case_for_folder( string $folder, array $files ) {
+function lexbunker_case_for_folder( string $folder, array $files, string $only = '' ) {
+	$key   = lexbunker_index_key( $only );
 	$taken = 0;
 	foreach ( lexbunker_case_folders() as $case_id => $kept ) {
-		if ( $kept === $folder ) {
+		$kept_key = lexbunker_index_key( (string) get_term_meta( $case_id, 'only', true ) );
+		if ( $kept === $folder && $kept_key === $key ) {
 			return $case_id;
 		}
-		if ( ! $taken && lexbunker_same_folder( $kept, $folder ) ) {
+		// Whether the two would read a PDF in common: any pair but two limited to different numbers.
+		if ( ! $taken && ( '' === $kept_key || '' === $key || $kept_key === $key ) && lexbunker_same_folder( $kept, $folder ) ) {
 			$taken = $case_id;
 		}
 	}
 	if ( $taken ) {
-		return new WP_Error(
-			'lexbunker_folder_taken',
-			sprintf(
+		$kept_only = (string) get_term_meta( $taken, 'only', true );
+		$name      = get_term( $taken, LEXBUNKER_CASE )->name;
+		if ( lexbunker_index_key( $kept_only ) === $key ) {
+			$say = sprintf(
 				/* translators: 1: the name of a case; 2: the path of that case's folder. */
 				__( 'That folder is already a case on this site: “%1$s”, kept under the path %2$s. Read it again under that path.', 'lexbunker' ),
-				get_term( $taken, LEXBUNKER_CASE )->name,
+				$name,
 				lexbunker_case_folders()[ $taken ]
-			),
-			array( 'status' => 409 )
-		);
+			);
+		} elseif ( '' === $kept_only ) {
+			$say = sprintf(
+				/* translators: 1: the name of a case; 2: an index number. */
+				__( 'That folder is already one case on this site, “%1$s”, which reads every PDF in it, so a case for index number %2$s would read the same papers twice. To add the folder by index number, remove “%1$s” first.', 'lexbunker' ),
+				$name,
+				$only
+			);
+		} else {
+			$say = sprintf(
+				/* translators: 1: the name of a case; 2: an index number. */
+				__( 'That folder already has a case for index number %2$s on this site, “%1$s”, which reads only the PDFs that carry it, so reading every PDF in the folder as one case would read those papers twice. Add the folder by index number, or remove “%1$s” first.', 'lexbunker' ),
+				$name,
+				$kept_only
+			);
+		}
+		return new WP_Error( 'lexbunker_folder_taken', $say, array( 'status' => 409 ) );
 	}
 
 	$said      = null;
@@ -666,12 +759,16 @@ function lexbunker_case_for_folder( string $folder, array $files ) {
 		}
 	}
 	$name = $said && '' !== $said['caption'] ? $said['caption'] : basename( $folder );
-	$term = wp_insert_term( $name, LEXBUNKER_CASE, array( 'slug' => sanitize_title( $name . '-' . substr( md5( $folder ), 0, 6 ) ) ) );
+	// The slug is told apart by the folder, and by the number for a case limited to one: two numbers in a folder may carry one caption.
+	$term = wp_insert_term( $name, LEXBUNKER_CASE, array( 'slug' => sanitize_title( $name . '-' . substr( md5( '' === $only ? $folder : $folder . "\0" . $key ), 0, 6 ) ) ) );
 	if ( is_wp_error( $term ) ) {
 		return $term;
 	}
 	$case_id = (int) $term['term_id'];
 	update_term_meta( $case_id, 'folder', $folder );
+	if ( '' !== $only ) {
+		update_term_meta( $case_id, 'only', $only );
+	}
 	update_term_meta( $case_id, 'defendant', $defendant );
 	update_term_meta( $case_id, 'court', $said['court'] ?? '' );
 	update_term_meta( $case_id, 'number', $said['case_number'] ?? '' );

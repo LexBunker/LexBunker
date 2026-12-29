@@ -58,6 +58,30 @@ function lexbunker_pdf_pages( string $path, bool $columns = false ): array {
 }
 
 /**
+ * The words on a PDF's first page, as lexbunker_pdf_pages() reads them, for
+ * a question only that page answers (whether a file is a court's list)
+ * without reading the rest. poppler is asked for the one page; the bundled
+ * parser has no such way and reads the whole file, so it is only for a PDF
+ * small enough that this is quick.
+ *
+ * @param string $path The PDF's path.
+ *
+ * @return string '' when the file cannot be read or the page has no text layer.
+ */
+function lexbunker_pdf_first_page( string $path ): string {
+	$pdftotext = lexbunker_program( 'pdftotext' );
+	if ( $pdftotext ) {
+		$out = array();
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- as in lexbunker_pdf_pages().
+		exec( escapeshellarg( $pdftotext ) . ' -f 1 -l 1 -enc UTF-8 ' . escapeshellarg( $path ) . ' - 2>/dev/null', $out, $failed );
+		if ( ! $failed ) {
+			return lexbunker_form_feed_pages( $out )[0] ?? '';
+		}
+	}
+	return lexbunker_pdf_pages( $path )[0] ?? '';
+}
+
+/**
  * The pages pdftotext printed, split at the form feed that ends each one.
  *
  * @param string[] $out The lines it printed.

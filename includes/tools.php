@@ -359,7 +359,7 @@ function lexbunker_name_server_icon( $result, $server = null, $schema = null ) {
  * The case a tool call is about, or an error that names the choices.
  *
  * @param mixed $input The tool's input.
- * @return array{id: int, slug: string, name: string, court: string, number: string, folder: string, papers: int, listed: bool}|WP_Error
+ * @return array{id: int, slug: string, name: string, court: string, number: string, folder: string, only: string, passed: int, papers: int, listed: bool}|WP_Error
  */
 function lexbunker_tool_case( $input ) {
 	$said = is_array( $input ) ? (string) ( $input['case'] ?? '' ) : '';

@@ -50,6 +50,7 @@ require_once __DIR__ . '/includes/pacer.php';
 require_once __DIR__ . '/includes/list.php';
 require_once __DIR__ . '/includes/transcript.php';
 require_once __DIR__ . '/includes/import.php';
+require_once __DIR__ . '/includes/downloads.php';
 require_once __DIR__ . '/includes/ocr.php';
 require_once __DIR__ . '/includes/words.php';
 require_once __DIR__ . '/includes/mime.php';
