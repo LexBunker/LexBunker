@@ -5,11 +5,13 @@
  * what NYSCEF's Document List names that the folder lacks is counted in the
  * list's foot and listed in a dialog of its own.
  */
-import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
-import { basename, dirname, resolve } from 'node:path';
+import { copyFileSync, readdirSync, rmSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import { test, expect, STEP_MS, picture } from './site.mjs';
+import { toCases, openFolder, addIt } from './folders.mjs';
+import { listenTo } from './keys.mjs';
 
-/** The PDFs the Downloads folder holds directly, the one inside "Case papers" not counted. */
+/** The PDFs the Downloads folder (bin/lib/generated-case.mjs) holds directly, the one inside "Case papers" not counted. */
 const DIRECT_PDFS = 17;
 /** What each choice of the question reads as, in the order the question gives them: the most papers first. */
 const CHOICES = [
@@ -19,57 +21,9 @@ const CHOICES = [
 	'The whole folder Every PDF in it and in the folders inside it, as one case',
 ];
 
-/**
- * Makes a folder of the test's own that holds what a Downloads folder may:
- * five of Roe's papers, the sixth in a folder inside, her Document List
- * under a name that says nothing of her, Acme's four papers, one of Lee's,
- * and six PDFs that are no court's.
- *
- * @param {{ cases: string }}                                       site     The worker's site.
- * @param {import('@playwright/test').TestInfo}                      testInfo The test.
- * @return {{ name: string, home: string, paper: Function }} The folder's name and path, and the path of a made-up case's paper by its number.
- */
-const downloads = ( site, testInfo ) => {
-	const name = `downloads-${ testInfo.workerIndex }-${ testInfo.testId.replace( /\W/g, '' ) }-${ testInfo.retry }`;
-	const home = resolve( site.cases, name );
-	const paper = ( folder, number ) => {
-		const file = readdirSync( resolve( site.cases, folder ) ).find( ( one ) => one.startsWith( `${ number }_` ) );
-		return resolve( site.cases, folder, file );
-	};
-	const put = ( from, to ) => {
-		mkdirSync( dirname( resolve( home, to ) ), { recursive: true } );
-		copyFileSync( from, resolve( home, to ) );
-	};
-	[ 1, 2, 3, 5, 9 ].forEach( ( number ) => put( paper( 'nyscef', number ), basename( paper( 'nyscef', number ) ) ) );
-	put( paper( 'nyscef', 4 ), `Case papers/${ basename( paper( 'nyscef', 4 ) ) }` );
-	put( resolve( site.cases, 'nyscef/Document List.pdf' ), 'NYSCEF Document List (1).pdf' );
-	[ 1, 2, 3, 4 ].forEach( ( number ) => put( paper( 'hearings', number ), basename( paper( 'hearings', number ) ) ) );
-	put( paper( 'loose', 1 ), basename( paper( 'loose', 1 ) ) );
-	put( resolve( site.cases, 'nyscef/notes.pdf' ), 'notes.pdf' );
-	put( resolve( site.cases, 'hearings/Transcript request.pdf' ), 'Transcript request.pdf' );
-	put( resolve( site.cases, 'hearings/Trial volume 2.pdf' ), 'Trial volume 2.pdf' );
-	[ 1, 2, 3 ].forEach( ( at ) => put( resolve( site.cases, 'nyscef/notes.pdf' ), `Bank statement ${ at }.pdf` ) );
-	return { name, home, paper, put };
-};
+/** The path of a made-up case's paper, by its document number, in the folders the worker's site was given. */
+const paperOf = ( site, folder, number ) => resolve( site.cases, folder, readdirSync( resolve( site.cases, folder ) ).find( ( one ) => one.startsWith( `${ number }_` ) ) );
 
-/** Opens "Add a case…" from the More menu and goes to the folder the made-up cases are in. */
-const toCases = async ( page ) => {
-	await page.click( '.lexbunker-more' );
-	await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-menu button' ) ].find( ( b ) => b.textContent.startsWith( 'Add a case' ) ).click() );
-	await page.waitForSelector( '.lexbunker-crumbs button' );
-	await page.evaluate( () => document.querySelector( '.lexbunker-crumbs button' ).click() );
-	await openFolder( page, 'cases' );
-};
-/** Opens a folder the chooser lists, by its name. */
-const openFolder = async ( page, name ) => {
-	await page.waitForFunction( ( wanted ) => [ ...document.querySelectorAll( '.lexbunker-folder span' ) ].some( ( n ) => n.textContent === wanted ), name, { timeout: STEP_MS } );
-	await page.evaluate( ( wanted ) => [ ...document.querySelectorAll( '.lexbunker-folder' ) ].find( ( n ) => n.firstChild.textContent === wanted ).click(), name );
-};
-/** Waits for the button that adds the open folder to count its PDFs, and presses it. */
-const addIt = async ( page, pdfs ) => {
-	await page.waitForFunction( ( n ) => new RegExp( `Add this folder · ${ n } PDFs` ).test( document.querySelector( '.lexbunker-dialog .is-primary' ).textContent ), pdfs, { timeout: STEP_MS } );
-	await page.click( '.lexbunker-dialog .is-primary' );
-};
 /** What the chooser says and shows while it asks which case. */
 const question = ( page ) => page.evaluate( () => {
 	const dialog = document.querySelector( '.lexbunker-dialog[open]' );
@@ -80,7 +34,7 @@ const question = ( page ) => page.evaluate( () => {
 		note: dialog.querySelector( '.lexbunker-which-note' ).textContent,
 		on: document.activeElement.innerText.replace( /\s+/g, ' ' ).trim(),
 		buttons: [ ...dialog.querySelectorAll( '.lexbunker-dialog-row button' ) ].filter( ( button ) => ! button.hidden ).map( ( button ) => button.textContent ),
-		folders: ! dialog.querySelector( '.lexbunker-folders:not(.lexbunker-which-list)' ).hidden,
+		folders: dialog.querySelector( '.lexbunker-folders:not(.lexbunker-which-list)' ).getClientRects().length > 0,
 	};
 } );
 /** Waits for the question. */
@@ -91,9 +45,11 @@ const footLink = ( page ) => page.evaluate( () => {
 	return link && ! link.hidden ? link.textContent : '';
 } );
 
-test( 'A folder that holds several cases asks which, as a list walked with the keys; the case chosen is its own PDFs and its Document List, and the foot counts what the list names that the folder lacks', async ( { page, site, roe, quiet }, testInfo ) => {
-	const mine = downloads( site, testInfo );
+test( 'A folder that holds several cases asks which, as a list walked with the keys; the case chosen is its own PDFs and its Document List, and the foot counts what the list names that the folder lacks', async ( { page, site, roe, quiet, copyFolder } ) => {
+	const mine = { name: copyFolder( 'downloads' ) };
+	mine.home = resolve( site.cases, mine.name );
 	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
+	const ear = await listenTo( page );
 
 	await test.step( 'the question names each case, with the choice of the whole folder, and takes the keys', async () => {
 		await toCases( page );
@@ -102,6 +58,8 @@ test( 'A folder that holds several cases asks which, as a list walked with the k
 		await asked( page );
 		const first = await question( page );
 		await picture( page, 'downloads-which' );
+		// What a screen reader is told as the question comes up: what is asked, and of which folder.
+		await ear.hears( 0, /^Which case is this\? “.*” holds the papers of 3 cases, and 7 other PDFs\. Choose the case to add\./ );
 		expect( first.title, 'the heading' ).toBe( 'Which case is this?' );
 		expect( first.choices, 'the choices' ).toEqual( CHOICES );
 		expect( first.about, 'what it says of the folder' ).toBe( `“${ mine.name }” holds the papers of 3 cases, and 7 other PDFs. Choose the case to add. Only the PDFs whose NYSCEF names carry the case’s index number are read, with its Document List. Every other PDF is passed over.` );
@@ -112,6 +70,14 @@ test( 'A folder that holds several cases asks which, as a list walked with the k
 		// One stop for Tab, then the arrows, Home and End.
 		await page.keyboard.press( 'ArrowDown' );
 		expect( ( await question( page ) ).on, 'the second choice' ).toBe( CHOICES[ 1 ] );
+		// The keys put the keyboard there, so the choice shows it: one solid ring, and no other control drawn as focused.
+		const ring = await page.evaluate( () => {
+			const style = getComputedStyle( document.activeElement );
+			return { style: style.outlineStyle, width: parseFloat( style.outlineWidth ), drawn: document.querySelectorAll( ':focus-visible' ).length };
+		} );
+		expect( ring.style, 'the ring of the choice the keys reached' ).toBe( 'solid' );
+		expect( ring.width, 'its width' ).toBeGreaterThanOrEqual( 2 );
+		expect( ring.drawn, 'controls drawn as focused' ).toBe( 1 );
 		await page.keyboard.press( 'End' );
 		expect( ( await question( page ) ).on, 'the last choice' ).toBe( CHOICES[ 3 ] );
 		await page.keyboard.press( 'Home' );
@@ -140,6 +106,9 @@ test( 'A folder that holds several cases asks which, as a list walked with the k
 		await page.waitForFunction( () => document.querySelector( '.lexbunker-missing-link' ) && ! document.querySelector( '.lexbunker-missing-link' ).hidden, undefined, { timeout: STEP_MS } );
 		expect( await footLink( page ), 'the foot' ).toBe( '3 papers not here yet' );
 		await picture( page, 'downloads-foot' );
+		// What a screen reader is told once the case is read: how far the case was taken, and what its Document List names that the folder lacks.
+		await ear.hears( 0, /^Only the PDFs that carry I2099000123 are read\. 11 other PDFs were passed over\.$/ );
+		await ear.hears( 0, /^NYSCEF’s Document List names 3 papers that are not in this case’s folder\.$/ );
 	} );
 
 	await test.step( 'the link opens the list of what is not here yet, with how to add it', async () => {
@@ -176,15 +145,17 @@ test( 'A folder that holds several cases asks which, as a list walked with the k
 	} );
 
 	await test.step( 'a paper downloaded into the folder is read when the folder is read again, and leaves the list; another case\'s paper is not read', async () => {
-		copyFileSync( mine.paper( 'nyscef', 6 ), resolve( mine.home, basename( mine.paper( 'nyscef', 6 ) ) ) );
+		copyFileSync( paperOf( site, 'nyscef', 6 ), resolve( mine.home, basename( paperOf( site, 'nyscef', 6 ) ) ) );
 		// Another case's paper came into the folder too: this case is still only its own number's.
-		copyFileSync( mine.paper( 'hearings', 1 ), resolve( mine.home, '5_I2099000222_Acme_Widgets_v_Sam_Sample_EXHIBIT_5.pdf' ) );
+		copyFileSync( paperOf( site, 'hearings', 1 ), resolve( mine.home, '5_I2099000222_Acme_Widgets_v_Sam_Sample_EXHIBIT_5.pdf' ) );
+		const spoken = await ear.spokenSo();
 		await page.click( '.lexbunker-missing-link' );
 		await page.waitForSelector( '.lexbunker-missing[open]', { timeout: STEP_MS } );
 		await page.click( '.lexbunker-missing >> text=Read this folder again' );
 		await page.waitForFunction( () => ! document.querySelector( '.lexbunker-missing' ).open && document.querySelector( '.lexbunker-count' ).textContent === '8 files' && ! document.querySelector( '.lexbunker-reading' ).textContent && document.querySelector( '.lexbunker-missing-link' ).textContent === '2 papers not here yet', undefined, { timeout: STEP_MS } );
 		await quiet();
 		expect( await footLink( page ), 'the foot after the folder is read again' ).toBe( '2 papers not here yet' );
+		await ear.hears( spoken, /^NYSCEF’s Document List names 2 papers that are not in this case’s folder\.$/ );
 		// From the menu too: the case keeps its number.
 		await page.click( '.lexbunker-more' );
 		await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-menu button' ) ].find( ( b ) => b.textContent === 'Read this folder again' ).click() );
@@ -205,9 +176,23 @@ test( 'A folder of one case, with a few other PDFs, is added at once, without a 
 	expect( await footLink( page ), 'the foot of a case with no Document List' ).toBe( '' );
 } );
 
-test( 'The whole folder can be chosen, and is then every PDF under it, as a folder always was', async ( { page, site, roe }, testInfo ) => {
+test( 'A folder with no folder in it asks which case without the line that says it holds no folders', async ( { page, site, roe, copyFolder } ) => {
 	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
-	const mine = downloads( site, testInfo );
+	const name = copyFolder( 'downloads' );
+	rmSync( resolve( site.cases, name, 'Case papers' ), { recursive: true } );
+	await toCases( page );
+	await openFolder( page, name );
+	await addIt( page, DIRECT_PDFS );
+	await asked( page );
+	const shown = await question( page );
+	expect( shown.folders, 'the folders, which are none, are put away' ).toBe( false );
+	expect( await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-dialog .lexbunker-empty' ) ].filter( ( line ) => line.getClientRects().length ).length ), 'lines of the chooser on screen that say a list is empty' ).toBe( 0 );
+	expect( shown.choices, 'the choices, with one paper fewer for the case whose fourth paper was in the folder inside' ).toEqual( [ CHOICES[ 0 ].replace( '6 papers', '5 papers' ), ...CHOICES.slice( 1 ) ] );
+} );
+
+test( 'The whole folder can be chosen, and is then every PDF under it, as a folder always was', async ( { page, roe, copyFolder } ) => {
+	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
+	const mine = { name: copyFolder( 'downloads' ) };
 	await toCases( page );
 	await openFolder( page, mine.name );
 	await addIt( page, DIRECT_PDFS );

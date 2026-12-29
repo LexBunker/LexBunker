@@ -1224,7 +1224,7 @@ body {
 	padding: calc(2 * var(--lexbunker-gap)) var(--lexbunker-gap);
 }
 
-.lexbunker-folders:has(> .lexbunker-empty),
+.lexbunker-folders:not([hidden]):has(> .lexbunker-empty),
 .lexbunker-found:not([hidden]):has(> .lexbunker-empty),
 .lexbunker-reads-box:has(> .lexbunker-empty:not([hidden])) {
 	display: grid;

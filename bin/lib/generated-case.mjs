@@ -1,4 +1,4 @@
-// Five made-up cases, written to a folder the way their papers reach a
+// Six made-up folders, written to a folder the way their papers reach a
 // reader, so the import can be run end to end with no real matter in it: a
 // New York matrimonial case as NYSCEF names and stamps its downloads, with
 // its Document List; a federal bankruptcy as CM/ECF stamps its papers, with
@@ -8,12 +8,14 @@
 // two papers that only look like one; a folder of scans NYSCEF stamped,
 // whose only text is the stamp; and a New York case whose reporter's
 // transcripts sit loose in a subfolder, named by the day, one of them with
-// its text laid down twice. Every name, number and date is invented.
+// its text laid down twice; and a Downloads folder, where the papers of three
+// of the cases lie among PDFs that are no court's. Every name, number and
+// date is invented.
 //
-//   node bin/lib/generated-case.mjs <folder>     writes <folder>/nyscef, <folder>/pacer, <folder>/saved, <folder>/hearings, <folder>/stamped and <folder>/loose
+//   node bin/lib/generated-case.mjs <folder>     writes <folder>/nyscef, <folder>/pacer, <folder>/saved, <folder>/hearings, <folder>/stamped, <folder>/loose and <folder>/downloads
 
-import { mkdirSync, writeFileSync, readFileSync, copyFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, copyFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runsPdf, layoutPdf, textPdf, picture, blankPicture, stampedScanPdf } from './pdf.mjs';
 
@@ -606,6 +608,39 @@ export function writeStampedCase(folder) {
 	return STAMPED.papers.map((paper) => paper.file);
 }
 
+/**
+ * A person's Downloads folder, with what NYSCEF let them download of three
+ * cases and PDFs that are no court's, none of it tidied: five of the New
+ * York case's nine papers at the top, the fourth in a folder inside, the
+ * sixth, seventh and eighth not downloaded, its Document List under the
+ * name a browser gives a second copy; the four papers of the case that was
+ * heard; one paper of the case with loose transcripts; and six PDFs of the
+ * person's own. It is made from the cases already written in `cases`.
+ * Seventeen PDFs lie in the folder and one in the folder inside it.
+ */
+export function writeDownloadsFolder(folder, cases) {
+	const put = (from, to) => {
+		mkdirSync(dirname(join(folder, to)), { recursive: true });
+		copyFileSync(join(cases, from), join(folder, to));
+	};
+	const paper = (matter, number) => `${matter}/${readdirSync(join(cases, matter)).find((name) => name.startsWith(`${number}_`))}`;
+	for (const number of [1, 2, 3, 5, 9]) {
+		put(paper('nyscef', number), paper('nyscef', number).split('/')[1]);
+	}
+	put(paper('nyscef', 4), `Case papers/${paper('nyscef', 4).split('/')[1]}`);
+	put('nyscef/Document List.pdf', 'NYSCEF Document List (1).pdf');
+	for (const number of [1, 2, 3, 4]) {
+		put(paper('hearings', number), paper('hearings', number).split('/')[1]);
+	}
+	put(paper('loose', 1), paper('loose', 1).split('/')[1]);
+	put('nyscef/notes.pdf', 'notes.pdf');
+	put('hearings/Transcript request.pdf', 'Transcript request.pdf');
+	put('hearings/Trial volume 2.pdf', 'Trial volume 2.pdf');
+	for (const at of [1, 2, 3]) {
+		put('nyscef/notes.pdf', `Bank statement ${at}.pdf`);
+	}
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const folder = process.argv[2];
 	if (!folder) {
@@ -618,5 +653,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	writeHearingsCase(join(folder, 'hearings'));
 	writeStampedCase(join(folder, 'stamped'));
 	writeLooseCase(join(folder, 'loose'));
-	console.log(`Wrote ${join(folder, 'nyscef')}, ${join(folder, 'pacer')}, ${join(folder, 'saved')}, ${join(folder, 'hearings')}, ${join(folder, 'stamped')} and ${join(folder, 'loose')}.`);
+	writeDownloadsFolder(join(folder, 'downloads'), folder);
+	console.log(`Wrote ${join(folder, 'nyscef')}, ${join(folder, 'pacer')}, ${join(folder, 'saved')}, ${join(folder, 'hearings')}, ${join(folder, 'stamped')}, ${join(folder, 'loose')} and ${join(folder, 'downloads')}.`);
 }
