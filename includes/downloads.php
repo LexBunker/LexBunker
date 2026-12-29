@@ -352,9 +352,9 @@ function lexbunker_list_candidates( array $paths, string $key ): array {
 
 /**
  * Whether a PDF is NYSCEF's Document List for an index number, by its first
- * page: the list's heading, and the "Index #" under it naming this number.
- * The heading may add what NYSCEF writes after the number, such as a year,
- * so the number need only begin it.
+ * page: the list's heading (lexbunker_is_nyscef_list(), which knows it in
+ * the shapes a first page is read in), and the "Index #" in it naming this
+ * number (lexbunker_list_index_key()).
  *
  * @param string $path The PDF's path.
  * @param string $key  The index number's key (lexbunker_index_key()).
@@ -363,23 +363,25 @@ function lexbunker_list_candidates( array $paths, string $key ): array {
  */
 function lexbunker_is_list_for( string $path, string $key ): bool {
 	$first = lexbunker_pdf_first_page( $path );
-	if ( '' === $first || ! lexbunker_is_nyscef_list( $first ) ) {
-		return false;
-	}
-	$at = lexbunker_list_index_key( $first );
-	return '' !== $at && str_starts_with( $at, $key );
+	return '' !== $first && lexbunker_is_nyscef_list( $first ) && lexbunker_list_index_key( $first ) === $key;
 }
 
 /**
- * The index number the Document List's heading names, as a key
+ * The index number a Document List's heading names, as a key
  * (lexbunker_index_key()); '' when the first page gives none.
+ *
+ * The heading carries it after "Index #", the label whose line
+ * lexbunker_read_nyscef_list() skips. A first page reads that line with the
+ * court's name before the label and "Created on:" after the number, or with
+ * the number on a line of its own under the label. What follows a slash,
+ * such as a year, is not part of the number.
  *
  * @param string $first The words on the list's first page.
  *
  * @return string
  */
 function lexbunker_list_index_key( string $first ): string {
-	return preg_match( '/Index\s*#\s*:?\s*([A-Za-z0-9][A-Za-z0-9\/\-]*)/', $first, $m ) ? lexbunker_index_key( $m[1] ) : '';
+	return 1 === preg_match( '/Index\s*#\s*:?\s*([^\s\/]+)/i', $first, $m ) ? lexbunker_index_key( $m[1] ) : '';
 }
 
 /**
