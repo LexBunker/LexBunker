@@ -13,7 +13,10 @@ the folder again.
 LexBunker never contacts NYSCEF, so what is missing is only what the list
 the person saved from NYSCEF says is: a case with no Document List in its
 folder has no link. The answer comes from GET /missing; the explorer asks
-for it when a case is shown and when a reading of its folder ends.
+for it when a case is shown and when a reading of its folder ends. The
+foot belongs to the case it was filled for: it is emptied when another
+case is opened (open()), and an answer that could not be had changes
+nothing, so it never says that every paper is here when that is not known.
 
 ## Exports
 

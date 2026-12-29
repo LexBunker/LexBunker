@@ -377,7 +377,7 @@ in common, so one folder may keep several.
 
 - `string $folder`: The folder's full path.
 - `string[] $files`: The PDFs the case is made of.
-- `string $only`: The index number the case is limited to; '' for a case of the whole folder.
+- `string $only`: The index number the case is limited to; '' for a case of the whole folder. A case limited to a number is a NYSCEF case of that number, named by it when no download's name gives a caption.
 - Returns `int|WP_Error`: Term id; an error for a folder that is already a case under another path, or already read by a case that would read the same PDFs.
 
 ### lexbunker_case_folders()

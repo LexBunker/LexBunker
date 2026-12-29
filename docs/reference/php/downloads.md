@@ -27,7 +27,11 @@ after it.
 A folder that holds the papers of one case, or of one beside a handful of
 other PDFs, is still one case of everything in it, as it always was; only a
 folder that holds several cases, or one among many other PDFs, is asked
-about (lexbunker_folder_asks()).
+about (lexbunker_folder_asks()). The other PDFs are counted as far down as
+the whole folder is read, which is every folder inside it
+(lexbunker_folder_survey_whole()). A folder that already has a case limited
+to an index number is asked about, and not offered as a case of everything
+in it as well.
 
 ## Constants
 
@@ -107,7 +111,10 @@ the whole folder, or given a folder that is already a case of every PDF
 in it, whether by this path or another way to it, there is no number:
 such a folder is read again as it always was and never asked about. Any
 other folder is looked at (lexbunker_folder_survey()), and asked about
-only when it holds several cases or one among many other PDFs.
+only when it holds several cases or one among many other PDFs, counted as
+deep as the whole folder would be read. A folder that already has a case
+limited to a number is asked about whenever it holds one, since it cannot
+be a case of every PDF as well, and the question does not offer that.
 
 - `string $folder`: The folder's full path.
 - `string $number`: The index number chosen; '' when none was.
@@ -124,6 +131,31 @@ Whether a case of every PDF under a folder is already on the site, kept
 under this path or another way to the same folder.
 
 - `string $folder`: The folder's full path.
+- Returns `bool`
+
+### lexbunker_limited_case_on()
+
+```php
+function lexbunker_limited_case_on( string $folder ): bool
+```
+
+Whether a case limited to an index number is already on the site for a
+folder, kept under this path or another way to the same folder.
+
+- `string $folder`: The folder's full path.
+- Returns `bool`
+
+### lexbunker_case_kept_on()
+
+```php
+function lexbunker_case_kept_on( string $folder, bool $limited ): bool
+```
+
+Whether a case of a kind keeps a folder: one limited to an index number, or
+one of every PDF in it.
+
+- `string $folder`: The folder's full path.
+- `bool $limited`: Whether to look for a case limited to an index number; false for a case of the whole folder.
 - Returns `bool`
 
 ### lexbunker_case_at()
@@ -158,6 +190,24 @@ the case's papers share tells where the defendant ends
 - `int $entries`: The most files and folders to look at.
 - Returns `array{files: int, numbers: list<array{number: string, caption: string, papers: int}>, others: int, cut: bool}`: `files` is every PDF looked at, `numbers` the cases among them, the one with most papers first, `others` the PDFs that carry no NYSCEF name, and `cut` whether the bound stopped the walk before it had seen the whole folder.
 
+### lexbunker_folder_survey_whole()
+
+```php
+function lexbunker_folder_survey_whole( string $folder, array $survey, int $entries = LEXBUNKER_ONLY_ENTRIES ): array
+```
+
+The survey of a folder that holds one case within the bound, weighed by
+every PDF that reading all of it would read. Reading the whole folder goes
+into every folder inside it, however deep, so a folder whose top is tidy
+can still hold hundreds of other PDFs. The case is as the bound found it,
+with the papers choosing it would read; the other PDFs are all the rest,
+at any depth, and the walk says whether it was cut short.
+
+- `string $folder`: The folder's full path.
+- `array $survey`: What lexbunker_folder_survey() found within the bound: one case.
+- `int $entries`: The most files and folders to look at.
+- Returns `array`: The survey, with `files`, `others` and `cut` for the whole folder.
+
 ### lexbunker_folder_asks()
 
 ```php
@@ -176,7 +226,7 @@ about: nothing in it says which case.
 ### lexbunker_which_case()
 
 ```php
-function lexbunker_which_case( string $folder, array $survey ): WP_Error
+function lexbunker_which_case( string $folder, array $survey, bool $whole = true ): WP_Error
 ```
 
 The question a folder answers with when it must be said which case to
@@ -186,6 +236,7 @@ there are.
 
 - `string $folder`: The folder's full path.
 - `array $survey`: What lexbunker_folder_survey() found.
+- `bool $whole`: Whether the whole folder is offered as a case too; not while a case limited to an index number keeps the folder.
 - Returns `WP_Error`
 
 ### lexbunker_only_files()

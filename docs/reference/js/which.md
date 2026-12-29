@@ -11,6 +11,8 @@ it, and the whole folder as one case is the last.
 
 The choices are a list walked as the chooser's folders are: one stop for
 Tab, then the arrow keys, Home, End and a letter; Enter or Space chooses.
+The whole folder is a choice only where it can be made the case: not while a
+case limited to an index number already keeps the folder (`whole` is false).
 The chooser places the list, and the explorer sets its heading and the line
 under it from whichAbout(), so the dialog's description is the question.
 
@@ -33,7 +35,7 @@ whichAbout( choose )
 What the question says over the choices: what the folder holds, and what
 choosing does.
 
-- `{Object} choose`: What the import route answered: `folder`, `cases` (each with `number`, `caption` and `papers`), `others`, `cut` and `entries`.
+- `{Object} choose`: What the import route answered: `folder`, `cases` (each with `number`, `caption` and `papers`), `others`, `cut`, `entries` and `whole`.
 - Returns `{string}`: The sentences.
 
 ### whichCase

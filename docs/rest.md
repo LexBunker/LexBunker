@@ -68,8 +68,10 @@ folder that is already a case under another path is refused (409).
 A folder that holds the papers of several cases, or of one among many
 other PDFs, makes no case: it answers `choose`, the question the screen
 asks (the folder, each case's index number, caption and papers, how many
-other PDFs there are and whether the folder was more than is looked at),
-and is asked again with the `number` chosen, or with `whole`.
+other PDFs there are, whether the folder was more than is looked at, and
+whether the whole folder may be chosen as the case, which it may not while
+a case limited to an index number keeps the folder), and is asked again
+with the `number` chosen, or with `whole`.
 
 Permission: `lexbunker_can_import()`. Who may add a case or have a folder read: an administrator, since it names a folder on the server's own disk.
 
