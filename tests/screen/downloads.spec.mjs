@@ -76,6 +76,12 @@ const fromMenu = async ( page, words ) => {
 	await page.click( '.lexbunker-more' );
 	await page.evaluate( ( text ) => [ ...document.querySelectorAll( '.lexbunker-menu button' ) ].find( ( b ) => b.textContent === text ).click(), words );
 };
+/** Puts the three papers the list names that the folder lacks into the folder, as they come from NYSCEF. */
+const downloadTheRest = ( site, home ) => {
+	for ( const number of [ 6, 7, 8 ] ) {
+		copyFileSync( paperOf( site, 'nyscef', number ), resolve( home, basename( paperOf( site, 'nyscef', number ) ) ) );
+	}
+};
 test( 'A folder that holds several cases asks which, as a list walked with the keys; the case chosen is its own PDFs and its Document List, and the foot counts what the list names that the folder lacks', async ( { page, site, roe, quiet, copyFolder } ) => {
 	const mine = { name: copyFolder( 'downloads' ) };
 	mine.home = resolve( site.cases, mine.name );
@@ -371,4 +377,25 @@ test( 'A question for what is not here yet that cannot be answered leaves the fo
 	expect( await footLink( page ), 'the foot, which could not be asked' ).toBe( '3 papers not here yet' );
 	expect( ( await ear.spoken( from ) ).filter( ( line ) => /Every paper/.test( line ) ), 'lines that say every paper is here' ).toEqual( [] );
 	expect( await ear.alerts( from ), 'failures said aloud' ).toEqual( [] );
+} );
+
+test( 'When every paper the list names has come into the folder, the link goes, the keyboard goes from it to the list, and it is said that every paper is here', async ( { page, site, roe, quiet, copyFolder } ) => {
+	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
+	const mine = { name: copyFolder( 'downloads' ) };
+	mine.home = resolve( site.cases, mine.name );
+	const ear = await listenTo( page );
+	await addRoe( page, quiet, mine.name );
+	downloadTheRest( site, mine.home );
+	// The keyboard is on the link, which opens the dialog, whose button reads the folder again.
+	await page.focus( '.lexbunker-missing-link' );
+	await page.keyboard.press( 'Enter' );
+	await page.waitForSelector( '.lexbunker-missing[open]', { timeout: STEP_MS } );
+	const from = await ear.spokenSo();
+	await page.click( '.lexbunker-missing >> text=Read this folder again' );
+	await ear.hearsInPage( from, /^Every paper NYSCEF’s Document List names is in the folder\.$/, SOON_MS * 4 );
+	await page.waitForFunction( () => document.querySelector( '.lexbunker-count' ).textContent === '10 files' && ! document.querySelector( '.lexbunker-reading' ).textContent, undefined, { timeout: STEP_MS } );
+	await quiet();
+	expect( await footLink( page ), 'the foot once every paper is here' ).toBe( '' );
+	expect( await page.evaluate( () => document.activeElement.id ), 'the keyboard, which was on the link' ).toBe( 'lexbunker-papers' );
+	expect( ( await ear.spoken( from ) ).filter( ( line ) => /Every paper/.test( line ) ), 'the line said once' ).toHaveLength( 1 );
 } );

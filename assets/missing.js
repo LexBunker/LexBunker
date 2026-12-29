@@ -101,8 +101,8 @@ const set = ( answer, say = false ) => {
 	const before = held;
 	if ( ! papers.length ) {
 		clear();
-		// Nothing is lacking, which is said only after a reading, of a list that was read and had named papers the folder lacked a moment ago.
-		if ( say && answer.listed && before ) {
+		// Nothing is lacking, which is said only of a list that was read and had named papers the folder lacked a moment ago.
+		if ( answer.listed && before ) {
 			speak( ALL_HERE );
 		}
 		return;
