@@ -8,7 +8,7 @@ Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-A court case's papers in one place: browse the files, search every page, and let an agent read them over MCP.
+A court case's papers in one place: browse the files, search every page, scans included, and let an agent read them over MCP.
 
 == Description ==
 

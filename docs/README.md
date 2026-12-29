@@ -2,7 +2,7 @@ _Generated from the code by `node bin/docs.mjs`. To change this page, change the
 
 # LexBunker
 
-A court case's papers in one place: browse the files, search every page, and let an agent read them over MCP.
+A court case's papers in one place: browse the files, search every page, scans included, and let an agent read them over MCP.
 
 The whole plugin does two things. It keeps a record of the PDFs in a case
 folder (includes/record.php, read.php, kind.php, nyscef.php, pacer.php, list.php,

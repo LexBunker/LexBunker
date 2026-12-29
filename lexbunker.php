@@ -4,7 +4,7 @@
  * Plugin URI:        https://lexbunker.org/
  * Author:            LexBunker
  * Author URI:        https://lexbunker.org/
- * Description:       A court case's papers in one place: browse the files, search every page, and let an agent read them over MCP.
+ * Description:       A court case's papers in one place: browse the files, search every page, scans included, and let an agent read them over MCP.
  * Version:           0.7.0
  * Requires at least: 7.2
  * Requires PHP:      8.4

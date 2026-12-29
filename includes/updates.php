@@ -180,7 +180,7 @@ function lexbunker_describe_update( $result, $action, $args ) {
 		'homepage'      => 'https://lexbunker.org/',
 		'download_link' => $release['package'],
 		'sections'      => array(
-			'description' => esc_html__( 'A court case\'s papers in one place: browse the files, search every page, and let an agent read them over MCP.', 'lexbunker' ),
+			'description' => esc_html__( 'A court case\'s papers in one place: browse the files, search every page, scans included, and let an agent read them over MCP.', 'lexbunker' ),
 			'changelog'   => wpautop( esc_html( $release['notes'] ) ),
 		),
 	);
