@@ -157,8 +157,8 @@ const showProgress = ( what, at = 0, of = 0 ) => {
 	speakProgress( text );
 	showTip();
 };
-/** A case as the picker and the page's heading name it: its name, with its number when it has one. */
-const caseLabel = ( c ) => ( c.number ? `${ c.name } (${ c.number })` : c.name );
+/** A case as the picker and the page's heading name it: its name, with its number when it has one and the name is not the number. */
+const caseLabel = ( c ) => ( c.number && c.number !== c.name ? `${ c.name } (${ c.number })` : c.name );
 // The open case's name, as the page's heading for a screen reader.
 const caseName = el( 'h1', { className: 'lexbunker-hidden' } );
 const showCase = () => {
