@@ -32,7 +32,7 @@ $dl_put = static function ( string $from, string $home, string $to ): void {
  * Roe v. Roe's papers 1, 2, 3, 5 and 9 at the top, 4 in a folder inside it, and 6 two folders down;
  * her Document List as "NYSCEF Document List (1).pdf"; Acme's four papers and its list, a PDF named
  * "print.pdf"; one paper of Lee's, and one of a second action with Roe's caption; and six PDFs that are no
- * court's. Twenty PDFs lie within what is looked at, and 6 lies beyond it.
+ * court's. Twenty PDFs lie within what is looked at, and paper 6 beyond it.
  */
 $dl_make = static function ( string $name ) use ( $dl_base, $dl_of, $dl_put ): string {
 	$home = "{$dl_base}/{$name}";
@@ -190,7 +190,7 @@ $check(
 			if ( $expect !== $held ) {
 				return 'The case holds ' . wp_json_encode( $held ) . ' where ' . wp_json_encode( $expect ) . ' were expected.';
 			}
-			if ( 'Jane Q Roe v. John Q Public' !== $listed['name'] || $dl_roe !== $listed['only'] || 12 !== $listed['passed'] || 7 !== $listed['total'] || 7 !== $listed['left'] ) {
+			if ( 'Jane Q Roe v. John Q Public' !== $listed['name'] || $dl_roe !== $listed['only'] || 13 !== $listed['passed'] || 7 !== $listed['total'] || 7 !== $listed['left'] ) {
 				return 'Listed, the case is ' . wp_json_encode( $listed ) . '.';
 			}
 			$term = array(
@@ -200,7 +200,7 @@ $check(
 				'number' => get_term_meta( $case, 'number', true ),
 				'passed' => get_term_meta( $case, 'passed', true ),
 			);
-			if ( array( $dl_roe, $home, 'nyscef', $dl_roe, '12' ) !== array_values( $term ) ) {
+			if ( array( $dl_roe, $home, 'nyscef', $dl_roe, '13' ) !== array_values( $term ) ) {
 				return 'The case keeps ' . wp_json_encode( $term ) . '.';
 			}
 			$read = lexbunker_read_folder( $case );
@@ -219,7 +219,7 @@ $check(
 			}
 			// The folder as it was listed is what is read again: nothing is new, nothing is gone.
 			$again = lexbunker_list_folder( $home, $dl_roe );
-			if ( is_wp_error( $again ) || $again['case'] !== $case || 0 !== $again['left'] || 12 !== $again['passed'] ) {
+			if ( is_wp_error( $again ) || $again['case'] !== $case || 0 !== $again['left'] || 13 !== $again['passed'] ) {
 				return 'Listed again, the case was answered ' . wp_json_encode( is_wp_error( $again ) ? $again->get_error_message() : $again ) . '.';
 			}
 			foreach ( lexbunker_paper_ids( $case ) as $id ) {
@@ -374,13 +374,13 @@ $check(
 		$all = $sees( lexbunker_walk_pdfs( $home ) );
 		$one = $sees( lexbunker_walk_pdfs( $home, LEXBUNKER_ONLY_DEPTH ) );
 		$top = $sees( lexbunker_walk_pdfs( $home, 0 ) );
-		if ( ! in_array( $four, $all, true ) || ! in_array( $six, $all, true ) || 22 !== count( $all ) ) {
+		if ( ! in_array( $four, $all, true ) || ! in_array( $six, $all, true ) || 21 !== count( $all ) ) {
 			return 'Walked to the bottom, the folder gives ' . count( $all ) . ' PDFs: ' . wp_json_encode( $all );
 		}
-		if ( ! in_array( $four, $one, true ) || in_array( $six, $one, true ) || 21 !== count( $one ) ) {
+		if ( ! in_array( $four, $one, true ) || in_array( $six, $one, true ) || 20 !== count( $one ) ) {
 			return 'Walked one folder down, the folder gives ' . count( $one ) . ' PDFs, with 4 in it and 6 not: ' . wp_json_encode( array( in_array( $four, $one, true ), in_array( $six, $one, true ) ) );
 		}
-		if ( in_array( $four, $top, true ) || in_array( $six, $top, true ) || 20 !== count( $top ) ) {
+		if ( in_array( $four, $top, true ) || in_array( $six, $top, true ) || 19 !== count( $top ) ) {
 			return 'Walked in the folder alone, it gives ' . count( $top ) . ' PDFs, and not the ones inside the folders.';
 		}
 		$cut = lexbunker_walk_pdfs( $home, -1, 5 );
@@ -654,7 +654,7 @@ $check(
 			}
 			$missing = $ask( 'GET', 'missing', array( 'case' => $one['case'] ) );
 			$said    = $missing->get_data();
-			if ( 200 !== $missing->get_status() || array( 6, 7, 8 ) !== array_column( $said['papers'] ?? array(), 'number' ) || $home !== $said['folder'] || $dl_roe !== $said['only'] || 12 !== $said['passed'] || ! $said['listed'] ) {
+			if ( 200 !== $missing->get_status() || array( 6, 7, 8 ) !== array_column( $said['papers'] ?? array(), 'number' ) || $home !== $said['folder'] || $dl_roe !== $said['only'] || 13 !== $said['passed'] || ! $said['listed'] ) {
 				return 'The route for what is not here yet answered ' . $missing->get_status() . ' ' . wp_json_encode( $said ) . '.';
 			}
 			$whole = $ask(
@@ -704,24 +704,25 @@ $check(
 				}
 			}
 			$ran = $wp( "import {$home} --number={$dl_roe}" );
-			if ( 0 !== $ran->return_code || ! str_contains( $ran->stdout, 'Success: Jane Q Roe v. John Q Public (I2099000123): 7 added' ) || ! str_contains( $ran->stdout, '12 other PDFs were passed over' ) || ! str_contains( $ran->stdout, 'directly inside it' ) || ! str_contains( $ran->stdout, 'Not here yet: the Document List names 3 papers that are not in the folder: 6, 7, 8. Download them from NYSCEF into ' . $home ) ) {
+			if ( 0 !== $ran->return_code || ! str_contains( $ran->stdout, 'Success: Jane Q Roe v. John Q Public (I2099000123): 7 added' ) || ! str_contains( $ran->stdout, '13 other PDFs were passed over' ) || ! str_contains( $ran->stdout, 'directly inside it' ) || ! str_contains( $ran->stdout, 'Not here yet: the Document List names 3 papers that are not in the folder: 6, 7, 8. Download them from NYSCEF into ' . $home ) ) {
 				return '`wp lexbunker import --number` ended with ' . $ran->return_code . ' and printed: ' . substr( $ran->stdout . $ran->stderr, 0, 500 );
 			}
-			$case   = lexbunker_find_case( $dl_roe );
-			$made[] = $case['id'] ?? 0;
+			// The case is named by its id: the site may hold other cases with this number.
+			$case   = lexbunker_case_at( $home, $dl_roe );
+			$made[] = $case;
 			$both   = $wp( "import {$home} --number={$dl_roe} --all" );
 			$typed  = $wp( "import {$home} --number=banana" );
 			if ( 0 === $both->return_code || ! str_contains( $both->stderr, 'not both' ) || 0 === $typed->return_code || ! str_contains( $typed->stderr, 'is not an index number' ) ) {
 				return 'A number and --all together, or a number that is not one, was answered ' . wp_json_encode( array( $both->stderr, $typed->stderr ) ) . '.';
 			}
-			$missing = $rows( "missing {$dl_roe} --format=json" );
+			$missing = $rows( "missing {$case} --format=json" );
 			if ( ! is_array( $missing ) || array( 6, 7, 8 ) !== array_column( $missing, 'number' ) || 'NOTICE OF MOTION' !== $missing[0]['title'] || '2024-06-03' !== $missing[0]['received'] ) {
 				return is_array( $missing ) ? '`wp lexbunker missing` listed ' . wp_json_encode( $missing ) . '.' : $missing;
 			}
 			// A case whose folder holds no Document List cannot say what is missing, and says so.
-			$lee = $wp( "import {$home} --number={$dl_lee}" );
-			$no  = $wp( "missing {$dl_lee}" );
-			$made[] = lexbunker_find_case( $dl_lee )['id'] ?? 0;
+			$lee    = $wp( "import {$home} --number={$dl_lee}" );
+			$made[] = lexbunker_case_at( $home, $dl_lee );
+			$no     = $wp( "missing {$made[1]}" );
 			if ( 0 !== $lee->return_code || 0 === $no->return_code || ! str_contains( $no->stderr, 'holds no Document List from NYSCEF' ) ) {
 				return '`wp lexbunker missing` of a case with no list ended with ' . $no->return_code . ' and said ' . substr( $no->stderr, 0, 300 ) . '.';
 			}
@@ -731,6 +732,146 @@ $check(
 				return '`wp lexbunker import --all` of a folder that has cases for numbers ended with ' . $all->return_code . ' and said ' . substr( $all->stderr, 0, 300 ) . '.';
 			}
 			return true;
+		} finally {
+			$dl_forget( $made );
+		}
+	}
+);
+
+$check(
+	'downloads-list-heading',
+	'Reading a case',
+	'A Document List is told for an index number by the heading the reader of the list knows, whether the first page lays it on one line or on lines apart, with the number on the label\'s line or under it, or followed by a year; a list of another number, a list that names none, and a paper that only mentions the list and the number are not taken for it',
+	static function () use ( $dl_roe, $dl_acme ) {
+		$key     = lexbunker_index_key( $dl_roe );
+		$for     = static fn ( string $first ): bool => lexbunker_is_nyscef_list( $first ) && lexbunker_list_index_key( $first ) === $key;
+		$columns = "       NYSCEF                                      Document List\n       Example County Supreme Court      Index # I2099000123       Created on:07/01/2031 10:00 AM\n\nCase Caption:   Jane Q Roe v. John Q Public\nJudge Name:     Pat Example\nDoc#     Document Type/Information        Status      Date Received      Filed By\n1        SUMMONS       Processed   01/06/2031      Roe, J.";
+		$apart   = "NYSCEF\nExample County Supreme Court\nCase Caption:\nJudge Name:\nDocument List\nIndex # I2099000123\nCreated on:07/01/2031 10:00 AM\nJane Q Roe v. John Q Public\nPat Example\nDoc#\nDocument Type/Information\nStatus\nDate Received\nFiled By\n1\nSUMMONS";
+		$shapes  = array(
+			'one line'             => $columns,
+			'lines apart'          => $apart,
+			'the number under it'  => str_replace( "Index # I2099000123\n", "Index #\nI2099000123\n", $apart ),
+			'a year after it'      => str_replace( 'I2099000123       Created', 'I2099000123/2024       Created', $columns ),
+			'small letters'        => str_replace( 'I2099000123', 'i2099-000123', $columns ),
+			'a colon after Index #' => str_replace( 'Index #', 'Index #:', $columns ),
+		);
+		$wrong = array_keys( array_filter( $shapes, static fn ( string $first ): bool => ! $for( $first ) ) );
+		if ( $wrong ) {
+			return 'The list was not told for its number where the heading was laid: ' . implode( '; ', $wrong ) . '.';
+		}
+		$not = array(
+			'a list of another number'    => str_replace( 'I2099000123', $dl_acme, $columns ),
+			'a longer number'             => str_replace( 'I2099000123', $dl_roe . '4', $columns ),
+			'a heading with no number'    => str_replace( 'Index # I2099000123       Created', 'Index #       Created', $columns ),
+			'a paper that mentions both'  => "AFFIRMATION\n\nThe NYSCEF\nDocument List\nshows that no opposition was filed in Index # I2099000123, as Doc# 14 confirms.\n\nCounsel affirms the following.",
+		);
+		$taken = array_keys( array_filter( $not, $for ) );
+		return $taken ? 'These were taken for the list: ' . implode( '; ', $taken ) . '.' : true;
+	}
+);
+
+$check(
+	'downloads-ambiguous',
+	'Reading a case',
+	'Words that name more than one case mean none of them: a caption that two index numbers of one folder share, or a case number read from a folder of downloads and from a folder of its own, is refused in plain words that list the cases with the id to say instead; the id, the slug, and a name or number only one case has still find their case',
+	static function () use ( $dl_make, $dl_put, $dl_base, $dl_roe, $dl_own, $wp, $dl_forget ) {
+		$home = $dl_make( 'ambiguous' );
+		$made = array();
+		try {
+			$roe = lexbunker_list_folder( $home, $dl_roe );
+			$own = lexbunker_list_folder( $home, $dl_own );
+			if ( is_wp_error( $roe ) || is_wp_error( $own ) ) {
+				return is_wp_error( $roe ) ? $roe->get_error_message() : $own->get_error_message();
+			}
+			$made = array( $roe['case'], $own['case'] );
+			$name = 'Jane Q Roe v. John Q Public';
+			if ( lexbunker_find_case( $name ) || lexbunker_find_case( strtolower( $name ) ) ) {
+				return 'A caption that two cases carry found one of them.';
+			}
+			$said = lexbunker_tool_case( array( 'case' => $name ) );
+			if ( ! is_wp_error( $said ) || 'lexbunker_case_ambiguous' !== $said->get_error_code() ) {
+				return 'A caption that two cases carry was answered ' . wp_json_encode( is_wp_error( $said ) ? $said->get_error_code() : $said['id'] ) . '.';
+			}
+			$words = $said->get_error_message();
+			foreach ( array( "More than one case answers to \"{$name}\"", 'Say which, by its id', "id {$roe['case']}, case number {$dl_roe}, in {$home}", "id {$own['case']}, case number {$dl_own}, in {$home}" ) as $part ) {
+				if ( ! str_contains( $words, $part ) ) {
+					return "The refusal does not say \"{$part}\": {$words}";
+				}
+			}
+			foreach ( array( $roe, $own ) as $listed ) {
+				$slug = get_term( $listed['case'], LEXBUNKER_CASE )->slug;
+				if ( ( lexbunker_find_case( (string) $listed['case'] )['id'] ?? 0 ) !== $listed['case'] || ( lexbunker_find_case( $slug )['id'] ?? 0 ) !== $listed['case'] ) {
+					return "The case {$listed['case']} was not found by its id and its slug.";
+				}
+			}
+			if ( ( lexbunker_find_case( strtolower( $dl_own ) )['id'] ?? 0 ) !== $own['case'] ) {
+				return 'A case number only one case has did not find it.';
+			}
+			// The same case number read from a folder of its own: two cases, or more, carry it.
+			$copy = "{$dl_base}/ambiguous-whole";
+			foreach ( glob( '/cases/nyscef/*.pdf' ) as $path ) {
+				$dl_put( $path, $copy, basename( $path ) );
+			}
+			$whole = lexbunker_import_folder( $copy );
+			if ( is_wp_error( $whole ) ) {
+				return $whole->get_error_message();
+			}
+			$made[] = $whole['case'];
+			$by     = lexbunker_tool_case( array( 'case' => $dl_roe ) );
+			if ( lexbunker_find_case( $dl_roe ) || ! is_wp_error( $by ) || 'lexbunker_case_ambiguous' !== $by->get_error_code() || ! str_contains( $by->get_error_message(), "in {$copy}" ) || ! str_contains( $by->get_error_message(), "in {$home}" ) ) {
+				return 'A case number that more than one case carries was answered ' . wp_json_encode( is_wp_error( $by ) ? $by->get_error_message() : $by['id'] ) . '.';
+			}
+			// The command line says it in the same words and does nothing.
+			$ran = $wp( "status {$dl_roe}" );
+			if ( 0 === $ran->return_code || ! str_contains( $ran->stderr, 'More than one case answers to' ) || ! str_contains( $ran->stderr, "id {$whole['case']}, case number {$dl_roe}, in {$copy}" ) ) {
+				return '`wp lexbunker status` of a case number that more than one case carries ended with ' . $ran->return_code . ' and said ' . substr( $ran->stderr, 0, 300 ) . '.';
+			}
+			return true;
+		} finally {
+			$dl_forget( $made );
+		}
+	}
+);
+
+$check(
+	'downloads-export',
+	'Reading a case',
+	'Two cases of one folder write their mail to folders of their own, each under its index number in `Correspondence`, and a case of a whole folder keeps writing where it always did',
+	static function () use ( $dl_make, $dl_put, $dl_base, $dl_roe, $dl_own, $dl_forget ) {
+		$home = $dl_make( 'export' );
+		$made = array();
+		try {
+			$roe = lexbunker_list_folder( $home, $dl_roe );
+			$own = lexbunker_list_folder( $home, $dl_own );
+			if ( is_wp_error( $roe ) || is_wp_error( $own ) ) {
+				return is_wp_error( $roe ) ? $roe->get_error_message() : $own->get_error_message();
+			}
+			$made = array( $roe['case'], $own['case'] );
+			$in   = "{$home}/" . LEXBUNKER_EXPORT_FOLDER;
+			$said = array(
+				'one'     => lexbunker_export_folder( $roe['case'], array() ),
+				'another' => lexbunker_export_folder( $own['case'], array() ),
+				'who'     => lexbunker_export_folder( $roe['case'], array( 'counsel@example.com', '@example.org' ) ),
+			);
+			$want = array(
+				'one'     => "{$in}/{$dl_roe}/" . LEXBUNKER_EXPORT_ALL,
+				'another' => "{$in}/{$dl_own}/" . LEXBUNKER_EXPORT_ALL,
+				'who'     => "{$in}/{$dl_roe}/counsel@example.com + example.org",
+			);
+			if ( $want !== $said ) {
+				return 'Mail is written to ' . wp_json_encode( $said ) . ' where ' . wp_json_encode( $want ) . ' were expected.';
+			}
+			$copy = "{$dl_base}/export-whole";
+			foreach ( glob( '/cases/nyscef/*.pdf' ) as $path ) {
+				$dl_put( $path, $copy, basename( $path ) );
+			}
+			$whole = lexbunker_import_folder( $copy );
+			if ( is_wp_error( $whole ) ) {
+				return $whole->get_error_message();
+			}
+			$made[] = $whole['case'];
+			$was    = lexbunker_export_folder( $whole['case'], array() );
+			return "{$copy}/" . LEXBUNKER_EXPORT_FOLDER . '/' . LEXBUNKER_EXPORT_ALL === $was ? true : "A case of a whole folder writes its mail to {$was}.";
 		} finally {
 			$dl_forget( $made );
 		}
