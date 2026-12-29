@@ -5,6 +5,9 @@
 - The Trial set groups statements of net worth by the party each is for when the court's Document List says so (a filer written as counsel for a side, a party appearing for themselves, or a note naming one side), and by the filer only when it does not, which each paper's `party_from` says.
 - The Trial set tool and `wp lexbunker trial` list each trial exhibit list with the exhibits it names and the page of each, the newest of a party's lists told from the older, and the paper each exhibit is tied to when the line names a document number or a person said which.
 - An exhibit line that gives the day of one order is only suggested that order, a line that mentions an exhibit and cannot be read is counted with its page, and nothing says an exhibit named on a list was received.
+- The first visit, before any case, has "Help…" and "Text and colours…" under its one button, opening the same dialogs as the More menu.
+- The first visit's screen is the page's main landmark, and the skip link is put away while there is no list to skip to.
+- The accessibility page marks Identify Purpose (1.3.6) Met, with how the landmarks, names and fields were checked.
 
 ## 0.6.1
 

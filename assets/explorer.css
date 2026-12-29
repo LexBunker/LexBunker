@@ -494,6 +494,13 @@ body {
 	text-align: center;
 }
 
+.lexbunker-first-links {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: var(--lexbunker-gap);
+}
+
 .lexbunker-first h1 {
 	font-size: var(--lexbunker-display);
 	font-weight: 600;

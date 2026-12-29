@@ -261,11 +261,15 @@ const moreMenu = menuButton( moreButton, menu, () => startItem?.refresh() );
 
 // A first visit: one line and one button where the list will be.
 const firstButton = el( 'button', { className: 'lexbunker-button is-primary is-large', type: 'button', textContent: 'Choose a folder…' } );
-const first = el( 'div', { className: 'lexbunker-first', hidden: true }, [
+// Before a case there is no bar, so the screen's two shared dialogs are reached from a quiet line under the button.
+const firstText = el( 'button', { className: 'lexbunker-link', type: 'button', textContent: 'Text and colours…' } );
+const firstHelp = el( 'button', { className: 'lexbunker-link', type: 'button', textContent: 'Help…' } );
+const first = el( 'main', { className: 'lexbunker-first', hidden: true }, [
 	logoMark( true ),
 	el( 'h1', { textContent: 'Start with the folder your case’s PDFs are in' } ),
 	el( 'p', { textContent: 'The papers you downloaded from NYSCEF, New York’s e-filing site, or PACER, the federal courts’ site. They are read where they are and never copied.' } ),
 	api.canImport ? firstButton : el( 'p', { textContent: 'Ask an administrator of this site to add a case.' } ),
+	el( 'div', { className: 'lexbunker-first-links', role: 'group', ariaLabel: 'Help and display' }, [ firstHelp, firstText ] ),
 ] );
 
 /* ---- The folder chooser ---- */
@@ -663,6 +667,7 @@ const draw = () => {
 	first.hidden = ! none;
 	bar.hidden = none;
 	panes.hidden = none;
+	skip.hidden = none;
 	state.chosen = -1;
 	list.removeAttribute( 'aria-activedescendant' );
 	rows.keep( -1 );
@@ -1275,6 +1280,8 @@ firstButton.addEventListener( 'click', showChooser );
 connectItem.addEventListener( 'click', showConnect );
 helpItem.addEventListener( 'click', showHelp );
 textItem.addEventListener( 'click', showText );
+firstHelp.addEventListener( 'click', showHelp );
+firstText.addEventListener( 'click', showText );
 
 // The messages added, and the PDFs that came with them, take their places in the list of the case they were added to.
 mailButton.addEventListener( 'click', () => {
