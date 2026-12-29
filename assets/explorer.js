@@ -1202,9 +1202,20 @@ const loadCases = async ( want ) => {
 	keepMailCurrent();
 };
 
+/** What is said of a case just added, held until its caller has closed the chooser: said into a dialog about to close, it would be lost. */
+let addedSay = '';
+/** Says what addFolder() held, once the chooser is closed and the keyboard is on the case. */
+const sayAdded = () => {
+	if ( addedSay ) {
+		speak( addedSay );
+		addedSay = '';
+	}
+};
+
 /**
  * Lists a folder as a case and shows it at once, every paper by its file's name; the papers are then read behind the list.
  * A folder that holds the papers of more than one case is not made a case: the chooser asks which (assets/which.js), and the answer is asked for again with the choice.
+ * What is to be said of a case just made is held for sayAdded(), which the caller runs after it has closed the chooser.
  *
  * @param {string} folder The folder's full path.
  * @param {Node}   note   Where a failure is written.
@@ -1214,6 +1225,7 @@ const loadCases = async ( want ) => {
 const addFolder = async ( folder, note, pick = {} ) => {
 	note.textContent = 'Reading the folder…';
 	speakProgress( note.textContent );
+	addedSay = '';
 	try {
 		const listed = await call( '/import', { method: 'POST', body: JSON.stringify( { folder, ...pick } ) } );
 		if ( listed.choose ) {
@@ -1233,7 +1245,7 @@ const addFolder = async ( folder, note, pick = {} ) => {
 		keep( LAST_CASE_KEY, listed.case );
 		await loadCases( listed.case );
 		if ( ! known && listed.only ) {
-			speak( `Only the PDFs that carry ${ listed.only } are read.${ listed.passed ? ` ${ plural( listed.passed, 'other PDF was', 'other PDFs were' ) } passed over.` : '' }` );
+			addedSay = `Only the PDFs that carry ${ listed.only } are read.${ listed.passed ? ` ${ plural( listed.passed, 'other PDF was', 'other PDFs were' ) } passed over.` : '' }`;
 		}
 		return true;
 	} catch ( error ) {
@@ -1455,6 +1467,7 @@ chooser.querySelector( 'form' ).addEventListener( 'submit', async ( event ) => {
 		chooser.close();
 		// On the new case's papers, not back on the menu.
 		list.focus( { preventScroll: true } );
+		sayAdded();
 	} else if ( ! done ) {
 		chooserGo.focus( { preventScroll: true } );
 	}
@@ -1473,6 +1486,7 @@ const addChosen = async ( pick ) => {
 	if ( true === done ) {
 		chooser.close();
 		list.focus( { preventScroll: true } );
+		sayAdded();
 	}
 };
 

@@ -103,10 +103,12 @@ export const onText = ( text ) => document.activeElement.textContent === text;
 
 /**
  * Writes down everything said aloud on a page from here on: each line added
- * to a place a screen reader listens to.
+ * to a place a screen reader listens to, and whether that place is inside a
+ * dialog. A dialog's own place is heard only while the dialog is open: a line
+ * said into one that is about to close is not heard.
  *
  * @param {import('@playwright/test').Page} page The page, already showing the screen.
- * @return {Promise<Object>} `spokenSo()`, how many lines have been said; `spoken( from )`, what has been said since, not as a failure; `hears( from, pattern )`, which waits for a line since that matches.
+ * @return {Promise<Object>} `spokenSo()`, how many lines have been said; `spoken( from )`, what has been said since, not as a failure; `hears( from, pattern )`, which waits for a line since that matches; `hearsInPage( from, pattern )`, which waits for one said where the page is heard, outside every dialog.
  */
 export async function listenTo( page ) {
 	await page.evaluate( () => {
@@ -116,7 +118,7 @@ export async function listenTo( page ) {
 				for ( const node of change.addedNodes ) {
 					const region = ( node.nodeType === 1 ? node : node.parentElement )?.closest( '[role="log"], [role="alert"], [role="status"], [aria-live]' );
 					if ( region && node.textContent ) {
-						window.spoken.push( { urgent: region.matches( '[role="alert"], [aria-live="assertive"]' ), text: node.textContent } );
+						window.spoken.push( { urgent: region.matches( '[role="alert"], [aria-live="assertive"]' ), inDialog: !! region.closest( 'dialog' ), text: node.textContent } );
 					}
 				}
 			}
@@ -126,6 +128,7 @@ export async function listenTo( page ) {
 		spokenSo: () => page.evaluate( () => window.spoken.length ),
 		spoken: ( from = 0 ) => page.evaluate( ( at ) => window.spoken.slice( at ).filter( ( one ) => ! one.urgent ).map( ( one ) => one.text ), from ),
 		hears: ( from, pattern, timeout = 60 * 1000 ) => page.waitForFunction( ( [ at, source ] ) => window.spoken.slice( at ).some( ( one ) => new RegExp( source ).test( one.text ) ), [ from, pattern.source ], { timeout } ),
+		hearsInPage: ( from, pattern, timeout = 60 * 1000 ) => page.waitForFunction( ( [ at, source ] ) => window.spoken.slice( at ).some( ( one ) => ! one.inDialog && new RegExp( source ).test( one.text ) ), [ from, pattern.source ], { timeout } ),
 	};
 }
 

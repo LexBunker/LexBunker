@@ -118,7 +118,8 @@ test( 'A folder that holds several cases asks which, as a list walked with the k
 		expect( await footLink( page ), 'the foot' ).toBe( '3 papers not here yet' );
 		await picture( page, 'downloads-foot' );
 		// What a screen reader is told once the case is read: how far the case was taken, and what its Document List names that the folder lacks.
-		await ear.hears( 0, /^Only the PDFs that carry I2099000123 are read\. 11 other PDFs were passed over\.$/ );
+		// Said where the page is heard once the chooser has closed: a line said into the chooser's own place, as it closes, is not heard.
+		await ear.hearsInPage( 0, /^Only the PDFs that carry I2099000123 are read\. 11 other PDFs were passed over\.$/ );
 		await ear.hears( 0, /^NYSCEF’s Document List names 3 papers that are not in this case’s folder\.$/ );
 	} );
 
