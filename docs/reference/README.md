@@ -47,6 +47,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`LEXBUNKER_ATTACHED_LISTED`](php/mail.md#lexbunker_attached_listed) | includes/mail.php | An attached file that is only named, being something other than a PDF. |
 | [`LEXBUNKER_BREW_PHP`](php/login-item.md#lexbunker_brew_php) | includes/login-item.php | Where Homebrew links the PHP it installs, outside the Cellar; `%s` is a version, as in `php@8.4`. |
 | [`lexbunker_byte_range()`](php/explorer.md#lexbunker_byte_range) | includes/explorer.php | The run of bytes a Range header asks for in a file of a given size. |
+| [`lexbunker_can_change_words()`](php/words.md#lexbunker_can_change_words) | includes/words.php | Who may change a page's words: someone who may change the record (lexbunker_can_write()), in person, which is signed in to this site in a browser on a request the screen signed. |
 | [`lexbunker_can_clear_reads()`](php/reads.md#lexbunker_can_clear_reads) | includes/reads.php | Who may clear what an agent has read: someone who may change the record (lexbunker_can_write()), in person as lexbunker_can_see_reads() means it. |
 | [`lexbunker_can_forget()`](php/explorer.md#lexbunker_can_forget) | includes/explorer.php | Who may remove a case from the screen: an administrator, signed in to this site in a browser. |
 | [`lexbunker_can_import()`](php/explorer.md#lexbunker_can_import) | includes/explorer.php | Who may add a case or have a folder read: an administrator, since it names a folder on the server's own disk. |
@@ -124,6 +125,7 @@ Every function, method, constant and class of the PHP files and every export of 
 | [`LEXBUNKER_EMAILS_LIMIT`](php/mail-tools.md#lexbunker_emails_limit) | includes/mail-tools.php | Messages the list answers with when no limit is given. |
 | [`LEXBUNKER_EMAILS_MAX`](php/mail-tools.md#lexbunker_emails_max) | includes/mail-tools.php | The most messages the list answers with at once. |
 | [`lexbunker_emlx_message()`](php/mime.md#lexbunker_emlx_message) | includes/mime.php | The message inside one of Apple Mail's `.emlx` files: the file begins with a line that counts the message's bytes, and ends with a property list of Mail's own flags, which is left behind. |
+| [`lexbunker_end_agent_passwords()`](php/connect.md#lexbunker_end_agent_passwords) | includes/connect.php | Ends every application password the plugin knows as the agent's, for every user that has one. |
 | [`LEXBUNKER_ENVIRONMENTS`](php/login-item.md#lexbunker_environments) | includes/login-item.php | The values WordPress takes for WP_ENVIRONMENT_TYPE (wp_get_environment_type()). |
 | [`LEXBUNKER_EXPORT_ALL`](php/mail-export.md#lexbunker_export_all) | includes/mail-export.php | The name of the folder for every message, when no address was asked for. |
 | [`LEXBUNKER_EXPORT_ATTACHMENT`](php/mail-export.md#lexbunker_export_attachment) | includes/mail-export.php | A row's `kind` for a file that was attached to a message. |

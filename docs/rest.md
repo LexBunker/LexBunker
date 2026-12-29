@@ -349,7 +349,7 @@ Keeps the words the browser's OCR read from one page, and answers with
 the paper as the list now shows it. Refused for a page that has the
 court's own text or a person's correction.
 
-Permission: `lexbunker_can_write()`. Who may change the words the record keeps for a page, by keeping what OCR read in their browser, correcting it or putting it back: someone signed in who can edit what others wrote, since a paper belongs to the site and not to whoever is reading it.
+Permission: `lexbunker_can_change_words()`. Who may change a page's words: someone who may change the record (lexbunker_can_write()), in person, which is signed in to this site in a browser on a request the screen signed.
 
 | Argument | Type | In the | Required | Default | What it is |
 | --- | --- | --- | --- | --- | --- |
@@ -405,7 +405,7 @@ Keeps a person's correction of one page, and answers with the page as it
 now is and its paper as the list shows it. Refused for a page that has
 the court's own text.
 
-Permission: `lexbunker_can_write()`. Who may change the words the record keeps for a page, by keeping what OCR read in their browser, correcting it or putting it back: someone signed in who can edit what others wrote, since a paper belongs to the site and not to whoever is reading it.
+Permission: `lexbunker_can_change_words()`. Who may change a page's words: someone who may change the record (lexbunker_can_write()), in person, which is signed in to this site in a browser on a request the screen signed.
 
 | Argument | Type | In the | Required | Default | What it is |
 | --- | --- | --- | --- | --- | --- |
@@ -420,7 +420,7 @@ Answered by `lexbunker_route_save_words()`.
 Puts back what OCR read on a corrected page, and answers with the page as
 it now is and its paper as the list shows it.
 
-Permission: `lexbunker_can_write()`. Who may change the words the record keeps for a page, by keeping what OCR read in their browser, correcting it or putting it back: someone signed in who can edit what others wrote, since a paper belongs to the site and not to whoever is reading it.
+Permission: `lexbunker_can_change_words()`. Who may change a page's words: someone who may change the record (lexbunker_can_write()), in person, which is signed in to this site in a browser on a request the screen signed.
 
 | Argument | Type | In the | Required | Default | What it is |
 | --- | --- | --- | --- | --- | --- |
@@ -434,7 +434,7 @@ Answered by `lexbunker_route_put_back_words()`.
 Puts back the correction a page's file was read again without, and
 answers with the page as it now is and its paper as the list shows it.
 
-Permission: `lexbunker_can_write()`. Who may change the words the record keeps for a page, by keeping what OCR read in their browser, correcting it or putting it back: someone signed in who can edit what others wrote, since a paper belongs to the site and not to whoever is reading it.
+Permission: `lexbunker_can_change_words()`. Who may change a page's words: someone who may change the record (lexbunker_can_write()), in person, which is signed in to this site in a browser on a request the screen signed.
 
 | Argument | Type | In the | Required | Default | What it is |
 | --- | --- | --- | --- | --- | --- |

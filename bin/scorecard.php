@@ -818,8 +818,8 @@ $check(
 				}
 			}
 		}
-		// Adding mail to a case and taking it out again are guarded by something tighter still (the `mail-in-person` check), and so are saying what a paper is (the `kind-in-person` check) and whether the site starts with the Mac (the `login-item-route` check), and so is removing a case, which tests/screen/add.spec.mjs asks with an application password.
-		$loose = array_keys( array_filter( $writes, static fn ( $may ): bool => ! in_array( $may, array( 'lexbunker_can_write', 'lexbunker_can_import', 'lexbunker_can_mail', 'lexbunker_can_clear_reads', 'lexbunker_can_set_kind', 'lexbunker_can_set_trial', 'lexbunker_can_set_login_item', 'lexbunker_can_forget' ), true ) ) );
+		// Adding mail to a case and taking it out again are guarded by something tighter still (the `mail-in-person` check), and so are saying what a paper is (the `kind-in-person` check), and changing a page's words (the `words-in-person` check), and whether the site starts with the Mac (the `login-item-route` check), and so is removing a case, which tests/screen/add.spec.mjs asks with an application password.
+		$loose = array_keys( array_filter( $writes, static fn ( $may ): bool => ! in_array( $may, array( 'lexbunker_can_write', 'lexbunker_can_import', 'lexbunker_can_mail', 'lexbunker_can_clear_reads', 'lexbunker_can_set_kind', 'lexbunker_can_change_words', 'lexbunker_can_set_trial', 'lexbunker_can_set_login_item', 'lexbunker_can_forget' ), true ) ) );
 		if ( $loose || count( $writes ) < 5 ) {
 			return $loose ? 'Guarded by something else: ' . implode( ', ', $loose ) . '.' : 'Only ' . count( $writes ) . ' writing routes were found.';
 		}
@@ -831,6 +831,8 @@ $check(
 		$post   = static function ( string $path, array $body ): int {
 			$request = new WP_REST_Request( 'POST', '/' . LEXBUNKER_REST . $path );
 			$request->set_body_params( $body );
+			// As the screen signs what it sends.
+			$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
 			return rest_do_request( $request )->get_status();
 		};
 		try {
@@ -866,6 +868,90 @@ $check(
 			return 'An author was answered ' . wp_json_encode( $said ) . ", and the page is then read by \"{$kept['source']}\".";
 		}
 		return 200 === $get && 200 === $admin ? true : "An author reading the words got {$get}, and an administrator writing them {$admin}.";
+	}
+);
+
+$check(
+	'words-in-person',
+	'Correcting OCR',
+	'A page\'s words are changed by a person at the screen: an application password gets a 403 on every route that writes them, so does a request the screen did not sign, and the page is left as it was; the screen\'s own signed request is answered',
+	static function () {
+		global $wp_rest_application_password_uuid;
+		$read = lexbunker_import_folder( '/cases/hardened' );
+		if ( is_wp_error( $read ) ) {
+			return $read->get_error_message();
+		}
+		$ask = static function ( string $path, array $body, bool $signed ): int {
+			$request = new WP_REST_Request( 'POST', '/' . LEXBUNKER_REST . $path );
+			$request->set_body_params( $body );
+			if ( $signed ) {
+				$request->set_header( 'X-WP-Nonce', wp_create_nonce( 'wp_rest' ) );
+			}
+			return rest_do_request( $request )->get_status();
+		};
+		try {
+			$id     = lexbunker_paper_by_number( $read['case'], 9 )['id'];
+			$routes = array(
+				"/papers/{$id}/pages/1"            => array( 'words' => 'ORDERED' ),
+				"/papers/{$id}/words/1"            => array( 'words' => 'ORDERED' ),
+				"/papers/{$id}/words/1/restore"    => array(),
+				"/papers/{$id}/words/1/put-back"   => array(),
+			);
+			$said   = array();
+			try {
+				$wp_rest_application_password_uuid = 'scorecard';
+				foreach ( $routes as $path => $body ) {
+					$said[ 'password ' . $path ] = $ask( $path, $body, true );
+				}
+			} finally {
+				$wp_rest_application_password_uuid = null;
+			}
+			foreach ( $routes as $path => $body ) {
+				$said[ 'unsigned ' . $path ] = $ask( $path, $body, false );
+			}
+			$kept   = lexbunker_page( $id, 1 );
+			$person = $ask( "/papers/{$id}/pages/1", array( 'words' => 'ORDERED' ), true );
+		} finally {
+			lexbunker_forget_case( $read['case'] );
+		}
+		if ( array( 403 ) !== array_values( array_unique( $said ) ) || LEXBUNKER_READ_NONE !== $kept['source'] ) {
+			return 'The routes answered ' . wp_json_encode( $said ) . ", and the page is then read by \"{$kept['source']}\".";
+		}
+		return 200 === $person ? true : "The screen's own request was answered {$person}.";
+	}
+);
+
+$check(
+	'agent-password-ended',
+	'MCP tools',
+	'Turning the plugin off ends every application password it knows as the agent\'s, for every user, and leaves one made for something else',
+	static function () {
+		$user = wp_insert_user(
+			array(
+				'user_login' => 'scorecard-agent-owner',
+				'user_pass'  => wp_generate_password(),
+				'role'       => 'administrator',
+			)
+		);
+		if ( is_wp_error( $user ) ) {
+			return $user->get_error_message();
+		}
+		try {
+			WP_Application_Passwords::create_new_application_password(
+				$user,
+				array(
+					'name'   => 'Anything',
+					'app_id' => LEXBUNKER_AGENT_APP_ID,
+				)
+			);
+			WP_Application_Passwords::create_new_application_password( $user, array( 'name' => LEXBUNKER_AGENT_PASSWORD_NAMES[2] ) );
+			WP_Application_Passwords::create_new_application_password( $user, array( 'name' => 'Example backup' ) );
+			do_action( 'deactivate_' . plugin_basename( LEXBUNKER_FILE ) );
+			$left = array_column( WP_Application_Passwords::get_user_application_passwords( $user ), 'name' );
+		} finally {
+			wp_delete_user( $user );
+		}
+		return array( 'Example backup' ) === $left ? true : 'After deactivation the user holds ' . wp_json_encode( $left ) . '.';
 	}
 );
 
@@ -4137,6 +4223,39 @@ $check(
 			'own, users/me'    => 200,
 		);
 		return $want === $said ? true : 'Found ' . wp_json_encode( $said ) . '.';
+	}
+);
+
+$check(
+	'mailed-list-not-the-courts',
+	'Reading a case',
+	'A PDF that came with a message is never taken for the court\'s Document List, whether it is read now or was kept as one before',
+	static function () {
+		$read = lexbunker_import_folder( '/cases/gone' );
+		if ( is_wp_error( $read ) ) {
+			return $read->get_error_message();
+		}
+		$case = $read['case'];
+		$dir  = lexbunker_mail_folder( true ) . '/scorecard-list';
+		wp_mkdir_p( $dir );
+		$copy = $dir . '/Document List.pdf';
+		copy( '/cases/gone/Document List.pdf', $copy );
+		try {
+			$before = lexbunker_court_list( $case );
+			$id     = lexbunker_import_paper( $copy, $case, 0, '' );
+			update_post_meta( $id, '_lexbunker_mail_of', 1 );
+			$kept = metadata_exists( 'post', $id, '_lexbunker_list' );
+			// A list kept from a mail file by an earlier release.
+			update_post_meta( $id, '_lexbunker_list', array( 99 => array( 'title' => 'Mailed' ) ) );
+			$after = lexbunker_court_list( $case, null );
+		} finally {
+			lexbunker_forget_case( $case );
+			wp_delete_file( $copy );
+		}
+		if ( $kept ) {
+			return 'A mailed Document List was kept as the court\'s list.';
+		}
+		return $before === $after && ! isset( $after[99] ) ? true : 'A list kept on a mailed paper was taken as the court\'s.';
 	}
 );
 

@@ -4,6 +4,10 @@
 
 - Removing a case while its folder is being read is refused with "This case is being read right now. Try again when the reading finishes." by "Remove this case…" and by `wp lexbunker forget`, which takes `--force` to remove it anyway, and a reading that carries on after its case is removed writes nothing and answers that the case is gone, where before it could leave papers that belong to no case.
 - Removing a case now also clears the list of what an agent has read of it, which kept the case's name, the agent's search words and the pages it read, and the question and `wp lexbunker forget` name everything that goes.
+- Deactivating or deleting LexBunker now removes the application password "Connect an agent…" made, for every user that has one, since the limit that keeps it to the agent's tools works only while the plugin is on; the dialog and the readme say so.
+- A PDF that came with a message is no longer taken for the court's Document List or docket, so a mailed copy cannot rename, re-date or re-file the case's papers.
+- Reading a scanned page with the host's own OCR no longer stops with an error during the screen's import.
+- The routes that change a page's words, put them back or fill them in with OCR refuse an application password with a 403, as they refuse a request the screen did not sign; the screen's own saving and OCR are unchanged.
 
 ## 0.6.0
 

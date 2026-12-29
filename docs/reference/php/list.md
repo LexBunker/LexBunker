@@ -18,7 +18,7 @@ The court's list for a case, as the import kept it on the list's own file:
 rows by document number, or an empty array when the folder holds no list.
 A numbered paper that reads like a list is a filing that quotes one, and
 is not the court's; a list whose file has left the folder is no longer
-the folder's.
+the folder's. A paper that came with a message is never the list.
 
 - `int $case_id`: The case.
 - `list<int>|null $ids`: Every paper of the case, when the caller holds them with their meta already fetched: the list's file is then found among them and the site is asked nothing.

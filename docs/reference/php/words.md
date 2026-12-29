@@ -37,6 +37,19 @@ The paper's meta that holds the corrections its file was read again without, by 
 
 ## Functions
 
+### lexbunker_can_change_words()
+
+```php
+function lexbunker_can_change_words( $request = null )
+```
+
+Who may change a page's words: someone who may change the record
+(lexbunker_can_write()), in person, which is signed in to this site in a
+browser on a request the screen signed. An application password may not.
+
+- `WP_REST_Request|null $request`: The request.
+- Returns `bool|WP_Error`
+
 ### lexbunker_register_words_routes()
 
 ```php

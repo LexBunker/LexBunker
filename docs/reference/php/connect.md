@@ -58,6 +58,19 @@ the mark existed has a name and no mark, so it is known by its name.
 
 ## Functions
 
+### lexbunker_end_agent_passwords()
+
+```php
+function lexbunker_end_agent_passwords(): int
+```
+
+Ends every application password the plugin knows as the agent's, for every
+user that has one. The limit that keeps the password to the MCP tools lives
+in this plugin's hooks, so once the plugin is off the password would be an
+ordinary one with its user's full powers.
+
+- Returns `int`: How many were removed.
+
 ### lexbunker_connect()
 
 ```php
