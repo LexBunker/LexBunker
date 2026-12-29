@@ -13,6 +13,11 @@
  * this case's number, and is offered as a copy to read by its file name: it
  * is not the court's download and is never cited as the paper.
  *
+ * What the person is shown of what is not here yet is only what NYSCEF's own
+ * Document List names (lexbunker_missing_listed()): it is the court's
+ * record, and reading it takes no message. The facts of one number, from
+ * every source, are lexbunker_missing_facts().
+ *
  * @package LexBunker
  */
 
@@ -91,6 +96,55 @@ function lexbunker_missing_notices( int $case_id ): array {
 		}
 	}
 	return $found;
+}
+
+/**
+ * The papers NYSCEF's Document List names that the case holds no paper for,
+ * by document number, each with what the list says of it: its type, the day
+ * NYSCEF received it, its motion and its status as NYSCEF prints it. The
+ * person is to download each from NYSCEF into the case's folder.
+ *
+ * Only a NYSCEF case has such a list. A number is held when any paper of the
+ * case has it, even one whose file has since left the folder, which the list
+ * of papers already shows as not found. A "Deleted" or "Error" row names no
+ * paper and is left out; one NYSCEF returned for correction is kept, and
+ * says so in its status. Nothing is guessed: a number the list does not name
+ * is not here, however far below the highest it falls.
+ *
+ * @param int $case_id The case.
+ * @return list<array{number: int, title: string, filed: string, motion: int, status: string}> In the court's order; none when the case has no Document List or is not a NYSCEF case.
+ */
+function lexbunker_missing_listed( int $case_id ): array {
+	if ( 'nyscef' !== (string) get_term_meta( $case_id, 'court', true ) ) {
+		return array();
+	}
+	$list = lexbunker_court_list( $case_id );
+	if ( ! $list ) {
+		return array();
+	}
+	$ids = lexbunker_paper_ids( $case_id );
+	update_meta_cache( 'post', $ids );
+	$held = array();
+	foreach ( $ids as $id ) {
+		$number = (string) get_post_meta( $id, '_lexbunker_number', true );
+		if ( ctype_digit( $number ) ) {
+			$held[ (int) $number ] = true;
+		}
+	}
+	$missing = array();
+	foreach ( $list as $number => $row ) {
+		if ( isset( $held[ $number ] ) || in_array( $row['status'], array( 'Deleted', 'Error' ), true ) ) {
+			continue;
+		}
+		$missing[] = array(
+			'number' => $number,
+			'title'  => $row['title'],
+			'filed'  => $row['filed'],
+			'motion' => $row['motion'],
+			'status' => $row['status'],
+		);
+	}
+	return $missing;
 }
 
 /**
