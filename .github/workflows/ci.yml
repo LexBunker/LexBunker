@@ -92,6 +92,7 @@ jobs:
         with:
           name: screen-traces
           path: .screen/
+          include-hidden-files: true
           retention-days: 7
 
   zip:
