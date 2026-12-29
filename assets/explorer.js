@@ -31,6 +31,8 @@ import { tipText, watchTips } from './tip.js';
 import { voice, speak, speakProgress } from './speak.js';
 import { agentMark, reads, watchReads, setLive } from './reads.js';
 import { question, ask as askFirst } from './ask.js';
+import { whichCase, whichAbout, WHICH_TITLE } from './which.js';
+import { notYet } from './missing.js';
 import { loginItem } from './login-item.js';
 import { kindSaid, kindGiven, kindFilter, kindSetter, shownBy, chosenName } from './kinds.js';
 import { TRIAL_SET, trialSaid, trialMarked, trialGiven, trialSetter } from './trial.js';
@@ -120,11 +122,12 @@ const reading = el( 'span', { className: 'lexbunker-reading' } );
 const tip = el( 'span', { className: 'lexbunker-tip' } );
 // What the mail added by itself came to. It lies over the bar's right end for a few seconds, so nothing beside it moves.
 const mailed = el( 'span', { className: 'lexbunker-mailed' } );
-const status = el( 'div', { className: 'lexbunker-status' }, [ count, reading, tip, mailed ] );
+// What NYSCEF's Document List names that the folder lacks, as a link that opens the list; it is there only while something is missing (assets/missing.js).
+const status = el( 'div', { className: 'lexbunker-status' }, [ count, reading, tip, notYet.link, mailed ] );
 /** What the court's own list would add to a case that has none, by court: the line, and the whole of it for the pointer. */
 const TIPS = {
 	pacer: [ 'Add the docket sheet (PDF) to this folder for titles', 'Titles and missing dates come from the court’s docket sheet. Save it from PACER, the federal courts’ site, as a PDF into this case’s folder, then choose “Read this folder again”.' ],
-	nyscef: [ 'Add the Document List (PDF) to this folder for motions', 'Each paper’s motion and filer come from the Document List on NYSCEF, New York’s e-filing site. Save it as a PDF into this case’s folder, then choose “Read this folder again”.' ],
+	nyscef: [ 'Add the Document List (PDF) to this folder for motions and missing papers', 'Each paper’s motion and filer come from the Document List on NYSCEF, New York’s e-filing site, which also names the papers this folder lacks. Save it as a PDF into this case’s folder, then choose “Read this folder again”.' ],
 };
 /** The case and tip last said aloud, so a tip is said once for a case and not each time the list is drawn. */
 let tipSaid = '';
@@ -281,14 +284,21 @@ const chooserTitle = el( 'h2', { id: 'lexbunker-chooser-title', textContent: 'Ad
 const chooserAbout = el( 'p', { id: 'lexbunker-chooser-about', textContent: 'Open the folder that holds the case’s PDFs. The files stay where they are.' } );
 const chooserNote = el( 'p', { className: 'lexbunker-note' } );
 const chooserGo = el( 'button', { className: 'lexbunker-button is-primary', type: 'submit', textContent: 'Add this folder', disabled: true } );
+// A folder that holds more than one case asks which, in the place of the folders (assets/which.js); this goes back to them.
+const chooserBack = el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Back to the folders', hidden: true } );
+const which = whichCase( ( pick ) => addChosen( pick ) );
+/** The folder the question of which case is about, as the route named it. */
+let chooserAsked = '';
 const chooser = el( 'dialog', { className: 'lexbunker-dialog' }, [
 	el( 'form', { method: 'dialog' }, [
 		chooserTitle,
 		chooserAbout,
 		crumbs,
 		folders,
+		which.node,
 		el( 'div', { className: 'lexbunker-dialog-row' }, [
 			chooserNote,
+			chooserBack,
 			el( 'button', { className: 'lexbunker-button', type: 'button', textContent: 'Cancel', onclick: () => chooser.close() } ),
 			chooserGo,
 		] ),
@@ -379,8 +389,39 @@ const openFolder = async ( path ) => {
 	speak( `${ name }: ${ plural( here.folders.length, 'folder', 'folders' ) }, ${ plural( here.pdfs, 'PDF', 'PDFs' ) } here` );
 };
 
+/** What the chooser says over the folders. */
+const CHOOSER_ABOUT = 'Open the folder that holds the case’s PDFs. The files stay where they are.';
+
+/** Puts the chooser back to its folders, from the question of which case, or as it opens. */
+const showFolders = () => {
+	chooserTitle.textContent = 'Add a case';
+	chooserAbout.textContent = CHOOSER_ABOUT;
+	which.hide();
+	crumbs.hidden = false;
+	folders.hidden = false;
+	chooserBack.hidden = true;
+	chooserGo.hidden = false;
+	chooserNote.textContent = '';
+};
+
+/** Asks which case, where the folders were: the folder holds the papers of more than one, or of one among many other PDFs. */
+const askWhich = ( choose ) => {
+	chooserAsked = choose.folder;
+	chooserTitle.textContent = WHICH_TITLE;
+	chooserAbout.textContent = whichAbout( choose );
+	crumbs.hidden = true;
+	folders.hidden = true;
+	chooserGo.hidden = true;
+	chooserBack.hidden = false;
+	chooserNote.textContent = '';
+	which.show( choose );
+	which.focus();
+	speak( `${ WHICH_TITLE } ${ chooserAbout.textContent }` );
+};
+
 /** Opens the chooser with the keyboard on the folder list. When it closes the browser puts the keyboard back where it was. */
 const showChooser = () => {
+	showFolders();
 	chooser.showModal();
 	focusFolder( folderOptions()[ 0 ] );
 	openFolder( kept( LAST_FOLDER_KEY ) );
@@ -418,13 +459,14 @@ root.append(
 	reads,
 	help,
 	textDialog,
-	question
+	question,
+	notYet.dialog
 );
 
 watchTips( root );
 
 /** A dialog is open: the keys are its own, not the list's. */
-const dialogOpen = () => chooser.open || connect.open || mail.open || reads.open || help.open || textDialog.open || question.open;
+const dialogOpen = () => chooser.open || connect.open || mail.open || reads.open || help.open || textDialog.open || question.open || notYet.dialog.open;
 
 /* ---- Drawing ---- */
 
@@ -1039,6 +1081,9 @@ const showBatch = async ( batch ) => {
 	if ( batch.listed && read ) {
 		read.listed = true;
 	}
+	if ( ! batch.left ) {
+		showMissing( true );
+	}
 	// With live updates off the rows hold still while the folder is read, and take what was read once it ends.
 	if ( ! liveOn() && batch.left ) {
 		rowsHeld = true;
@@ -1079,6 +1124,7 @@ const readCase = () => {
 	if ( state.papersOf !== state.caseId ) {
 		return;
 	}
+	showMissing();
 	const waiting = state.papers.filter( ( paper ) => paper.waiting );
 	if ( api.canImport && waiting.length ) {
 		rereading = waiting.every( ( paper ) => paper.again );
@@ -1156,23 +1202,61 @@ const loadCases = async ( want ) => {
 	keepMailCurrent();
 };
 
-/** Lists a folder as a case and shows it at once, every paper by its file's name; the papers are then read behind the list. */
-const addFolder = async ( folder, note ) => {
+/**
+ * Lists a folder as a case and shows it at once, every paper by its file's name; the papers are then read behind the list.
+ * A folder that holds the papers of more than one case is not made a case: the chooser asks which (assets/which.js), and the answer is asked for again with the choice.
+ *
+ * @param {string} folder The folder's full path.
+ * @param {Node}   note   Where a failure is written.
+ * @param {Object} pick   `{ number }` to make the case of the PDFs that carry an index number, `{ whole: true }` for every PDF; none for a folder of one case, and for a case that is read again, its own number.
+ * @return {Promise<boolean|string>} True when the case is shown; false when it could not be listed, with the reason in `note`; 'asked' when the chooser now asks which case.
+ */
+const addFolder = async ( folder, note, pick = {} ) => {
 	note.textContent = 'Reading the folder…';
 	speakProgress( note.textContent );
 	try {
-		const listed = await call( '/import', { method: 'POST', body: JSON.stringify( { folder } ) } );
+		const listed = await call( '/import', { method: 'POST', body: JSON.stringify( { folder, ...pick } ) } );
+		if ( listed.choose ) {
+			// Only the chooser can ask: a case read again from the menu is never one the question was asked of.
+			if ( ! chooser.open ) {
+				throw new Error( listed.choose.message );
+			}
+			askWhich( listed.choose );
+			return 'asked';
+		}
 		note.textContent = '';
+		const known = state.cases.some( ( c ) => c.id === listed.case );
 		// The case just listed is shown whole, not through the last search.
 		search.value = '';
 		state.query = '';
 		closePaper();
 		keep( LAST_CASE_KEY, listed.case );
 		await loadCases( listed.case );
+		if ( ! known && listed.only ) {
+			speak( `Only the PDFs that carry ${ listed.only } are read.${ listed.passed ? ` ${ plural( listed.passed, 'other PDF was', 'other PDFs were' ) } passed over.` : '' }` );
+		}
 		return true;
 	} catch ( error ) {
 		fail( note, error.message );
 		return false;
+	}
+};
+
+/** What NYSCEF's Document List names that the open case's folder lacks, asked for when the case is shown and when its folder has been read; it is said aloud only after a reading. A case with no such list has none to ask. */
+const showMissing = async ( say = false ) => {
+	const asked = state.caseId;
+	const current = state.cases.find( ( c ) => c.id === asked );
+	let answer = null;
+	if ( current && 'nyscef' === current.court && current.listed ) {
+		try {
+			answer = await call( '/missing', {}, `case=${ asked }` );
+		} catch ( error ) {
+			answer = null;
+		}
+	}
+	// Another case may have been opened while this was asked.
+	if ( asked === state.caseId ) {
+		notYet.set( answer, say );
 	}
 };
 
@@ -1367,13 +1451,36 @@ chooser.querySelector( 'form' ).addEventListener( 'submit', async ( event ) => {
 	const done = await addFolder( state.folder.path, chooserNote );
 	addingFolder = false;
 	chooserGo.disabled = ! state.folder.pdfs;
-	if ( done ) {
+	if ( true === done ) {
 		chooser.close();
 		// On the new case's papers, not back on the menu.
 		list.focus( { preventScroll: true } );
-	} else {
+	} else if ( ! done ) {
 		chooserGo.focus( { preventScroll: true } );
 	}
+} );
+
+/** The case chosen in the question of which: made of the PDFs that carry its number, or of every PDF in the folder. */
+const addChosen = async ( pick ) => {
+	if ( addingFolder ) {
+		return;
+	}
+	addingFolder = true;
+	which.busy( true );
+	const done = await addFolder( chooserAsked, chooserNote, pick );
+	addingFolder = false;
+	which.busy( false );
+	if ( true === done ) {
+		chooser.close();
+		list.focus( { preventScroll: true } );
+	}
+};
+
+chooserBack.addEventListener( 'click', () => {
+	showFolders();
+	chooserGo.disabled = ! state.folder.pdfs;
+	focusFolder( folderOptions()[ 0 ] );
+	speak( `${ chooserTitle.textContent }. ${ chooserAbout.textContent }` );
 } );
 
 /** Removes the open case from the site, once the person has said yes: its papers, their words and corrections, and the mail added to it. The PDFs and Apple Mail are not touched. */
@@ -1418,13 +1525,16 @@ const removeCase = async () => {
 };
 removeItem.addEventListener( 'click', () => removeCase().catch( listFailed ) );
 
-rereadItem.addEventListener( 'click', async () => {
+/** Lists the open case's folder again and reads what is new in it. A case made of one index number's PDFs stays so: only those are looked for. */
+const rereadFolder = async () => {
 	closeWords();
 	const current = state.cases.find( ( c ) => c.id === state.caseId );
 	if ( current ) {
-		await addFolder( current.folder, reading );
+		await addFolder( current.folder, reading, current.only ? { number: current.only } : {} );
 	}
-} );
+};
+rereadItem.addEventListener( 'click', rereadFolder );
+notYet.onReread( rereadFolder );
 
 // A narrow window gives a paper's row two lines (explorer.css): when the window's width changes the height of a row, the list is laid out again at it, with the chosen row in view.
 window.addEventListener( 'resize', () => {

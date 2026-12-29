@@ -1180,6 +1180,25 @@ body {
 	font-variant-numeric: tabular-nums;
 }
 
+/* A choice of the question of which case: the caption over what tells the case apart, which may be long in a narrow dialog and so wraps. */
+.lexbunker-folder.is-case {
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
+	gap: 0;
+}
+
+.lexbunker-folder.is-case small {
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+
+/* What is said of how far the folder is looked at, under the choices. */
+.lexbunker-dialog .lexbunker-which-note {
+	color: var(--lexbunker-quiet);
+	font-size: var(--lexbunker-small);
+}
+
 /* What the chooser could not do, beside its buttons as what a dialog last did is. */
 .lexbunker-dialog .lexbunker-note {
 	margin: 0;
@@ -2334,6 +2353,67 @@ body {
 	}
 }
 
+/* "Not here yet": a list of papers in a box whose height the window sets, which alone scrolls, as the other lists in dialogs are; the keyboard can reach the box, so it can be scrolled without a pointer. */
+.lexbunker-missing-box {
+	height: var(--lexbunker-list-tall);
+	margin-bottom: var(--lexbunker-gap);
+	border: 1px solid var(--lexbunker-line);
+	border-radius: var(--lexbunker-radius);
+	overflow-y: auto;
+	scrollbar-gutter: stable;
+}
+
+.lexbunker-missing-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* A paper is its document number and its type on one line, and under the type the day NYSCEF received it and what else the list says of it. */
+.lexbunker-missing-row {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	column-gap: var(--lexbunker-gap);
+	padding: var(--lexbunker-row-pad);
+	border-bottom: 1px solid var(--lexbunker-rule);
+}
+
+.lexbunker-missing-row:last-child {
+	border-bottom: 0;
+}
+
+.lexbunker-missing-no {
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.lexbunker-missing-type,
+.lexbunker-missing-meta {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.lexbunker-missing-meta {
+	grid-column: 2;
+	color: var(--lexbunker-quiet);
+	font-size: var(--lexbunker-small);
+}
+
+.lexbunker-missing-meta:empty {
+	display: none;
+}
+
+/* In a narrow window the number, the type and the rest are one column, each as wide as the dialog. */
+@media (max-width: 600px) {
+	.lexbunker-missing-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.lexbunker-missing-meta {
+		grid-column: 1;
+	}
+}
+
 /* Where the two panes cannot sit side by side (the list's least width, and a paper wide enough to read), the page is one column that scrolls: the bar, then the list, then the paper, each as tall as the window leaves room for. The em is the reader's own text size, so a larger one stacks sooner. */
 @media (max-width: 52em) {
 	.lexbunker {
@@ -2422,6 +2502,7 @@ body {
 
 /* Inside a pane the ring cannot stand off from the edge without being cut off; Help's text is drawn the same way, its ring over its own edge. */
 .lexbunker-help-box:focus-visible,
+.lexbunker-missing-box:focus-visible,
 .lexbunker-list:focus-visible,
 .lexbunker-row:focus-visible,
 .lexbunker-folders:focus-visible,
