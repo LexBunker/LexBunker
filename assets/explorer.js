@@ -235,7 +235,7 @@ liveItem.addEventListener( 'click', () => {
 	}
 	speak( liveOn() ? 'Live updates are on. The line beside the mark says what your agent reads, and the line under the list counts what is being read.' : 'Live updates are off. The line beside the mark, the line under the list and the list itself hold still while something is read, and the list takes what was read when it ends. What your agent has read is still beside the mark.' );
 } );
-// Help is the first thing in the site's group, and is in no other place on the screen.
+// Help is the first thing in the site's group; before a case it is also under the first screen's button.
 const helpItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Help…' } );
 // How the text is shown, from anywhere on the screen: the words pane's Text button offers the same choice beside the words.
 const textItem = el( 'button', { type: 'button', role: 'menuitem', textContent: 'Text and colours…' } );

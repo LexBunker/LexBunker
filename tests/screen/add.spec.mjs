@@ -157,15 +157,15 @@ test( 'A federal folder saved as "Doc 34.pdf", added on screen and read, is name
 	} );
 } );
 
-test( 'A site with no case shows one line and one button', async ( { page, site, signedIn } ) => {
+test( 'A site with no case shows one line, one primary button, quiet Help and Text and colours buttons, and no bar', async ( { page, site, signedIn } ) => {
 	await page.route( ( url ) => /lexbunker\/v1\/cases/.test( decodeURIComponent( url.href ) ), ( route ) => route.fulfill( { contentType: 'application/json', body: '[]' } ) );
 	await page.goto( `${ site.url }/`, { waitUntil: 'networkidle' } );
 	await picture( page, 'first-run' );
 	const seen = await page.evaluate( () => ( {
-		buttons: [ ...document.querySelectorAll( '#lexbunker button' ) ].filter( ( b ) => b.offsetParent ).length,
+		buttons: [ ...document.querySelectorAll( '#lexbunker button' ) ].filter( ( b ) => b.offsetParent ).map( ( b ) => b.textContent + ( b.classList.contains( 'is-primary' ) ? ' (primary)' : '' ) ),
 		bar: !! document.querySelector( '.lexbunker-bar' ).offsetParent,
 	} ) );
-	expect( seen ).toEqual( { buttons: 1, bar: false } );
+	expect( seen ).toEqual( { buttons: [ 'Choose a folder… (primary)', 'Help…', 'Text and colours…' ], bar: false } );
 } );
 
 test( 'A folder added on screen is listed whole at once, answers a search while it is still being read, and ends as the same folder read in one go', async ( { page, site, signedIn, addCase, copyFolder } ) => {

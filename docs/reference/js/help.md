@@ -5,7 +5,7 @@ _Generated from the code by `node bin/docs.mjs`. To change this page, change the
 "Help…": the one place the screen explains itself. A dialog that says
 what the screen is, how to do the main things on it, and what each of its
 unusual words and abbreviations means (terms.js). It is opened from the
-More menu and nowhere else, so help is always found in the same place.
+More menu, or from the first screen before a case exists, so it is reached from every screen.
 
 The dialog is named by its heading. Its text is longer than a window, so
 it scrolls in a box of its own that takes the keyboard when the dialog

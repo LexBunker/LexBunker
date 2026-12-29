@@ -2,7 +2,7 @@
  * "Help…": the one place the screen explains itself. A dialog that says
  * what the screen is, how to do the main things on it, and what each of its
  * unusual words and abbreviations means (terms.js). It is opened from the
- * More menu and nowhere else, so help is always found in the same place.
+ * More menu, or from the first screen before a case exists, so it is reached from every screen.
  *
  * The dialog is named by its heading. Its text is longer than a window, so
  * it scrolls in a box of its own that takes the keyboard when the dialog
@@ -15,14 +15,14 @@ import { TERMS } from './terms.js';
 
 /** The main things, each with how it is done, for whoever is signed in: an account is told only of what it may do. */
 const WAYS = [
-	[ 'Read a paper', 'Choose it in the list. The up and down arrow keys move through the list, and the paper you choose opens to read.' ],
-	[ 'Find words', 'Type them in the search box. Every page that uses them is listed with its citation. Choose one to open the paper at that page. The / key goes to the search box, and More can turn that key off.' ],
-	[ 'Change how text is shown', 'Open More and choose “Text and colours…”. It can make the text of a message, Help and the words OCR read larger and its lines shorter, and show the screen in other colours. The choice is kept in this browser. The PDFs keep their own colours.' ],
+	[ 'Read a paper', 'Once a case is added, choose it in the list. The up and down arrow keys move through the list, and the paper you choose opens to read.' ],
+	[ 'Find words', 'Once a case is added, type them in the search box. Every page that uses them is listed with its citation. Choose one to open the paper at that page. The / key goes to the search box, and More can turn that key off.' ],
+	[ 'Change how text is shown', 'Choose “Text and colours…”, under the button on the first screen or in More once a case is added. It can make the text of a message, Help and the words OCR read larger and its lines shorter, and show the screen in other colours. The choice is kept in this browser. The PDFs keep their own colours.' ],
 	api.canWrite && [ 'Check a scanned page', 'Open a paper that was read by OCR and choose “Check the words” under it. The words OCR read are shown beside each page, to correct where they are wrong.' ],
-	api.canImport && [ 'Add a case', 'Open More and choose “Add a case…”, then open the folder that holds the case’s PDFs. The files stay where they are.' ],
-	api.canImport && [ 'Add new papers', 'Save the new PDFs into the case’s folder, then open More and choose “Read this folder again”.' ],
-	api.canMail && [ 'Add mail', 'Choose Mail, give an email address, find its messages and tick the ones to add to the case.' ],
-	[ 'Connect an agent', 'Open More and choose “Connect an agent…”. It makes the settings to paste into your agent’s app. Once an agent has read something, the bar says so at the LexBunker mark. Choose that to list everything the agent has read.' ],
+	api.canImport && [ 'Add a case', 'Choose “Choose a folder…” on the first screen, or later open More and choose “Add a case…”, then open the folder that holds the case’s PDFs. The files stay where they are.' ],
+	api.canImport && [ 'Add new papers', 'Once a case is added, save the new PDFs into the case’s folder, then open More and choose “Read this folder again”.' ],
+	api.canMail && [ 'Add mail', 'Once a case is added, choose Mail, give an email address, find its messages and tick the ones to add to the case.' ],
+	[ 'Connect an agent', 'Once a case is added, open More and choose “Connect an agent…”. It makes the settings to paste into your agent’s app. Once an agent has read something, the bar says so at the LexBunker mark. Choose that to list everything the agent has read.' ],
 ].filter( Boolean );
 
 /** Which LexBunker this is (lexbunker_version_line() in includes/updates.php), in quiet words at the foot of the More menu and of Help, where someone asking for support looks: text to read, not a control. */

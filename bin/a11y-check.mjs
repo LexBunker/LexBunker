@@ -851,6 +851,28 @@ try {
 		} );
 		report( '1.4.1: the chosen row is marked by more than its colour', differs );
 	}
+	// --- the first visit: a site with no case has one main landmark, a primary button, and a way to Help and to the Text control ---
+	await page.setRequestInterception( true );
+	page.on( 'request', ( request ) => ( /lexbunker\/v1\/cases/.test( decodeURIComponent( request.url() ) ) && request.method() === 'GET' ? request.respond( { contentType: 'application/json', body: '[]' } ) : request.continue() ) );
+	await page.reload( { waitUntil: 'networkidle2', timeout: BOOT_MS } );
+	await page.waitForSelector( '.lexbunker-first:not([hidden])', { timeout: BOOT_MS } );
+	await wait( SETTLE_MS );
+	report( 'axe: the first visit', await axeFinds( page ) );
+	const first = await page.evaluate( () => ( {
+		mains: [ ...document.querySelectorAll( 'main' ) ].filter( ( m ) => m.offsetParent ).length,
+		buttons: [ ...document.querySelectorAll( '#lexbunker button' ) ].filter( ( b ) => b.offsetParent ).map( ( b ) => `${ b.textContent }:${ Math.round( b.getBoundingClientRect().height ) }` ),
+	} ) );
+	report( 'first visit: one main landmark and three buttons, each at least 44px tall', first.mains === 1 && first.buttons.length === 3 && first.buttons.every( ( b ) => Number( b.split( ':' ).pop() ) >= 44 ) ? '' : JSON.stringify( first ) );
+	for ( const [ name, selector ] of [ [ 'Help…', '.lexbunker-help' ], [ 'Text and colours…', '.lexbunker-text-dialog' ] ] ) {
+		await page.evaluate( ( label ) => [ ...document.querySelectorAll( '.lexbunker-first-links button' ) ].find( ( b ) => b.textContent === label ).focus(), name );
+		await page.keyboard.press( 'Enter' );
+		await wait( SETTLE_MS );
+		const opened = await page.evaluate( ( sel ) => !! document.querySelector( `dialog[open]${ sel }` ), selector );
+		await page.keyboard.press( 'Escape' );
+		await wait( SETTLE_MS );
+		const back = await page.evaluate( () => document.activeElement.textContent );
+		report( `first visit: "${ name }" opens its dialog from the keyboard and Escape returns to it`, opened && back === name ? '' : `opened ${ opened }, focus back on "${ back }"` );
+	}
 } finally {
 	await browser.close();
 }

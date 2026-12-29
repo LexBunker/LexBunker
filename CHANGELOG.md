@@ -7,6 +7,7 @@
 - An exhibit line that gives the day of one order is only suggested that order, a line that mentions an exhibit and cannot be read is counted with its page, and nothing says an exhibit named on a list was received.
 - The first visit, before any case, has "Help…" and "Text and colours…" under its one button, opening the same dialogs as the More menu.
 - The first visit's screen is the page's main landmark, and the skip link is put away while there is no list to skip to.
+- Help reads true before a case exists: its steps say "Once a case is added" where they need the list, search, Mail or the More menu, and it says where to start.
 - The accessibility page marks Identify Purpose (1.3.6) Met, with how the landmarks, names and fields were checked.
 
 ## 0.6.1
