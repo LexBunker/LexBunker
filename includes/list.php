@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  * rows by document number, or an empty array when the folder holds no list.
  * A numbered paper that reads like a list is a filing that quotes one, and
  * is not the court's; a list whose file has left the folder is no longer
- * the folder's.
+ * the folder's. A paper that came with a message is never the list.
  *
  * @param int            $case_id The case.
  * @param list<int>|null $ids     Every paper of the case, when the caller holds them with their meta already fetched: the list's file is then found among them and the site is asked nothing.
@@ -25,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
 function lexbunker_court_list( int $case_id, ?array $ids = null ): array {
 	$rows = array();
 	foreach ( $ids ?? lexbunker_paper_ids( $case_id, '_lexbunker_list' ) as $id ) {
-		$list = '' === (string) get_post_meta( $id, '_lexbunker_number', true ) && ! get_post_meta( $id, '_lexbunker_gone', true ) ? get_post_meta( $id, '_lexbunker_list', true ) : '';
+		$list = '' === (string) get_post_meta( $id, '_lexbunker_number', true ) && ! get_post_meta( $id, '_lexbunker_gone', true ) && ! (int) get_post_meta( $id, '_lexbunker_mail_of', true ) ? get_post_meta( $id, '_lexbunker_list', true ) : '';
 		if ( is_array( $list ) ) {
 			$rows = $list + $rows;
 		}

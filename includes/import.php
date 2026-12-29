@@ -772,11 +772,13 @@ function lexbunker_import_paper( string $path, int $case_id, int $paper_id, stri
 	$list       = null;
 	$transcript = false;
 	$stamped    = '';
-	if ( lexbunker_is_nyscef_list( $pages[0] ?? '' ) ) {
+	// A PDF that came with a message is never the court's list, whatever it looks like: anyone can send one.
+	$mailed = lexbunker_is_mail_file( $path );
+	if ( ! $mailed && lexbunker_is_nyscef_list( $pages[0] ?? '' ) ) {
 		// The court's list is a table, read by where its columns sit.
 		$pages = lexbunker_pdf_pages( $path, true );
 		$list  = lexbunker_read_nyscef_list( implode( "\n", $pages ) );
-	} elseif ( lexbunker_is_pacer_docket( $pages[0] ?? '' ) ) {
+	} elseif ( ! $mailed && lexbunker_is_pacer_docket( $pages[0] ?? '' ) ) {
 		$pages = lexbunker_pdf_pages( $path, true );
 		$list  = lexbunker_read_pacer_docket( implode( "\n", $pages ) );
 	} elseif ( lexbunker_is_transcript( $pages ) ) {
