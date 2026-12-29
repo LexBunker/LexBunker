@@ -1202,6 +1202,10 @@ const loadCases = async ( want ) => {
 	keepMailCurrent();
 };
 
+/** How many times the chooser has been closed, so that an answer for a chooser since closed is told from one for the chooser that is open. */
+let closings = 0;
+chooser.addEventListener( 'close', () => ++closings );
+
 /** What is said of a case just added, held until its caller has closed the chooser: said into a dialog about to close, it would be lost. */
 let addedSay = '';
 /** Says what addFolder() held, once the chooser is closed and the keyboard is on the case. */
@@ -1220,15 +1224,20 @@ const sayAdded = () => {
  * @param {string} folder The folder's full path.
  * @param {Node}   note   Where a failure is written.
  * @param {Object} pick   `{ number }` to make the case of the PDFs that carry an index number, `{ whole: true }` for every PDF; none for a folder of one case, and for a case that is read again, its own number.
- * @return {Promise<boolean|string>} True when the case is shown; false when it could not be listed, with the reason in `note`; 'asked' when the chooser now asks which case.
+ * @return {Promise<boolean|string>} True when the case is shown; false when it could not be listed, with the reason in `note`; 'asked' when the chooser now asks which case; 'dropped' when the question came after the chooser was closed, and is not asked.
  */
 const addFolder = async ( folder, note, pick = {} ) => {
 	note.textContent = 'Reading the folder…';
 	speakProgress( note.textContent );
+	const at = closings;
 	addedSay = '';
 	try {
 		const listed = await call( '/import', { method: 'POST', body: JSON.stringify( { folder, ...pick } ) } );
 		if ( listed.choose ) {
+			// A chooser closed since the folder was sent, or closed and opened again for another, is not the one to ask.
+			if ( at !== closings ) {
+				return 'dropped';
+			}
 			// Only the chooser can ask: a case read again from the menu is never one the question was asked of.
 			if ( ! chooser.open ) {
 				throw new Error( listed.choose.message );
@@ -1480,9 +1489,11 @@ const addChosen = async ( pick ) => {
 	}
 	addingFolder = true;
 	which.busy( true );
+	chooserBack.disabled = true;
 	const done = await addFolder( chooserAsked, chooserNote, pick );
 	addingFolder = false;
 	which.busy( false );
+	chooserBack.disabled = false;
 	if ( true === done ) {
 		chooser.close();
 		list.focus( { preventScroll: true } );
@@ -1491,6 +1502,10 @@ const addChosen = async ( pick ) => {
 };
 
 chooserBack.addEventListener( 'click', () => {
+	// While a case is being added the question stays as it is: its answer is on the way to it.
+	if ( addingFolder ) {
+		return;
+	}
 	showFolders();
 	chooserGo.disabled = ! state.folder.pdfs;
 	focusFolder( folderOptions()[ 0 ] );

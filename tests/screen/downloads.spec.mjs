@@ -56,6 +56,19 @@ const addRoe = async ( page, quiet, folder ) => {
 	await quiet();
 	await page.waitForFunction( () => document.querySelector( '.lexbunker-missing-link' ) && ! document.querySelector( '.lexbunker-missing-link' ).hidden, undefined, { timeout: STEP_MS } );
 };
+/** How long a state the screen reaches at once is waited for, so that a screen that does not reach it fails soon. */
+const SOON_MS = 15 * 1000;
+/** How long an answer that comes late is given to do what it should not. */
+const LATE_MS = 3 * 1000;
+
+/** Whether a request adds a folder as a case (POST /import, not the reading that follows it, /import/read). */
+const addsFolder = ( request ) => 'POST' === request.method() && /lexbunker\/v1\/import(?!\/read)/.test( decodeURIComponent( request.url() ) );
+/** A request held until it is let go. */
+const holding = () => {
+	let release;
+	const held = new Promise( ( done ) => ( release = done ) );
+	return { held, release };
+};
 test( 'A folder that holds several cases asks which, as a list walked with the keys; the case chosen is its own PDFs and its Document List, and the foot counts what the list names that the folder lacks', async ( { page, site, roe, quiet, copyFolder } ) => {
 	const mine = { name: copyFolder( 'downloads' ) };
 	mine.home = resolve( site.cases, mine.name );
@@ -292,4 +305,44 @@ test( 'One case with a few other PDFs asks, as a case already kept by its number
 	await page.keyboard.press( 'Enter' );
 	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open, undefined, { timeout: STEP_MS } );
 	await quiet();
+} );
+
+test( 'While a case is being added the question holds still: Back does nothing, and a question that comes after the chooser has closed is dropped without an alert', async ( { page, site, roe, quiet, copyFolder } ) => {
+	expect( roe.id, 'another case, so that the bar and its menu are on the page' ).toBeGreaterThan( 0 );
+	const mine = { name: copyFolder( 'downloads' ) };
+	const ear = await listenTo( page );
+	let gate = null;
+	await page.route( ( url ) => /lexbunker\/v1\/import(?!\/read)/.test( decodeURIComponent( url.href ) ), async ( route ) => {
+		if ( gate && addsFolder( route.request() ) ) {
+			await gate.held;
+		}
+		await route.continue();
+	} );
+	await toCases( page );
+	await openFolder( page, mine.name );
+	await addIt( page, DIRECT_PDFS );
+	await asked( page );
+	// A case is chosen, and its answer is on the way: Back is held, and pressing it changes nothing.
+	gate = holding();
+	await page.keyboard.press( 'Enter' );
+	const back = page.locator( '.lexbunker-dialog-row >> text=Back to the folders' );
+	await expect( back, 'Back while the case is added' ).toBeDisabled( { timeout: SOON_MS } );
+	await back.evaluate( ( button ) => button.click() );
+	expect( await page.evaluate( () => document.querySelector( '#lexbunker-chooser-title' ).textContent ), 'the dialog after Back was pressed' ).toBe( 'Which case is this?' );
+	gate.release();
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open && document.querySelector( '.lexbunker-count' ).textContent === '7 files', undefined, { timeout: STEP_MS } );
+	await quiet();
+	// A folder is added, the chooser is closed before the question comes, and the question is not asked of a dialog that is gone.
+	await toCases( page );
+	await openFolder( page, mine.name );
+	gate = holding();
+	const from = await ear.spokenSo();
+	await addIt( page, DIRECT_PDFS );
+	await page.keyboard.press( 'Escape' );
+	await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open );
+	gate.release();
+	await quiet();
+	await page.waitForTimeout( LATE_MS );
+	expect( await ear.alerts( from ), 'failures said aloud' ).toEqual( [] );
+	expect( await page.evaluate( () => document.querySelector( '.lexbunker-dialog' ).open ), 'the chooser, which was closed' ).toBe( false );
 } );
