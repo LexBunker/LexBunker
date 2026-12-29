@@ -59,6 +59,10 @@ const CONDITIONS = [
 
 /** A made-up address nobody writes from, kept for a moment so the list of kept addresses has a row to measure. */
 const KEPT_ADDRESS = 'nobody@kept.example';
+/** The made-up Downloads folder (bin/lib/generated-case.mjs): the papers of three cases among PDFs that are no court's. */
+const DOWNLOADS = 'downloads';
+/** The case in it whose papers are read, so that its Document List names papers the folder lacks. */
+const DOWNLOADS_NUMBER = 'I2099000123';
 const wait = ( ms ) => new Promise( ( done ) => setTimeout( done, ms ) );
 
 /** Runs in the page: what sideways scroll and what cut-off text there is inside `.lexbunker`. */
@@ -112,7 +116,39 @@ const report = ( name, result ) => {
 };
 
 const browser = await puppeteer.launch( { executablePath: chrome, headless: true } );
+/** The case made of the Downloads folder for the length of the run, taken off the site again at its end. */
+let downloadsCase = 0;
 try {
+	// A page of the site, signed in as the scorecard's browser is, on the explorer.
+	const open = async () => {
+		const page = await browser.newPage();
+		if ( process.env.LEXBUNKER_COOKIES ) {
+			await browser.setCookie( ...JSON.parse( process.env.LEXBUNKER_COOKIES ) );
+		}
+		await page.goto( url, { waitUntil: 'networkidle2', timeout: BOOT_MS } );
+		await page.waitForSelector( '.lexbunker-row', { timeout: BOOT_MS } );
+		return page;
+	};
+	/** Asks the site something as the page does, and answers with what it said. */
+	const ask = ( page, method, path, body ) => page.evaluate( async ( how, where, what ) => {
+		const { rest, nonce } = window.lexbunker;
+		const answer = await fetch( rest + where, { method: how, headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'application/json' }, body: what ? JSON.stringify( what ) : undefined } );
+		return answer.ok ? answer.json() : { failed: answer.status };
+	}, method, path, body );
+	{
+		// The case read from the Downloads folder, as the screen reads one: until nothing is left.
+		const page = await open();
+		const listed = await ask( page, 'POST', '/import', { folder: `/cases/${ DOWNLOADS }`, number: DOWNLOADS_NUMBER } );
+		downloadsCase = listed.case || 0;
+		for ( let left = Infinity; downloadsCase; ) {
+			const batch = await ask( page, 'POST', '/import/read', { case: downloadsCase } );
+			if ( batch.failed || ! batch.left || batch.left >= left ) {
+				break;
+			}
+			left = batch.left;
+		}
+		await page.close();
+	}
 	for ( const [ width, height ] of VIEWPORTS ) {
 		const page = await browser.newPage();
 		// The scorecard hands over the sign-in of its own page, as the cookies of its browser.
@@ -199,6 +235,58 @@ try {
 				await wait( SETTLE_MS );
 			}
 
+			// A folder that holds the papers of several cases asks which one; the dialog is within the width, and its choices wrap inside it.
+			await more.evaluate( ( node ) => node.scrollIntoView() );
+			await more.click();
+			await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-menu [role="menuitem"]' ) ].find( ( item ) => item.textContent.startsWith( 'Add a case' ) )?.click() );
+			await page.waitForSelector( '.lexbunker-crumbs button', { visible: true } );
+			await page.$eval( '.lexbunker-crumbs button', ( node ) => node.click() );
+			for ( const folder of [ 'cases', DOWNLOADS ] ) {
+				await page.waitForFunction( ( wanted ) => [ ...document.querySelectorAll( '.lexbunker-folder span' ) ].some( ( node ) => node.textContent === wanted ), { timeout: BOOT_MS }, folder );
+				await page.evaluate( ( wanted ) => [ ...document.querySelectorAll( '.lexbunker-folder' ) ].find( ( node ) => node.firstChild.textContent === wanted ).click(), folder );
+			}
+			await page.waitForFunction( () => /^Add this folder · \d+ PDFs$/.test( document.querySelector( '.lexbunker-dialog .is-primary' ).textContent ), { timeout: BOOT_MS } );
+			await page.$eval( '.lexbunker-dialog .is-primary', ( node ) => node.click() );
+			const asked = await page.waitForFunction( () => document.querySelector( '.lexbunker-which-list .lexbunker-folder' ), { timeout: SETTLE_MS * 40 } ).then( () => true, () => false );
+			await wait( SETTLE_MS );
+			const question = await page.evaluate( measure );
+			question.cut.push( ...( asked ? [] : [ 'the question of which case was not asked' ] ), ...( await page.evaluate( () => {
+				const open = document.querySelector( 'dialog[open]' );
+				const box = open && open.getBoundingClientRect();
+				return box && box.left >= 0 && box.right <= document.documentElement.clientWidth + 1 ? [] : [ 'dialog not within the width' ];
+			} ) ) );
+			report( `${ at }, the question of which case`, question );
+			await page.keyboard.press( 'Escape' );
+			await wait( SETTLE_MS );
+
+			// The case made of that folder lacks papers its Document List names: the foot says how many, and a dialog lists them.
+			if ( downloadsCase ) {
+				const mine = await page.$eval( 'select.lexbunker-case', ( select ) => select.value );
+				await page.select( 'select.lexbunker-case', String( downloadsCase ) );
+				const counted = await page.waitForFunction( () => document.querySelector( '.lexbunker-missing-link' ) && ! document.querySelector( '.lexbunker-missing-link' ).hidden, { timeout: SETTLE_MS * 40 } ).then( () => true, () => false );
+				await wait( SETTLE_MS );
+				const foot = await page.evaluate( measure );
+				foot.cut.push( ...( counted ? [] : [ 'the foot does not count the papers that are not here yet' ] ) );
+				report( `${ at }, the list with the papers not here yet in its foot`, foot );
+				if ( counted ) {
+					await page.$eval( '.lexbunker-missing-link', ( node ) => node.scrollIntoView() );
+					await page.click( '.lexbunker-missing-link' );
+					await wait( SETTLE_MS );
+					const missing = await page.evaluate( measure );
+					missing.cut.push( ...( await page.evaluate( () => {
+						const open = document.querySelector( '.lexbunker-missing[open]' );
+						const box = open && open.getBoundingClientRect();
+						return box && box.left >= 0 && box.right <= document.documentElement.clientWidth + 1 ? [] : [ 'dialog not open or not within the width' ];
+					} ) ) );
+					report( `${ at }, the list of what is not here yet`, missing );
+					await page.keyboard.press( 'Escape' );
+					await wait( SETTLE_MS );
+				}
+				await page.select( 'select.lexbunker-case', mine );
+				await page.waitForFunction( () => document.querySelector( '.lexbunker-row' ), { timeout: BOOT_MS } );
+				await wait( SETTLE_MS );
+			}
+
 			const row = await page.$( '.lexbunker-row' );
 			if ( row ) {
 				await row.evaluate( ( node ) => node.scrollIntoView() );
@@ -212,6 +300,17 @@ try {
 		await page.close();
 	}
 } finally {
+	if ( downloadsCase ) {
+		const page = await browser.newPage();
+		if ( process.env.LEXBUNKER_COOKIES ) {
+			await browser.setCookie( ...JSON.parse( process.env.LEXBUNKER_COOKIES ) );
+		}
+		await page.goto( url, { waitUntil: 'networkidle2', timeout: BOOT_MS } );
+		await page.evaluate( async ( id ) => {
+			const { rest, nonce } = window.lexbunker;
+			await fetch( `${ rest }/cases/${ id }`, { method: 'DELETE', headers: { 'X-WP-Nonce': nonce } } );
+		}, downloadsCase );
+	}
 	await browser.close();
 }
 console.log( failed ? `${ failed } check(s) failed` : 'all checks passed' );

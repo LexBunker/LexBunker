@@ -4,6 +4,7 @@
  */
 import { test, expect, STEP_MS } from './site.mjs';
 import { mcp } from './agent.mjs';
+import { toCases, openFolder, addIt } from './folders.mjs';
 import { smallTargets, TARGET_PX, TARGET_WINDOWS } from '../../bin/lib/targets.mjs';
 
 /** The window the screen is measured in by the other tests, and put back to between states. */
@@ -13,8 +14,10 @@ const SETTLE_MS = 400;
 /** How long the scan of the made-up case may take to be read in the browser. */
 const OCR_WAIT_MS = 4 * 60 * 1000;
 const mailDialog = '.lexbunker-mail';
+/** The PDFs the made-up Downloads folder holds directly (bin/lib/generated-case.mjs). */
+const DOWNLOADS_PDFS = 17;
 
-test( `Every control a pointer presses measures ${ TARGET_PX } by ${ TARGET_PX } CSS pixels or more in each state of the screen (the list, passages found, a paper open, the list kept to one kind, the list kept to the Trial set, the words pane and its Text control, the More menu, each dialog, messages found, the kept addresses and their question, a message open, the bar after an agent has read and the list of what it read), at ${ TARGET_WINDOWS.map( ( size ) => size.width ).join( ' and ' ) } wide; a link among a sentence's words is not measured, and a checkbox is measured as its label`, async ( { page, roe, quiet } ) => {
+test( `Every control a pointer presses measures ${ TARGET_PX } by ${ TARGET_PX } CSS pixels or more in each state of the screen (the list, passages found, a paper open, the list kept to one kind, the list kept to the Trial set, the words pane and its Text control, the More menu, each dialog, messages found, the kept addresses and their question, a message open, the bar after an agent has read and the list of what it read), at ${ TARGET_WINDOWS.map( ( size ) => size.width ).join( ' and ' ) } wide; a link among a sentence's words is not measured, and a checkbox is measured as its label`, async ( { page, roe, quiet, copyFolder } ) => {
 	const small = [];
 	const counted = [];
 	/** Measures the state the screen is in, in each window; `holds` is what must still be in sight there for the state to be the one named. */
@@ -130,6 +133,23 @@ test( `Every control a pointer presses measures ${ TARGET_PX } by ${ TARGET_PX }
 	await page.evaluate( () => document.querySelector( '.lexbunker-agent-line' ).click() );
 	await page.waitForSelector( '.lexbunker-reads[open]' );
 	await measure( 'the list of what an agent read', '.lexbunker-reads[open]' );
+
+	await page.keyboard.press( 'Escape' );
+	await page.waitForFunction( () => ! document.querySelector( 'dialog[open]' ) );
+
+	// A folder that holds the papers of several cases asks which; the case chosen has papers its Document List names that the folder lacks, counted in the list's foot and listed in a dialog.
+	await toCases( page );
+	await openFolder( page, copyFolder( 'downloads' ) );
+	await addIt( page, DOWNLOADS_PDFS );
+	await page.waitForSelector( '.lexbunker-which-list .lexbunker-folder', { timeout: STEP_MS } );
+	await measure( 'the question of which case', '.lexbunker-which-list .lexbunker-folder' );
+	await page.keyboard.press( 'Enter' );
+	await page.waitForFunction( () => document.querySelector( '.lexbunker-missing-link' ) && ! document.querySelector( '.lexbunker-missing-link' ).hidden, undefined, { timeout: STEP_MS } );
+	await quiet();
+	await measure( 'the list with the papers not here yet counted in its foot', '.lexbunker-missing-link' );
+	await page.click( '.lexbunker-missing-link' );
+	await page.waitForSelector( '.lexbunker-missing[open]' );
+	await measure( 'the list of what is not here yet', '.lexbunker-missing[open] .lexbunker-missing-row' );
 
 	console.log( `Controls measured: ${ counted.join( '; ' ) }.` );
 	expect( small, `controls under ${ TARGET_PX } by ${ TARGET_PX }` ).toEqual( [] );

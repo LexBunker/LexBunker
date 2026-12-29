@@ -694,6 +694,70 @@ try {
 		await press( 'Escape' );
 	}
 
+	// --- a folder that holds the papers of several cases asks which, and the case chosen lists what NYSCEF's Document List names that its folder lacks ---
+	await fresh();
+	await openItem( 'Add a case' );
+	{
+		await page.waitForSelector( '.lexbunker-crumbs button' );
+		await page.$eval( '.lexbunker-crumbs button', ( node ) => node.click() );
+		for ( const name of [ 'cases', 'downloads' ] ) {
+			await page.waitForFunction( ( wanted ) => [ ...document.querySelectorAll( '.lexbunker-folder span' ) ].some( ( node ) => node.textContent === wanted ), { timeout: BOOT_MS }, name );
+			await page.evaluate( ( wanted ) => [ ...document.querySelectorAll( '.lexbunker-folder' ) ].find( ( node ) => node.firstChild.textContent === wanted ).click(), name );
+			await wait( SETTLE_MS );
+		}
+		await page.waitForFunction( () => /^Add this folder · \d+ PDFs$/.test( document.querySelector( '.lexbunker-dialog .is-primary' ).textContent ), { timeout: BOOT_MS } );
+		await page.$eval( '.lexbunker-dialog .is-primary', ( node ) => node.click() );
+		const asked = await page.waitForFunction( () => document.querySelector( '#lexbunker-chooser-title' )?.textContent === 'Which case is this?' && document.querySelector( '.lexbunker-which-list .lexbunker-folder' ), { timeout: BOOT_MS } ).then( () => true, () => false );
+		report( 'axe: the folder chooser asking which case', asked ? await axeFinds( page ) : 'a folder of three cases did not ask which' );
+		if ( asked ) {
+			// The keyboard is on the first choice, which is a stop of the list's own: the arrows walk the choices, and Tab stays inside the dialog.
+			const first = await page.evaluate( () => document.activeElement.closest( '.lexbunker-which-list' ) !== null && document.activeElement === document.querySelector( '.lexbunker-which-list .lexbunker-folder' ) );
+			await press( 'ArrowDown' );
+			const second = await page.evaluate( () => document.activeElement === document.querySelectorAll( '.lexbunker-which-list .lexbunker-folder' )[ 1 ] );
+			let inside = true;
+			for ( let tabs = 0; tabs < DIALOG_TABS && inside; tabs++ ) {
+				await press( 'Tab' );
+				inside = await page.evaluate( () => document.activeElement === document.body || !! document.activeElement.closest( 'dialog[open]' ) );
+			}
+			const names = await page.$$eval( '.lexbunker-which-list .lexbunker-folder', ( buttons ) => buttons.filter( ( button ) => ! ( button.textContent || '' ).trim() ).length );
+			report( 'keys: the question of which case starts on its first choice, the arrow keys walk the choices, and Tab stays in the dialog', ! first ? 'the keyboard did not start on the first choice' : ! second ? 'ArrowDown did not move to the second' : ! inside ? 'focus left the dialog' : names ? `${ names } choices have no name` : '' );
+			// Back to the folders, and the question again, then the first case.
+			await page.evaluate( () => [ ...document.querySelectorAll( '.lexbunker-dialog-row button' ) ].find( ( button ) => button.textContent === 'Back to the folders' ).click() );
+			await wait( SETTLE_MS );
+			report( 'the question of which case goes Back to the folders', ( await page.evaluate( () => document.querySelector( '#lexbunker-chooser-title' ).textContent === 'Add a case' && ! document.querySelector( '.lexbunker-folders:not(.lexbunker-which-list)' ).hidden ) ) ? '' : 'the folders were not shown again' );
+			await page.$eval( '.lexbunker-dialog .is-primary', ( node ) => node.click() );
+			await page.waitForSelector( '.lexbunker-which-list .lexbunker-folder', { timeout: BOOT_MS } );
+			await wait( SETTLE_MS );
+			await page.$eval( '.lexbunker-which-list .lexbunker-folder', ( node ) => node.click() );
+			await page.waitForFunction( () => ! document.querySelector( '.lexbunker-dialog' ).open, { timeout: BOOT_MS } );
+			// The foot says how many papers the case's Document List names that its folder lacks, once the case is shown.
+			const linked = await page.waitForFunction( () => document.querySelector( '.lexbunker-missing-link' ) && ! document.querySelector( '.lexbunker-missing-link' ).hidden, { timeout: BOOT_MS } ).then( () => true, () => false );
+			await wait( SETTLE_MS * 3 );
+			report( 'axe: the list with the papers not here yet in its foot', linked ? await axeFinds( page ) : 'the foot has no link to what is not here yet' );
+			if ( linked ) {
+				await activate( '.lexbunker-missing-link' );
+				const opened = await dialogOpen();
+				report( 'axe: the list of what is not here yet', opened ? await axeFinds( page ) : 'the dialog did not open' );
+				let kept = opened;
+				for ( let tabs = 0; tabs < DIALOG_TABS && kept; tabs++ ) {
+					await press( 'Tab' );
+					kept = await page.evaluate( () => document.activeElement === document.body || !! document.activeElement.closest( 'dialog[open]' ) );
+				}
+				await press( 'Escape' );
+				report( 'keys: the list of what is not here yet opens from the keyboard, keeps focus and closes with Escape', ! opened ? 'did not open' : ! kept ? 'focus left the dialog' : ( await dialogOpen() ) ? 'Escape did not close it' : '' );
+				report( '2.4.3: after the list of what is not here yet closes, focus is on the link that opened it', ( await page.evaluate( () => document.activeElement.matches( '.lexbunker-missing-link' ) ) ) ? '' : 'it is elsewhere' );
+			}
+			// The case added for this is taken off the site again, so the states after it are the ones they were.
+			await page.evaluate( async () => {
+				const { rest, nonce } = window.lexbunker;
+				await fetch( `${ rest }/cases/${ document.querySelector( '.lexbunker-case' ).value }`, { method: 'DELETE', headers: { 'X-WP-Nonce': nonce } } );
+			} );
+		} else {
+			await press( 'Escape' );
+		}
+	}
+	await fresh();
+
 	// --- the arrows walk the list, and Escape puts a tip away ---
 	await page.$eval( '.lexbunker-list', ( list ) => list.focus() );
 	await press( 'ArrowDown' );
