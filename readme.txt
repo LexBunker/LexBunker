@@ -12,17 +12,17 @@ A court case's papers in one place: browse the files, search every page, scans i
 
 == Description ==
 
-LexBunker reads the PDFs you downloaded from NYSCEF or PACER, in the folder they are already in, and keeps a record of them in WordPress. Scanned pages, which have no text of their own, are read with OCR for you, with nothing else to install, so they can be searched and cited like the rest. The files are never copied or sent anywhere. It can also add to a case the mail you choose, from Apple Mail on a Mac or from a mailbox exported from any mail program.
+LexBunker reads the PDFs you downloaded from NYSCEF or PACER, in the folder they are already in, and keeps a record of them in WordPress. Scanned pages have no text of their own, so it reads them with OCR for you, with nothing else to install, and you can search and cite them like the rest. The files are never copied or sent anywhere. It can also add to a case the mail you choose, from Apple Mail on a Mac or from a mailbox exported from any mail program.
 
 It does two things with that record.
 
-* A file explorer. Each case's papers in the court's order, with the document number, the filed date from the stamp, and the PDF beside the list. One search box looks through every page, scanned pages included, and opens the paper at the page it found. Where the court's document type says what a paper is (an order, a notice of entry, a statement of net worth, a trial exhibit list and so on), the list can be kept to papers of that kind, and you can say what a paper is yourself. The list can also be kept to the Trial set, and you can add a paper to it or take one out.
+* A file explorer. It lists each case's papers in the court's order, with the document number, the filed date from the stamp, and the PDF beside the list. One search box looks through every page, scanned pages included, and opens the paper at the page it found. Where the court's document type says what a paper is (an order, a notice of entry, a statement of net worth, a trial exhibit list and so on), the list can be kept to papers of that kind, and you can say what a paper is yourself. The list can also be kept to the Trial set, and you can add a paper to it or take one out.
 * Ten MCP tools. An agent can ask where the case stands, search it, read any page word for word, list what was filed and what was heard between two days, list the court's orders with the notices of entry the court's Document List ties to them, list the Trial set (the court's orders, each filer's latest statement of net worth, the trial's own papers and any paper you added), get a citation written the way the court writes it, and read the case's mail: the messages, a whole thread, and how much of each address has been added. The tools only read.
 * What your agent has read. While an agent is reading the case, the mark at the top of the screen lights and a line beside it says what was read; press the line for the list. The list keeps what was asked and the page it led to, never the words of the answer, and it stays on your site.
 
-Mail. Choose Mail in the bar, give an email address (or several, or a whole domain as @example.com) and say which of From, To and Cc count; days and a word narrow it. LexBunker looks through Apple Mail on a Mac, or through a mailbox exported from any mail program (a .mbox file, a .eml file, or a folder of them) when you give its path, and lists what it finds; only the messages you tick are added to the case. Update adds the mail already available for the addresses you have searched in that case, and can leave out automated notices. A message added is copied into the site: its words, and each PDF sent with it as a paper of its own. It is then listed, searched and cited with the papers, as "Email from Jane Roe to John Public, March 10, 2031, re: Schedule".
+To add mail, choose Mail in the bar, give an email address (or several, or a whole domain as @example.com) and say which of From, To and Cc count; days and a word narrow it. LexBunker looks through Apple Mail on a Mac, or through a mailbox exported from any mail program (a .mbox file, a .eml file, or a folder of them) when you give its path, and lists what it finds; only the messages you tick are added to the case. Update adds the mail already available for the addresses you have searched in that case, and can leave out automated notices. A message added is copied into the site: its words, and each PDF sent with it as a paper of its own. It is then listed, searched and cited with the papers, as "Email from Jane Roe to John Public, March 10, 2031, re: Schedule".
 
-Mail written out for an exhibit. `wp lexbunker correspondence` writes the messages in a case, the oldest first: each as a PDF with the message itself beside it, every file that was attached, one PDF of them all when asked, and a list of every file with its SHA-256. They go to `Correspondence` in the case's folder, under the address asked for, which is the one place LexBunker writes in that folder; what it writes there is not read back as the court's papers.
+For an exhibit, `wp lexbunker correspondence` writes out the messages in a case, the oldest first: each as a PDF with the message itself beside it, every file that was attached, one PDF of them all when asked, and a list of every file with its SHA-256. They go to `Correspondence` in the case's folder, under the address asked for, which is the one place LexBunker writes in that folder; what it writes there is not read back as the court's papers.
 
 Nothing on screen is a guess. A document number comes from the name the court's system gave the file, from the stamp on the page, or from a name that is the number and nothing else (Doc 34.pdf), and a filed date comes from the stamp only. A file that carries none of these is still listed, by its name.
 
@@ -37,11 +37,11 @@ The plugin never calls a model. Its only outside request is the check for a newe
 
 To read a folder from the command line: `wp lexbunker import /path/to/folder`, and for a folder of several cases `wp lexbunker import /path/to/folder --number=<index number>`.
 
-Installed from source rather than from a release, the plugin needs its OCR engine put in place once: `npm install && npm run vendor` in the plugin's folder. Without it everything else works and scanned pages are listed as not read.
+If you install the plugin from source rather than from a release, run `npm install && npm run vendor` once in the plugin's folder to put its OCR engine in place. Without it everything else works, and scanned pages are listed as not read.
 
 To connect an agent:
 
-1. In LexBunker, open the "⋯" menu, choose "Connect an agent…" and press "Make the settings for your agent". WordPress makes an application password for you and the settings appear, this once.
+1. In LexBunker, open the "⋯" menu, choose "Connect an agent…" and press "Make the settings for your agent". WordPress makes an application password for you, and the settings are shown only this once.
 2. Press "Copy" and paste them into your agent app's MCP settings file (the `mcpServers` section). If the file already has `mcpServers`, add the `lexbunker-…` entry to it.
 3. Restart the agent.
 
@@ -71,7 +71,7 @@ LexBunker never connects to NYSCEF or to any court. When NYSCEF's Document List 
 
 = What about scanned pages? =
 
-They are read with OCR, without your asking. When the server has `tesseract` and poppler installed, the import reads a page that has no text, and a scan the court stamped, whose only text is the stamp: the stamp is kept as the court set it and the page's words go under it. On any other server your browser reads it while the case is open: one quiet line says how far it has got, each page is kept as soon as it is read, and closing the tab only pauses it until your next visit. The OCR engine and its English language data are part of the plugin, so a page's picture never leaves your computer and nothing is downloaded from another site. English only.
+LexBunker reads them with OCR without your asking. When the server has `tesseract` and poppler installed, the import reads a page that has no text, and a scan the court stamped, whose only text is the stamp: the stamp is kept as the court set it and the page's words go under it. On any other server your browser reads it while the case is open: one quiet line says how far it has got, each page is kept as soon as it is read, and closing the tab only pauses it until your next visit. The OCR engine and its English language data are part of the plugin, so a page's picture never leaves your computer and nothing is downloaded from another site. It reads English only.
 
 = What if OCR got a word wrong? =
 

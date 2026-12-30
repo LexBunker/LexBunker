@@ -1,6 +1,6 @@
 # LexBunker
 
-A court case's papers in one place: browse the files, search every page, scans included, and let an agent read them over MCP. Scanned pages are read with OCR for you, with nothing else to install, so they can be searched and cited like the rest. A WordPress plugin; the papers stay in your folder, and the only request it makes is a check with GitHub for a new release. More at [lexbunker.org](https://lexbunker.org).
+A court case's papers in one place: browse the files, search every page, scans included, and let an agent read them over MCP. LexBunker reads scanned pages with OCR for you, with nothing else to install, so you can search and cite them like the rest. It is a WordPress plugin. The papers stay in your folder, and the only request it makes is a check with GitHub for a new release. More at [lexbunker.org](https://lexbunker.org).
 
 ## Install
 
@@ -42,7 +42,7 @@ The release workflow builds the zip and attaches `lexbunker-<version>.zip` and `
 
 ## Privacy
 
-The plugin makes one outside request: the check for a newer release, to GitHub's public API, at most every twelve hours, carrying no site address. `readme.txt` says exactly what; `define( 'LEXBUNKER_NO_UPDATE_CHECK', true );` turns it off.
+The plugin makes one outside request: at most every twelve hours, it asks GitHub's public API for the newest release, and the request carries no site address. `readme.txt` says exactly what it sends, and `define( 'LEXBUNKER_NO_UPDATE_CHECK', true );` in `wp-config.php` turns it off.
 
 ## License
 
