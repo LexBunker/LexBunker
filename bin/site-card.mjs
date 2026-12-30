@@ -23,25 +23,28 @@ const here = dirname( fileURLToPath( import.meta.url ) );
 const site = resolve( process.argv[ 2 ] || resolve( here, '../build/site' ) );
 const shot = readFileSync( resolve( site, 'img/case.webp' ) ).toString( 'base64' );
 
-/* The site's own tokens (site/site.css, DESIGN.md): its face, its greys and its ink-indigo. */
-const FACE = '-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,"Helvetica Neue",Arial,sans-serif';
-const TEXT = '#1D1D1F';
-const TEXT_2 = '#4D4D52';
-const BAND = '#F5F5F7';
+/* The site's own tokens (site/site.css, DESIGN.md), which are the plugin's (assets/explorer.css): its face, its greys, its hairline and its blue. */
+const FACE = '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+const TEXT = '#1D2327';
+const TEXT_2 = '#4A5057';
+const BAND = '#F6F7F7';
 const GROUND = '#FFFFFF';
-const ACCENT = '#2E3A8C';
-const ACCENT_DARK = '#A9B4FF';
+const HAIR = '#DFE2E5';
+const ACCENT = '#0A4A7D';
+const ACCENT_DARK = '#94C4F2';
 const HEADLINE = 'Find any page of your case, and cite it';
 const MARK = '<svg viewBox="34 96 192 192" xmlns="http://www.w3.org/2000/svg"><g fill="currentColor" fill-rule="evenodd" transform="translate(40,20)"><path d="M0,144 H36 V204 H180 V240 H0 Z"/><path d="M48,192 V144 L180,104 V192 Z M62,152 h26 v12 h-26 Z M98,141 h26 v12 h-26 Z M134,130 h26 v12 h-26 Z"/></g></svg>';
 
 const base = `
 *{box-sizing:border-box;margin:0}
-body{font-family:${ FACE };color:${ TEXT };background:${ BAND };overflow:hidden;-webkit-font-smoothing:antialiased}
-.brand{display:flex;align-items:center;justify-content:center;gap:.4em;font-weight:600;letter-spacing:-.01em}
-.brand .mark{display:block;color:${ ACCENT }}
-h1{font-weight:600;text-align:center;letter-spacing:-.015em;line-height:1.05}
+body{font-family:${ FACE };color:${ TEXT };background:${ BAND };overflow:hidden}
+.brand{display:flex;align-items:center;justify-content:center;gap:.4em;font-weight:600}
+/* The mark beside the name in the ink, as the site's header and the plugin draw it; the icons below are in the blue. */
+.brand .mark{display:block;color:${ TEXT }}
+h1{font-weight:600;text-align:center;line-height:1.1}
 p{text-align:center;color:${ TEXT_2 }}
-img.shot{display:block;margin:0 auto;border-radius:14px;box-shadow:0 4px 24px rgb(0 0 0 / 12%);background:${ GROUND }}
+/* The real screen at the plugin's one 6px corner, edged by one hairline ring: nothing is raised. */
+img.shot{display:block;margin:0 auto;border-radius:6px;box-shadow:0 0 0 1px ${ HAIR };background:${ GROUND }}
 `;
 
 /** A card: the name, the headline and a line centred at the top, and the real screen below them, running off the foot. */
@@ -87,7 +90,7 @@ body{width:${ size }px;height:${ size }px;background:${ ACCENT };display:flex;al
 </style><div class="mark">${ MARK }</div>`,
 	} );
 }
-// The tab icon follows the browser's appearance: the ink-indigo in light, the light indigo in dark.
+// The tab icon follows the browser's appearance: the plugin's blue in light, its light blue in dark.
 writeFileSync( resolve( site, 'favicon.svg' ), MARK.replace( '><g fill="currentColor"', `><style>g{fill:${ ACCENT }}@media (prefers-color-scheme:dark){g{fill:${ ACCENT_DARK }}}</style><g` ) + '\n' );
 
 const browser = await puppeteer.launch( { executablePath: chromePath(), headless: 'new', args: [ '--no-sandbox' ] } );
