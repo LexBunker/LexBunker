@@ -14,7 +14,7 @@ A court case's papers in one place: browse the files, search every page, scans i
 
 LexBunker reads the PDFs you downloaded from NYSCEF or PACER, in the folder they are already in, and keeps a record of them in WordPress. Scanned pages have no text of their own, so it reads them with OCR for you, with nothing else to install, and you can search and cite them like the rest. The files are never copied or sent anywhere. It can also add to a case the mail you choose, from Apple Mail on a Mac or from a mailbox exported from any mail program.
 
-It does two things with that record.
+It does three things with that record.
 
 * A file explorer. It lists each case's papers in the court's order, with the document number, the filed date from the stamp, and the PDF beside the list. One search box looks through every page, scanned pages included, and opens the paper at the page it found. Where the court's document type says what a paper is (an order, a notice of entry, a statement of net worth, a trial exhibit list and so on), the list can be kept to papers of that kind, and you can say what a paper is yourself. The list can also be kept to the Trial set, and you can add a paper to it or take one out.
 * Ten MCP tools. An agent can ask where the case stands, search it, read any page word for word, list what was filed and what was heard between two days, list the court's orders with the notices of entry the court's Document List ties to them, list the Trial set (the court's orders, each filer's latest statement of net worth, the trial's own papers and any paper you added), get a citation written the way the court writes it, and read the case's mail: the messages, a whole thread, and how much of each address has been added. The tools only read.
@@ -30,7 +30,7 @@ The plugin never calls a model. Its only outside request is the check for a newe
 
 == Installation ==
 
-1. Download lexbunker.zip from the latest release on the plugin's GitHub page, or install it from your site's Plugins screen with "Add New Plugin" and "Upload Plugin".
+1. Download lexbunker.zip from the latest release on the plugin's GitHub page, then upload it from your site's Plugins screen with "Add New Plugin" and "Upload Plugin".
 2. Activate the plugin.
 3. Open your site's front page and sign in. LexBunker is the front page; nobody sees it without signing in.
 4. Choose "Choose a folder…" and open the folder that holds the case's PDFs. On your own computer that is the folder you downloaded them to. If it holds the papers of more than one case, as your Downloads folder may, LexBunker asks which case it is and reads only that case's PDFs and NYSCEF's Document List for it; every other PDF stays where it is.
