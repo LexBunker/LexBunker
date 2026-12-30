@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+- The plugin's one-line description, on the Plugins screen and in its update details, says every page is searched, scans included, and both readmes say near the top that scanned pages are read with OCR for you, with nothing else to install.
+- The screen's tests run on four runners in about a third of the time, are skipped for a change to nothing but the docs, the notes, readme.txt or the website's picture scripts, and keep their traces when one fails.
+- Two of the screen's tests no longer fail by chance, and the website's pictures wait for the chosen case's papers before one is taken.
+
 ## 0.7.0
 
 - The Trial set groups statements of net worth by the party each is for when the court's Document List says so (a filer written as counsel for a side, a party appearing for themselves, or a note naming one side), and by the filer only when it does not, which each paper's `party_from` says.

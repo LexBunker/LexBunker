@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.7.0
+Stable tag: 0.7.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -97,6 +97,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.7.1 =
+Wording only: the plugin's description and readme say that scanned pages are read with OCR for you.
+
 = 0.7.0 =
 A Downloads folder of several cases asks which case to add, the list's foot says how many papers NYSCEF's Document List names that the folder lacks, and the Trial set lists each trial exhibit list.
 
@@ -146,6 +149,10 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.7.1 =
+* The plugin's description says every page is searched, scans included, and the readme says near the top that scanned pages are read with OCR for you, with nothing else to install.
+* For development: the screen's tests run on four runners in about a third of the time, and two of them no longer fail by chance.
 
 = 0.7.0 =
 * New: a folder that holds the papers of more than one case, as Downloads does, asks which case to add, and reads only the PDFs whose NYSCEF names carry its index number, with its Document List; `wp lexbunker import <folder> --number=<index number>` does the same, and `--all` reads every PDF under the folder as one case.

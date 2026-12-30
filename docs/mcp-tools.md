@@ -6,7 +6,7 @@ The papers of a court case kept on this site, and the mail a person chose to add
 
 |  |  |
 | --- | --- |
-| Server | LexBunker 0.7.0 |
+| Server | LexBunker 0.7.1 |
 | Endpoint | `https://example.test/wp-json/lexbunker/mcp` |
 | Permission | `lexbunker_can_read()`. Who may read a case: someone signed in who can edit posts, or the command line. |
 | The agent's password | `lexbunker_is_agent_password()`. Whether an application password is the one "Connect an agent…" makes: it carries the plugin's mark, or goes by one of the names the dialog gives, as one made before the mark does. Refuses the agent's password as it signs in, unless the request is a REST request for the MCP server. Refuses a REST request signed in with the agent's password before any route but the MCP server's answers it. |
