@@ -18,10 +18,11 @@ import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PLAYGROUND_CLI, PLAYGROUND_PHP, requirePlaygroundNode } from './lib/wordpress.mjs';
+import { PLAYGROUND_CLI, PLAYGROUND_PHP, PRESENCE_API, requirePlaygroundNode, requirePresenceApi } from './lib/wordpress.mjs';
 import { writeStressCase } from './lib/stress-case.mjs';
 
 requirePlaygroundNode();
+requirePresenceApi();
 
 const here = dirname( fileURLToPath( import.meta.url ) );
 const plugin = resolve( here, '..' );
@@ -92,6 +93,8 @@ writeFileSync(
 		login: true,
 		landingPage: '/',
 		steps: [
+			// The Presence API first, since the plugin requires it (Requires Plugins in lexbunker.php).
+			{ step: 'wp-cli', command: 'wp plugin activate presence-api' },
 			{ step: 'wp-cli', command: 'wp plugin activate lexbunker' },
 			...( bare ? [] : [
 				{ step: 'wp-cli', command: 'wp lexbunker import /cases/nyscef' },
@@ -115,6 +118,7 @@ const args = [
 	'--yes', PLAYGROUND_CLI, 'server',
 	'--blueprint', blueprint,
 	'--mount', `${ plugin }:/wordpress/wp-content/plugins/lexbunker`,
+	'--mount', `${ PRESENCE_API }:/wordpress/wp-content/plugins/presence-api`,
 	'--mount', `${ scratch }:/cases`,
 	'--mount', `${ resolve( scratch, 'pacer' ) }:${ FEDERAL }`,
 	'--php', PLAYGROUND_PHP,

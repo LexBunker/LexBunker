@@ -22,10 +22,11 @@ change, a `check` that names it to a person, and its `answer`.
 The keys: `php` and `wordpress`, the versions running; `pdftotext`,
 `pdftoppm` and `tesseract`, where each program is or that it is absent;
 `passwords`, whether WordPress will make the application password an
-agent signs in with; `mcp`, the address of the MCP endpoint; `table` and
-`schema`, whether the pages table is there and the version of the record;
-`cases`, `papers` and `unread_pages`, how much the record holds and how
-many pages nothing has read.
+agent signs in with; `presence`, whether the Presence API can show an
+agent reading (lexbunker_presence_doctor()); `mcp`, the address of the
+MCP endpoint; `table` and `schema`, whether the pages table is there
+and the version of the record; `cases`, `papers` and `unread_pages`, how
+much the record holds and how many pages nothing has read.
 
 - Returns `list<array{key: string, check: string, answer: string}>`
 

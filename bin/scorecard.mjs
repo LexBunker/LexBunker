@@ -249,11 +249,12 @@ function releaseCheck() {
 
 /**
  * The plugin in the release, activated in a WordPress of its own that has
- * nothing of the working tree: it must come up active with its table, its
- * five tools and its MCP server, which only the release's own vendor/ gives.
+ * nothing of the working tree but the Presence API, which the plugin requires:
+ * it must come up active with its table, its tools and its MCP server, which
+ * only the release's own vendor/ gives.
  */
 async function releaseActivates( folder ) {
-	const row = { id: 'release-active', group: 'Install', name: 'The plugin in the release activates on a stock WordPress, with its table and its ten tools' };
+	const row = { id: 'release-active', group: 'Install', name: 'The plugin in the release activates on a stock WordPress with the Presence API, with its table and its ten tools' };
 	if ( ! folder ) {
 		return { ...row, status: 'todo', detail: 'There is no release to activate.' };
 	}

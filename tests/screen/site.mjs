@@ -35,6 +35,8 @@ export const SET_ASIDE = 'screen-set-aside';
 export const SET_ASIDE_WORDS = 'An earlier correction of this page, set aside.';
 /** A page asked for with this in its address is on a site where application passwords are turned off. */
 export const PASSWORDS_OFF = 'screen-passwords=off';
+/** A page asked for with this in its address is on a site whose Presence API records nothing (Settings, General). */
+export const PRESENCE_OFF = 'screen-presence=off';
 /** While the browser holds a cookie of this name, one request reads one file of a folder, so a test can stand between two of them. */
 export const ONE_FILE_A_READ = 'screen_one_file_a_read';
 /** The made-up large case tests/screen/seed.php writes: its name and how many papers it holds. */
@@ -130,6 +132,11 @@ export const test = base.extend( {
 						step: 'writeFile',
 						path: '/wordpress/wp-content/mu-plugins/screen-passwords-off.php',
 						data: `<?php add_filter( 'wp_is_application_passwords_available', static fn ( $available ) => isset( $_GET['${ PASSWORDS_OFF.split( '=' )[ 0 ] }'] ) ? false : $available );`,
+					},
+					{
+						step: 'writeFile',
+						path: '/wordpress/wp-content/mu-plugins/screen-presence-off.php',
+						data: `<?php add_filter( 'wp_presence_recording_enabled', static fn ( $on ) => isset( $_GET['${ PRESENCE_OFF.split( '=' )[ 0 ] }'] ) ? false : $on );`,
 					},
 					{
 						step: 'writeFile',

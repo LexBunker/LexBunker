@@ -8,6 +8,7 @@
  * Version:           0.7.2
  * Requires at least: 7.2
  * Requires PHP:      8.4
+ * Requires Plugins:  presence-api
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       lexbunker
@@ -20,8 +21,9 @@
  * two ways: to a person as a file explorer (includes/explorer.php) and to
  * an agent as MCP tools (includes/tools.php, mail-tools.php, orders.php, trial.php), which
  * includes/connect.php helps an agent reach and includes/reads.php keeps a
- * line of, so a person sees what the agent has read. The command line asks the same
- * questions the tools answer (includes/class-lexbunker-cli.php,
+ * line of, so a person sees what the agent has read, and includes/presence.php
+ * keeps in the Presence API plugin whether it is reading right now. The
+ * command line asks the same questions the tools answer (includes/class-lexbunker-cli.php,
  * `wp lexbunker`), and includes/doctor.php says what the host can do. A
  * feature that serves none of these does not belong here.
  *
@@ -74,6 +76,7 @@ require_once __DIR__ . '/includes/mail-export.php';
 require_once __DIR__ . '/includes/search.php';
 require_once __DIR__ . '/includes/tools.php';
 require_once __DIR__ . '/includes/reads.php';
+require_once __DIR__ . '/includes/presence.php';
 require_once __DIR__ . '/includes/connect.php';
 require_once __DIR__ . '/includes/login-item.php';
 require_once __DIR__ . '/includes/explorer.php';

@@ -69,9 +69,10 @@ export function zipFaults( zip, version ) {
 		}
 		const folder = join( scratch, SLUG );
 		const main = readFileSync( join( folder, 'lexbunker.php' ), 'utf8' );
-		for ( const field of [ 'Plugin Name:       LexBunker', `Version:           ${ version }`, 'Text Domain:       lexbunker' ] ) {
+		// Requires Plugins must name the Presence API's slug and nothing else, or WordPress drops it without a word.
+		for ( const field of [ 'Plugin Name:       LexBunker', `Version:           ${ version }`, 'Requires Plugins:  presence-api\n', 'Text Domain:       lexbunker' ] ) {
 			if ( ! main.includes( field ) ) {
-				faults.push( `The plugin header lacks "${ field.replace( /\s+/g, ' ' ) }".` );
+				faults.push( `The plugin header lacks "${ field.replace( /\s+/g, ' ' ).trim() }".` );
 			}
 		}
 		const readme = readFileSync( join( folder, 'readme.txt' ), 'utf8' );

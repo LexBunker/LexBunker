@@ -59,6 +59,14 @@ function lexbunker_render_front(): void {
 		auth_redirect();
 		wp_die( esc_html__( 'Your account on this site may not read the cases.', 'lexbunker' ), '', array( 'response' => 403 ) );
 	}
+	// Without the Presence API the screen could not show an agent reading, so it says what to do instead (includes/presence.php).
+	$missing = lexbunker_presence_missing();
+	if ( '' !== $missing ) {
+		status_header( 503 );
+		nocache_headers();
+		lexbunker_render_not_ready( $missing );
+		exit;
+	}
 	$boot = array(
 		'rest'      => esc_url_raw( rest_url( LEXBUNKER_REST ) ),
 		'nonce'     => wp_create_nonce( 'wp_rest' ),

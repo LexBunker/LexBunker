@@ -30,10 +30,11 @@ The plugin never calls a model. Its only outside request is the check for a newe
 
 == Installation ==
 
-1. Download lexbunker.zip from the latest release on the plugin's GitHub page, then upload it from your site's Plugins screen with "Add New Plugin" and "Upload Plugin".
-2. Activate the plugin.
-3. Open your site's front page and sign in. LexBunker is the front page; nobody sees it without signing in.
-4. Choose "Choose a folder…" and open the folder that holds the case's PDFs. On your own computer that is the folder you downloaded them to. If it holds the papers of more than one case, as your Downloads folder may, LexBunker asks which case it is and reads only that case's PDFs and NYSCEF's Document List for it; every other PDF stays where it is.
+1. On your site's Plugins screen, choose "Add New Plugin", search for Presence API, and install and activate it. LexBunker requires it, and WordPress will not activate LexBunker without it.
+2. Download lexbunker.zip from the latest release on the plugin's GitHub page, then upload it from your site's Plugins screen with "Add New Plugin" and "Upload Plugin".
+3. Activate the plugin.
+4. Open your site's front page and sign in. LexBunker is the front page; nobody sees it without signing in.
+5. Choose "Choose a folder…" and open the folder that holds the case's PDFs. On your own computer that is the folder you downloaded them to. If it holds the papers of more than one case, as your Downloads folder may, LexBunker asks which case it is and reads only that case's PDFs and NYSCEF's Document List for it; every other PDF stays where it is.
 
 To read a folder from the command line: `wp lexbunker import /path/to/folder`, and for a folder of several cases `wp lexbunker import /path/to/folder --number=<index number>`.
 
@@ -80,6 +81,10 @@ Open the paper and choose "Check the words" under the page. The page's words app
 = Is it accessible? =
 
 It is built to WCAG 2.2 level AAA, with high contrast as the default look; docs/accessibility.md lists each criterion and where it stands.
+
+= Why does it need the Presence API? =
+
+LexBunker keeps in it whether an agent is reading right now, so the screen lights its mark while one is. Each answer an agent gets writes a row that lasts 20 seconds and holds nothing of a case. If the Presence API is missing, older than 0.20.0 or set to record nothing, the front page says what to do, and the agent's tools answer only that until it is ready.
 
 = Does it check for updates? =
 

@@ -487,8 +487,10 @@ Answered by `lexbunker_route_restore_words()`.
 ## GET `/lexbunker/v1/reads`
 
 Answers the screen: `last`, the newest line or null; `ago`, the seconds
-since it by this site's own clock, or null; `kept`, how many lines there
-are; and `rows`, the newest of them, as many as were asked for.
+since it by this site's own clock, or null; `reading`, whether an agent
+answered in the last LEXBUNKER_AGENT_HERE seconds, as the Presence API
+keeps it (lexbunker_agent_is_here()); `kept`, how many lines there are;
+and `rows`, the newest of them, as many as were asked for.
 
 Permission: `lexbunker_can_see_reads()`. Who may see what an agent has read: someone who may read the cases, signed in to this site in a browser.
 

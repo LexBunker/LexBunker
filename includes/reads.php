@@ -144,8 +144,10 @@ function lexbunker_register_reads_routes(): void {
 
 /**
  * Answers the screen: `last`, the newest line or null; `ago`, the seconds
- * since it by this site's own clock, or null; `kept`, how many lines there
- * are; and `rows`, the newest of them, as many as were asked for.
+ * since it by this site's own clock, or null; `reading`, whether an agent
+ * answered in the last LEXBUNKER_AGENT_HERE seconds, as the Presence API
+ * keeps it (lexbunker_agent_is_here()); `kept`, how many lines there are;
+ * and `rows`, the newest of them, as many as were asked for.
  *
  * @param WP_REST_Request $request The request.
  *
@@ -155,10 +157,11 @@ function lexbunker_route_reads( WP_REST_Request $request ): array {
 	$rows = (int) $request['rows'];
 	$last = lexbunker_reads( 1 );
 	return array(
-		'last' => $last ? $last[0] : null,
-		'ago'  => $last ? max( 0, time() - $last[0]['at'] ) : null,
-		'kept' => lexbunker_reads_count(),
-		'rows' => $rows ? lexbunker_reads( $rows ) : array(),
+		'last'    => $last ? $last[0] : null,
+		'ago'     => $last ? max( 0, time() - $last[0]['at'] ) : null,
+		'reading' => lexbunker_agent_is_here(),
+		'kept'    => lexbunker_reads_count(),
+		'rows'    => $rows ? lexbunker_reads( $rows ) : array(),
 	);
 }
 
@@ -352,7 +355,9 @@ function lexbunker_read_line( string $tool, array $input, array $answer ): ?arra
  *
  * Nothing is written for another plugin's server, for a tool that is not
  * one of them, or for a call that ended in an error: the agent was
- * told only what was wrong, and read nothing.
+ * told only what was wrong, and read nothing. An answer that is kept also
+ * says, in the Presence API, that the person's agent is reading
+ * (lexbunker_agent_here()).
  *
  * @param mixed  $result    What the tool answered.
  * @param mixed  $args      What it was asked.
@@ -368,8 +373,8 @@ function lexbunker_record_read( $result, $args = array(), $tool_name = '', $mcp_
 	}
 	$tool = (string) preg_replace( '/^lexbunker[-\/]/', '', (string) $tool_name );
 	$line = lexbunker_read_line( $tool, is_array( $args ) ? $args : array(), $result );
-	if ( $line ) {
-		lexbunker_keep_read( $line );
+	if ( $line && lexbunker_keep_read( $line ) ) {
+		lexbunker_agent_here( get_current_user_id() );
 	}
 	return $result;
 }

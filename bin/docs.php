@@ -673,6 +673,7 @@ function lexbunker_docs_index_page( string $plugin, string $header, array $pages
 			array( 'Version', $data['Version'] ),
 			array( 'Requires WordPress', $data['RequiresWP'] ),
 			array( 'Requires PHP', $data['RequiresPHP'] ),
+			array( 'Requires plugins', 'Presence API ' . LEXBUNKER_PRESENCE_LEAST . ' or later (' . $data['RequiresPlugins'] . ')' ),
 			array( 'License', get_file_data( $plugin . '/lexbunker.php', array( 'License' => 'License' ) )['License'] ),
 		)
 	);

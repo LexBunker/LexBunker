@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "237257bfc93a94f4b4d2ce81d9b06391",
+    "content-hash": "b9f2ea9182df2c854954eeaa868b9c0b",
     "packages": [
         {
             "name": "automattic/jetpack-autoloader",
@@ -676,6 +676,17 @@
             "time": "2026-08-06T00:17:32+00:00"
         },
         {
+            "name": "wordpress/presence-api",
+            "version": "0.22.0",
+            "dist": {
+                "type": "zip",
+                "url": "https://github.com/WordPress/presence-api/releases/download/v0.22.0/presence-api.zip",
+                "shasum": "065978c4d89b42a33bf2a39fdc1931e7ea0c9222"
+            },
+            "type": "library",
+            "description": "The Presence API plugin, which LexBunker requires: put beside LexBunker in the WordPress that the checks start, never shipped with it."
+        },
+        {
             "name": "wp-coding-standards/wpcs",
             "version": "3.4.1",
             "source": {
@@ -751,5 +762,5 @@
         "php": ">=8.4"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.6.0"
 }

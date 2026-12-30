@@ -4,7 +4,7 @@ A court case's papers in one place: browse the files, search every page, scans i
 
 ## Install
 
-Download [lexbunker.zip](https://github.com/LexBunker/LexBunker/releases/latest/download/lexbunker.zip) from the latest release, then on your WordPress site choose Plugins, Add New Plugin, Upload Plugin, and activate it. The Plugins screen offers each later release as an update. It needs WordPress 7.2 and PHP 8.4.
+On your WordPress site, choose Plugins, Add New Plugin, search for Presence API, and install and activate it. Then download [lexbunker.zip](https://github.com/LexBunker/LexBunker/releases/latest/download/lexbunker.zip) from the latest release, choose Add New Plugin, Upload Plugin, and activate it. The Plugins screen offers each later release as an update. It needs WordPress 7.2, PHP 8.4 and the Presence API plugin, 0.20.0 or later, which keeps whether an agent is reading right now.
 
 ## Build
 

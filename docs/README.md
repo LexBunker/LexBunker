@@ -12,8 +12,9 @@ mime.php), and it shows that record
 two ways: to a person as a file explorer (includes/explorer.php) and to
 an agent as MCP tools (includes/tools.php, mail-tools.php, orders.php, trial.php), which
 includes/connect.php helps an agent reach and includes/reads.php keeps a
-line of, so a person sees what the agent has read. The command line asks the same
-questions the tools answer (includes/class-lexbunker-cli.php,
+line of, so a person sees what the agent has read, and includes/presence.php
+keeps in the Presence API plugin whether it is reading right now. The
+command line asks the same questions the tools answer (includes/class-lexbunker-cli.php,
 `wp lexbunker`), and includes/doctor.php says what the host can do. A
 feature that serves none of these does not belong here.
 
@@ -22,6 +23,7 @@ feature that serves none of these does not belong here.
 | Version | 0.7.2 |
 | Requires WordPress | 7.2 |
 | Requires PHP | 8.4 |
+| Requires plugins | Presence API 0.20.0 or later (presence-api) |
 | License | GPL-2.0-or-later |
 
 ## Pages
@@ -70,6 +72,7 @@ feature that serves none of these does not belong here.
 | [includes/orders.php](reference/php/orders.md) | The orders tool: each order of the court, oldest first, with the notices of entry the court's own list ties to it and the papers of service listed after each notice. |
 | [includes/pacer.php](reference/php/pacer.md) | PACER's Docket Report: a federal court's own list of a case's entries. |
 | [includes/pdf-write.php](reference/php/pdf-write.md) | Writing a PDF of plain words: headed sections, each beginning a page, with a bookmark for each and the page's number at its foot. |
+| [includes/presence.php](reference/php/presence.md) | Whether an agent is reading right now, kept in the Presence API plugin, which LexBunker requires (the `Requires Plugins` line of lexbunker.php). |
 | [includes/read.php](reference/php/read.md) | Reading a PDF: the words on each page, and what the court put on the file. |
 | [includes/reads.php](reference/php/reads.md) | What an agent has read: a line for each answer one of the tools gave over MCP, kept on this site so the person whose case it is can see what was asked for and when. |
 | [includes/record.php](reference/php/record.md) | The record: what WordPress keeps about a case. |

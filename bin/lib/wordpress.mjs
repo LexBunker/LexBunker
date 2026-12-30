@@ -1,16 +1,38 @@
 /**
  * A throwaway WordPress with this plugin active, for the tools in bin/ that
- * must ask a running WordPress something: the scorecard and the docs.
+ * must ask a running WordPress something: the scorecard and the docs. The
+ * Presence API, which the plugin requires, is activated first.
  *
  * It is WordPress Playground, started from a blueprint the caller's steps
  * are written into. Nothing of it is kept: stopping it forgets the site.
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** The file the blueprint's last step leaves in the caller's folder, so it means every step before it has run. */
 const DONE = 'done';
+
+/**
+ * The Presence API every throwaway WordPress activates before the plugin,
+ * which requires it (Requires Plugins in lexbunker.php): the release that
+ * composer.json pins as a dev package, so `composer install` puts it here and
+ * a release, built with --no-dev, never carries it.
+ */
+export const PRESENCE_API = resolve( dirname( fileURLToPath( import.meta.url ) ), '../../vendor/wordpress/presence-api' );
+
+/**
+ * Stops the caller, with what to do, when the Presence API is not where
+ * PRESENCE_API says, rather than letting WordPress refuse to activate the
+ * plugin.
+ */
+export function requirePresenceApi() {
+	if ( ! existsSync( resolve( PRESENCE_API, 'presence-api.php' ) ) ) {
+		console.error( `The Presence API is not in ${ PRESENCE_API }. Run composer install, then run this again.` );
+		process.exit( 1 );
+	}
+}
 
 /** The PHP every throwaway WordPress runs: the oldest the plugin supports (Requires PHP in lexbunker.php). */
 export const PLAYGROUND_PHP = '8.4';
@@ -60,6 +82,7 @@ export function requirePlaygroundNode() {
  */
 export function startWordPress( { plugin, port, out, outAt, steps = [], mounts = [] } ) {
 	requirePlaygroundNode();
+	requirePresenceApi();
 	const site = `http://127.0.0.1:${ port }`;
 	const blueprint = resolve( out, 'blueprint.json' );
 	rmSync( resolve( out, DONE ), { force: true } );
@@ -68,6 +91,7 @@ export function startWordPress( { plugin, port, out, outAt, steps = [], mounts =
 		JSON.stringify( {
 			preferredVersions: { php: PLAYGROUND_PHP, wp: 'latest' },
 			steps: [
+				{ step: 'wp-cli', command: 'wp plugin activate presence-api' },
 				{ step: 'wp-cli', command: 'wp plugin activate lexbunker' },
 				...steps,
 				{ step: 'writeFile', path: `${ outAt }/${ DONE }`, data: DONE },
@@ -80,6 +104,7 @@ export function startWordPress( { plugin, port, out, outAt, steps = [], mounts =
 			'--yes', PLAYGROUND_CLI, 'server',
 			'--blueprint', blueprint,
 			'--mount', `${ plugin }:/wordpress/wp-content/plugins/lexbunker`,
+			'--mount', `${ PRESENCE_API }:/wordpress/wp-content/plugins/presence-api`,
 			'--mount', `${ out }:${ outAt }`,
 			...mounts.flatMap( ( mount ) => [ '--mount', mount ] ),
 			'--php', PLAYGROUND_PHP,

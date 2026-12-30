@@ -499,6 +499,13 @@ body {
 	text-align: center;
 }
 
+/* The page that waits for the Presence API (includes/presence.php) has a link for its one button, drawn as one. */
+a.lexbunker-button {
+	display: inline-flex;
+	align-items: center;
+	text-decoration: none;
+}
+
 .lexbunker-first-links {
 	display: flex;
 	flex-wrap: wrap;

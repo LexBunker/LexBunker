@@ -11,7 +11,9 @@ from here.
 ## Layout
 
 - `lexbunker.php`, `includes/`: the plugin. Procedural PHP 8.4, every
-  function `lexbunker_…`, one concern per file, WordPress 7.2 or later.
+  function `lexbunker_…`, one concern per file, WordPress 7.2 or later and
+  the Presence API plugin 0.20.0 or later (`Requires Plugins`), whose release
+  composer.json pins as a dev package for the checks.
 - `assets/`: plain ES modules and CSS, no build step. `explorer.js` and
   `explorer.css` are the one screen; `mail.js`, `reads.js`, `connect.js` and
   the rest are its parts.

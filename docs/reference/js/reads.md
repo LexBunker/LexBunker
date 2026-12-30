@@ -7,10 +7,12 @@ slots while an answer has just been given over MCP, a line beside it says
 what was read, and pressing that line lists everything the agent has read.
 
 The site writes a line for each answer a tool gives an agent over
-MCP (includes/reads.php). This asks for the newest one every few seconds
-while the page can be seen, and for the list when it is opened. Until
-an agent has read something the bar is as it always was: the mark alone,
-and nothing more to press.
+MCP (includes/reads.php), and keeps a row in the Presence API for a few
+seconds after it (includes/presence.php). This asks for the newest line,
+and whether that row is there, every few seconds while the page can be
+seen, and for the list when it is opened. The mark is lit while the row
+is. Until an agent has read something the bar is as it always was: the
+mark alone, and nothing more to press.
 
 The slots' sweep is the one movement the screen has. It is the stylesheet's
 (explorer.css); here the mark is only told when it is being read and

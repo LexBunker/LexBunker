@@ -4,10 +4,12 @@
  * what was read, and pressing that line lists everything the agent has read.
  *
  * The site writes a line for each answer a tool gives an agent over
- * MCP (includes/reads.php). This asks for the newest one every few seconds
- * while the page can be seen, and for the list when it is opened. Until
- * an agent has read something the bar is as it always was: the mark alone,
- * and nothing more to press.
+ * MCP (includes/reads.php), and keeps a row in the Presence API for a few
+ * seconds after it (includes/presence.php). This asks for the newest line,
+ * and whether that row is there, every few seconds while the page can be
+ * seen, and for the list when it is opened. The mark is lit while the row
+ * is. Until an agent has read something the bar is as it always was: the
+ * mark alone, and nothing more to press.
  *
  * The slots' sweep is the one movement the screen has. It is the stylesheet's
  * (explorer.css); here the mark is only told when it is being read and
@@ -28,8 +30,6 @@ import { el } from './dom.js';
 import { voice, speak } from './speak.js';
 import { tipText, putAwayTip } from './tip.js';
 
-/** Seconds after an answer during which the agent counts as reading. */
-const READING_S = 8;
 /** Milliseconds between two asks while something is happening. */
 const ASK_MS = 3000;
 /** Milliseconds between two asks once nothing has happened for a while. */
@@ -171,10 +171,10 @@ const NOT_LIVE = 'What your agent has read';
 /** Whether the line and the mark are kept up to date as the agent reads. */
 let live = true;
 
-/** Lights the mark or lets it go dark, and writes the line beside it, from the newest line the site told of. */
-const show = ( seconds ) => {
+/** Lights the mark or lets it go dark, and writes the line beside it, from the newest line the site told of and whether the site says an agent is reading. */
+const show = ( seconds, here = false ) => {
 	const holder = slots.parentNode?.parentNode;
-	const now = live && last !== null && seconds !== null && seconds <= READING_S;
+	const now = live && last !== null && seconds !== null && true === here;
 	if ( ! holder ) {
 		return;
 	}
@@ -228,7 +228,7 @@ const askAgain = async () => {
 			return;
 		}
 		last = told.last;
-		show( told.ago );
+		show( told.ago, told.reading );
 	} catch ( error ) {
 		// A site that does not answer this time is asked again; the mark stays as it was.
 	}

@@ -20,10 +20,11 @@ defined( 'ABSPATH' ) || exit;
  * The keys: `php` and `wordpress`, the versions running; `pdftotext`,
  * `pdftoppm` and `tesseract`, where each program is or that it is absent;
  * `passwords`, whether WordPress will make the application password an
- * agent signs in with; `mcp`, the address of the MCP endpoint; `table` and
- * `schema`, whether the pages table is there and the version of the record;
- * `cases`, `papers` and `unread_pages`, how much the record holds and how
- * many pages nothing has read.
+ * agent signs in with; `presence`, whether the Presence API can show an
+ * agent reading (lexbunker_presence_doctor()); `mcp`, the address of the
+ * MCP endpoint; `table` and `schema`, whether the pages table is there
+ * and the version of the record; `cases`, `papers` and `unread_pages`, how
+ * much the record holds and how many pages nothing has read.
  *
  * @return list<array{key: string, check: string, answer: string}>
  */
@@ -45,6 +46,7 @@ function lexbunker_doctor(): array {
 		'pdftoppm'     => array( 'pdftoppm (poppler), makes a picture of a scanned page', lexbunker_doctor_program( 'pdftoppm', __( 'not found; scanned pages are read in the browser instead', 'lexbunker' ) ) ),
 		'tesseract'    => array( 'tesseract, reads a scanned page', lexbunker_doctor_program( 'tesseract', __( 'not found; scanned pages are read in the browser instead', 'lexbunker' ) ) ),
 		'passwords'    => array( 'Application passwords, which an agent signs in with', '' === $blocked ? __( 'available', 'lexbunker' ) : __( 'not available.', 'lexbunker' ) . ' ' . $blocked ),
+		'presence'     => array( 'Presence API, which shows when an agent is reading', lexbunker_presence_doctor() ),
 		'mcp'          => array( 'MCP endpoint', esc_url_raw( rest_url( LEXBUNKER_MCP_ROUTE ) ) ),
 		'table'        => array( 'Pages table', $present ? $table : __( 'missing', 'lexbunker' ) ),
 		'schema'       => array( 'Schema version', LEXBUNKER_SCHEMA === $schema ? $schema : sprintf( '%s (the plugin is at %s)', '' === $schema ? __( 'none', 'lexbunker' ) : $schema, LEXBUNKER_SCHEMA ) ),

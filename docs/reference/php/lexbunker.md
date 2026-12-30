@@ -10,8 +10,9 @@ mime.php), and it shows that record
 two ways: to a person as a file explorer (includes/explorer.php) and to
 an agent as MCP tools (includes/tools.php, mail-tools.php, orders.php, trial.php), which
 includes/connect.php helps an agent reach and includes/reads.php keeps a
-line of, so a person sees what the agent has read. The command line asks the same
-questions the tools answer (includes/class-lexbunker-cli.php,
+line of, so a person sees what the agent has read, and includes/presence.php
+keeps in the Presence API plugin whether it is reading right now. The
+command line asks the same questions the tools answer (includes/class-lexbunker-cli.php,
 `wp lexbunker`), and includes/doctor.php says what the host can do. A
 feature that serves none of these does not belong here.
 

@@ -2727,7 +2727,7 @@ if ( ! is_wp_error( $loose ) ) {
 /* ---- The command line ---- */
 
 /** The keys lexbunker_doctor() answers with, in its order. */
-const SCORECARD_DOCTOR_KEYS = array( 'php', 'wordpress', 'pdftotext', 'pdftoppm', 'tesseract', 'passwords', 'mcp', 'table', 'schema', 'cases', 'papers', 'unread_pages', 'unfolded' );
+const SCORECARD_DOCTOR_KEYS = array( 'php', 'wordpress', 'pdftotext', 'pdftoppm', 'tesseract', 'passwords', 'presence', 'mcp', 'table', 'schema', 'cases', 'papers', 'unread_pages', 'unfolded' );
 
 // One command, run in this WordPress as WP-CLI runs it, and what it printed: `stdout`, `stderr` and `return_code`.
 $wp = static function ( string $command ): object {
@@ -4040,6 +4040,111 @@ $check(
 );
 
 $check(
+	'presence-agent-row',
+	'What an agent has read',
+	'Each answer kept over MCP writes one row in the Presence API room ' . LEXBUNKER_PRESENCE_ROOM . ' for the person the agent signs in as, with nothing in it; an error and another plugin\'s server write none, and the screen is told an agent is reading only while a row from the last ' . LEXBUNKER_AGENT_HERE . ' seconds names its own person',
+	static function () use ( $case, $reads_over, $reads_ask ) {
+		if ( '' !== lexbunker_presence_missing() ) {
+			return 'The Presence API is not ready here: ' . lexbunker_presence_missing() . '.';
+		}
+		$user  = get_current_user_id();
+		$mine  = LEXBUNKER_AGENT_CLIENT . $user;
+		$other = LEXBUNKER_AGENT_CLIENT . ( $user + 1000 );
+		$rows  = static fn (): array => array_map( static fn ( $row ): array => (array) $row, wp_get_presence( LEXBUNKER_PRESENCE_ROOM, array( 'client_prefix' => LEXBUNKER_AGENT_CLIENT ) ) );
+		$clear = static function () use ( $rows ): void {
+			foreach ( $rows() as $row ) {
+				wp_remove_presence( LEXBUNKER_PRESENCE_ROOM, $row['client_id'] );
+			}
+		};
+		$clear();
+		lexbunker_clear_reads();
+		$said = array( 'before' => $reads_ask( 'GET' )->get_data()['reading'] ?? 'missing' );
+		// Refused, and asked of a server that is not this plugin's.
+		$reads_over( 'document', $case + array( 'number' => 9999 ) );
+		$reads_over( 'document', $case + array( 'number' => 5 ), 'another-plugin' );
+		$said['rows after an error and another server'] = count( $rows() );
+		$reads_over( 'document', $case + array( 'number' => 5 ) );
+		$written = $rows();
+		$said['rows after an answer'] = array_map( static fn ( array $row ): array => array( $row['client_id'], (int) $row['user_id'], $row['data'] ), $written );
+		$told = $reads_ask( 'GET' )->get_data();
+		$said['told']    = $told['reading'] ?? 'missing';
+		$said['answers'] = implode( ',', array_keys( $told ) );
+		// A row from longer ago than the window, whatever its own expiry, does not count.
+		$clear();
+		wp_set_presence(
+			LEXBUNKER_PRESENCE_ROOM,
+			$mine,
+			array(),
+			array(
+				'user_id'    => $user,
+				'date_gmt'   => gmdate( 'Y-m-d H:i:s', time() - LEXBUNKER_AGENT_HERE - 1 ),
+				'expires_in' => 3 * LEXBUNKER_AGENT_HERE,
+			)
+		);
+		$said['told of a row from before the window'] = $reads_ask( 'GET' )->get_data()['reading'] ?? 'missing';
+		// Nor does a row whose client ID names someone other than the person it was written for.
+		$clear();
+		wp_set_presence( LEXBUNKER_PRESENCE_ROOM, $other, array(), array( 'user_id' => $user ) );
+		$said['told of a row that names another person'] = $reads_ask( 'GET' )->get_data()['reading'] ?? 'missing';
+		$clear();
+		lexbunker_clear_reads();
+		$want = array(
+			'before'                                  => false,
+			'rows after an error and another server'  => 0,
+			'rows after an answer'                    => array( array( $mine, $user, array() ) ),
+			'told'                                    => true,
+			'answers'                                 => 'last,ago,reading,kept,rows',
+			'told of a row from before the window'    => false,
+			'told of a row that names another person' => false,
+		);
+		return $want === $said ? true : 'Found ' . wp_json_encode( $said ) . '.';
+	}
+);
+
+$check(
+	'presence-not-ready',
+	'What an agent has read',
+	'While the Presence API records nothing, LexBunker\'s tools refuse before anything is read and no line is kept, another plugin\'s server is let through, the front page says what to do, and the doctor says why',
+	static function () use ( $case, $reads_over, $reads_server ) {
+		$off = static fn (): bool => false;
+		add_filter( 'wp_presence_recording_enabled', $off );
+		try {
+			lexbunker_clear_reads();
+			$asked = $case + array( 'number' => 5 );
+			$said  = array( 'missing' => lexbunker_presence_missing() );
+			$ours  = apply_filters( 'mcp_adapter_pre_tool_call', $asked, 'lexbunker-document', null, $reads_server( 'lexbunker' ) );
+			$said['ours']    = is_wp_error( $ours ) ? $ours->get_error_code() : 'let through';
+			$said['another'] = apply_filters( 'mcp_adapter_pre_tool_call', $asked, 'another-document', null, $reads_server( 'another-plugin' ) ) === $asked ? 'let through' : 'refused';
+			$said['lines']   = lexbunker_reads_count();
+			ob_start();
+			lexbunker_render_not_ready( lexbunker_presence_missing() );
+			$page = (string) ob_get_clean();
+			$said['page'] = array(
+				str_contains( $page, '<h1>LexBunker needs the Presence API plugin</h1>' ),
+				str_contains( $page, 'Record who is working where in the admin' ),
+				str_contains( $page, esc_url( admin_url( 'options-general.php' ) ) ),
+				1 === substr_count( $page, '<main' ),
+			);
+			$doctor = array_column( lexbunker_doctor(), 'answer', 'key' );
+			$said['doctor'] = str_starts_with( $doctor['presence'] ?? '', 'recording nothing' );
+		} finally {
+			remove_filter( 'wp_presence_recording_enabled', $off );
+		}
+		$said['after'] = lexbunker_presence_missing();
+		$want = array(
+			'missing' => 'off',
+			'ours'    => 'lexbunker_presence_missing',
+			'another' => 'let through',
+			'lines'   => 0,
+			'page'    => array( true, true, true, true ),
+			'doctor'  => true,
+			'after'   => '',
+		);
+		return $want === $said ? true : 'Found ' . wp_json_encode( $said ) . '.';
+	}
+);
+
+$check(
 	'reads-cap',
 	'What an agent has read',
 	'Only the newest ' . LEXBUNKER_READS_KEPT . ' lines are kept, and two written at the same moment are both there',
@@ -4206,6 +4311,9 @@ $check(
 			foreach ( $made as $key => $one ) {
 				$wp_rest_application_password_uuid = $one[1]['uuid'];
 				$said[ "{$key}, users/me" ]        = rest_do_request( new WP_REST_Request( 'GET', '/wp/v2/users/me' ) )->get_status();
+				$presence                          = new WP_REST_Request( 'GET', '/wp-presence/v1/presence' );
+				$presence->set_query_params( array( 'room' => LEXBUNKER_PRESENCE_ROOM ) );
+				$said[ "{$key}, presence" ] = rest_do_request( $presence )->get_status();
 			}
 		} finally {
 			remove_filter( 'application_password_is_api_request', $yes );
@@ -4220,8 +4328,11 @@ $check(
 			'before, XML-RPC'  => 'lexbunker_agent_only',
 			'own, XML-RPC'     => 'signed in',
 			'agent, users/me'  => 403,
+			'agent, presence'  => 403,
 			'before, users/me' => 403,
+			'before, presence' => 403,
 			'own, users/me'    => 200,
+			'own, presence'    => 200,
 		);
 		return $want === $said ? true : 'Found ' . wp_json_encode( $said ) . '.';
 	}

@@ -10,9 +10,9 @@ import { mcp } from './agent.mjs';
 
 /** The window the screen is measured in, and put back to after a narrower one. */
 const WINDOW = { width: 1000, height: 560 };
-/** Milliseconds between two of the screen's asks for what an agent has read (ASK_MS in assets/reads.js), and the longest the mark may stay lit after an answer: the reading's own seconds, one ask and the end of a pass. */
+/** Milliseconds between two of the screen's asks for what an agent has read (ASK_MS in assets/reads.js), and the longest the mark may stay lit after an answer: the agent's row in the Presence API (LEXBUNKER_AGENT_HERE, 20 s), one ask and the end of a pass. */
 const READS_ASK_MS = 3000;
-const READS_DARK_MS = 20 * 1000;
+const READS_DARK_MS = 30 * 1000;
 /** Seconds of movement after which a person must be able to stop it (WCAG 2.2.2): the sweep ends within them. */
 const SWEEP_MOST_S = 5;
 /** How long what is said after the list is cleared may take to settle. */

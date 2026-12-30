@@ -3,6 +3,22 @@
 	"description": "A court case's papers in WordPress: browse the files, search every page, read them over MCP.",
 	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
+	"repositories": [
+		{
+			"type": "package",
+			"package": {
+				"name": "wordpress/presence-api",
+				"version": "0.22.0",
+				"type": "library",
+				"description": "The Presence API plugin, which LexBunker requires: put beside LexBunker in the WordPress that the checks start, never shipped with it.",
+				"dist": {
+					"url": "https://github.com/WordPress/presence-api/releases/download/v0.22.0/presence-api.zip",
+					"type": "zip",
+					"shasum": "065978c4d89b42a33bf2a39fdc1931e7ea0c9222"
+				}
+			}
+		}
+	],
 	"require": {
 		"php": ">=8.4",
 		"smalot/pdfparser": "^2.11",
@@ -11,6 +27,7 @@
 	"require-dev": {
 		"dealerdirect/phpcodesniffer-composer-installer": "^1.0",
 		"squizlabs/php_codesniffer": "^3.10",
+		"wordpress/presence-api": "0.22.0",
 		"wp-coding-standards/wpcs": "^3.1"
 	},
 	"config": {
