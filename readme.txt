@@ -4,7 +4,7 @@ Tags: legal, court, pdf, search, mcp
 Requires at least: 7.2
 Tested up to: 7.2
 Requires PHP: 8.4
-Stable tag: 0.7.1
+Stable tag: 0.7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -97,6 +97,9 @@ The OCR engine and its language data come inside the plugin; no page is sent for
 
 == Upgrade Notice ==
 
+= 0.7.2 =
+Wording only: the readme is reworded in plainer sentences, and its first install step says to upload the zip you download.
+
 = 0.7.1 =
 Wording only: the plugin's description and readme say that scanned pages are read with OCR for you.
 
@@ -149,6 +152,10 @@ Exact-phrase search, transcripts with doubled text read properly, and a screen f
 First version.
 
 == Changelog ==
+
+= 0.7.2 =
+* The readme is reworded in plainer, whole sentences.
+* The readme counts the three things in its list, where it said two, and its first install step says to download the zip and then upload it.
 
 = 0.7.1 =
 * The plugin's description says every page is searched, scans included, and the readme says near the top that scanned pages are read with OCR for you, with nothing else to install.

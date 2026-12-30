@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2
+
+- Both readmes are reworded in plainer, whole sentences.
+- readme.txt counts the three things in its list, where it said two, and its first install step says to download the zip and then upload it, where it said "or".
+
 ## 0.7.1
 
 - The plugin's one-line description, on the Plugins screen and in its update details, says every page is searched, scans included, and both readmes say near the top that scanned pages are read with OCR for you, with nothing else to install.
